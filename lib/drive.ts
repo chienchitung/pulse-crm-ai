@@ -24,6 +24,7 @@ export interface Drive {
   create(name: string, folder: string, content: string): Promise<DriveFile>;
   write(id: string, content: string): Promise<DriveFile>;
   backup(id: string, name: string, folder: string): Promise<void>;
+  rename(id: string, name: string): Promise<void>;
   trash(id: string): Promise<void>;
 }
 /** The settings file in the app's hidden folder. Needs a token with access to that folder. */
@@ -100,6 +101,7 @@ export const driveClient = (token: string): Drive & AppSettings => {
     async backup(id, name, folder) {
       await found(`${API}/files/${encodeURIComponent(id)}/copy?fields=id`, json('POST', { name, parents: [folder], appProperties: { pulse: 'backup' } }));
     },
+    async rename(id, name) { await found(`${API}/files/${encodeURIComponent(id)}?fields=id`, json('PATCH', { name })); },
     async trash(id) { await call(`${API}/files/${encodeURIComponent(id)}?fields=id`, json('PATCH', { trashed: true })); },
     async readSettings() {
       const [file] = await settings();

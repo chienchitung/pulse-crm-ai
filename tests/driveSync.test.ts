@@ -29,6 +29,7 @@ class FakeDrive implements Drive {
   async create(name: string, _folder: string, content: string) { return { ...this.add('customers', name, content) }; }
   async write(id: string, content: string) { this.calls.push('write'); const f = this.files.find(x => x.id === id)!; f.content = content; f.headRevisionId = `r${++this.n}`; return { ...f }; }
   async backup(id: string, name: string) { this.add('backup', name, this.files.find(f => f.id === id)!.content); }
+  async rename(id: string, name: string) { this.calls.push('rename'); this.files.find(f => f.id === id)!.name = name; }
   async trash(id: string) { this.files.find(f => f.id === id)!.trashed = true; }
   get main() { return this.files.find(f => f.kind === 'customers' && !f.trashed)!; }
   get stored() { return readCustomers(this.main.content)!.customers; }
@@ -49,11 +50,33 @@ describe('Drive sync', () => {
     const drive = new FakeDrive();
     const a = new Device(drive, [make('x')]);
     await a.sync();
-    expect(drive.main.name).toBe('Pulse CRM 客戶資料.json');
+    expect(drive.main.name).toBe('PulseCRM AI 客戶資料.json');
     const b = new Device(drive, []);
     await b.sync();
     expect(b.list).toEqual([make('x')]);
     expect(drive.files.filter(f => f.kind === 'customers')).toHaveLength(1);
+  });
+
+  it('renames files from before the product was renamed, once, but not a name the user chose', async () => {
+    const drive = new FakeDrive();
+    const a = new Device(drive, [make('x')]);
+    await a.sync();
+    await drive.backup(drive.main.id, 'Pulse CRM 備份 2026-12-20.json');
+    const folder = drive.files.find(f => f.kind === 'folder')!;
+    folder.name = 'Pulse CRM';
+    drive.main.name = 'Pulse CRM 客戶資料.json';
+    const rename = drive.rename.bind(drive);
+    drive.rename = async () => { throw new DriveError('other'); };
+    await a.sync(); // still syncs when renaming fails
+    drive.rename = rename;
+    await a.sync();
+    expect(drive.files.map(f => f.name).sort()).toEqual(['PulseCRM AI', 'PulseCRM AI 備份 2026-12-20.json', 'PulseCRM AI 客戶資料.json']);
+    expect(drive.stored).toEqual([make('x')]);
+    drive.main.name = 'My customers.json';
+    drive.calls = [];
+    await a.sync();
+    expect(drive.calls).toEqual(['get']);
+    expect(drive.main.name).toBe('My customers.json');
   });
 
   it('only checks the file when nothing changed', async () => {
@@ -117,7 +140,7 @@ describe('Drive sync', () => {
     }
     const backups = await drive.list('backup');
     expect(backups).toHaveLength(BACKUPS_KEPT);
-    expect(backups.at(-1)!.name).toBe('Pulse CRM 備份 2027-01-20.json');
+    expect(backups.at(-1)!.name).toBe('PulseCRM AI 備份 2027-01-20.json');
     expect(drive.files.find(f => f.id === backups.at(-1)!.id)!.content).toContain('19 pm');
   });
 

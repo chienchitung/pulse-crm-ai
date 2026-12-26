@@ -3,10 +3,13 @@ import { Drive, DriveError, DriveFile } from './drive';
 import { exportJSON, readCustomers } from './storage';
 import { mergeRemote, snapshotOf } from './sync';
 
-// The names on Drive stay as they were, so data saved before the product was renamed is still found.
-const FOLDER_NAME = 'Pulse CRM';
-const FILE_NAME = 'Pulse CRM 客戶資料.json';
-const BACKUP_PREFIX = 'Pulse CRM 備份 ';
+const FOLDER_NAME = 'PulseCRM AI';
+const FILE_NAME = 'PulseCRM AI 客戶資料.json';
+const BACKUP_PREFIX = 'PulseCRM AI 備份 ';
+/** What the same files were called before the product was renamed. */
+const OLD_FOLDER_NAME = 'Pulse CRM';
+const OLD_FILE_NAME = 'Pulse CRM 客戶資料.json';
+const OLD_BACKUP_PREFIX = 'Pulse CRM 備份 ';
 export const BACKUPS_KEPT = 14;
 
 /** The list as it was when this browser and Drive last agreed, and which revision of the file that was. */
@@ -35,6 +38,14 @@ const readRemote = (text: string): Customer[] => {
 
 const folderId = async (drive: Drive) => (await drive.list('folder'))[0]?.id ?? drive.createFolder(FOLDER_NAME);
 
+/** Gives files from before the product was renamed their new names. Names the user chose are left alone. */
+const updateNames = async (drive: Drive, file: DriveFile) => {
+  if (file.name !== OLD_FILE_NAME) return;
+  for (const f of await drive.list('folder')) if (f.name === OLD_FOLDER_NAME) await drive.rename(f.id, FOLDER_NAME);
+  for (const b of await drive.list('backup')) if (b.name.startsWith(OLD_BACKUP_PREFIX)) await drive.rename(b.id, BACKUP_PREFIX + b.name.slice(OLD_BACKUP_PREFIX.length));
+  await drive.rename(file.id, FILE_NAME); // last, so that an interrupted run is finished by the next sync
+};
+
 /** Copies the file before the day's first change to it, and keeps the latest copies. */
 const backUp = async (drive: Drive, file: DriveFile, today: string) => {
   const name = `${BACKUP_PREFIX}${today}.json`;
@@ -58,6 +69,9 @@ export const syncWithDrive = async (drive: Drive, input: SyncInput): Promise<Syn
     file = await drive.create(FILE_NAME, await folderId(drive), exportJSON(local));
     return { file, base: { rev: file.headRevisionId, customers: local }, backupDay };
   }
+
+  // Only the names: a failure here must not keep the user's work from being saved.
+  try { await updateNames(drive, file); } catch (err) { if (err instanceof DriveError && err.problem === 'auth') throw err; }
 
   for (let attempt = 0; ; attempt++) {
     const remote = base && base.rev === file.headRevisionId ? base.customers : readRemote(await drive.read(file.id));

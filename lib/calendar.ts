@@ -36,7 +36,7 @@ export const icsFile = (e: CalendarEvent, uid: string, now = new Date()) => {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Pulse CRM//Next action//EN',
+    'PRODID:-//PulseCRM AI//Next action//EN',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:${uid}@pulse-crm`,

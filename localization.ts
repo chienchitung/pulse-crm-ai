@@ -219,7 +219,7 @@ export const translations = {
             confirmRemoveLocal: 'Sign in without these {n} customers? They will be removed from this browser, and a backup file is downloaded first.', syncNow: 'Sync now', open: 'Open on Drive', discard: 'Sign out and discard',
             unavailable: 'Google sign-in is not set up on this site yet. Customers are saved only in this browser; export a backup before changing devices.',
             saved: 'Saved to Google Drive', syncing: 'Saving to Google Drive...', expired: 'Your Google sign-in has run out. Changes are kept in this browser until you reconnect.',
-            details: 'The customers are in the "Pulse CRM" folder on your Drive, with a backup for each day you made changes (the latest 14). To restore one, download it and use Settings > Data > import. AI features and document reading still send what they need to Gemini or ComPDF.',
+            details: 'The customers are in the "PulseCRM AI" folder on your Drive, with a backup for each day you made changes (the latest 14). To restore one, download it and use Settings > Data > import. AI features and document reading still send what they need to Gemini or ComPDF.',
             confirmUpload: 'This browser has {n} customers. Save them to the Google Drive of {email}?', confirmSignOut: 'Your customers stay on Google Drive and are removed from this browser. Sign out?',
             confirmDiscard: 'The latest changes could not be saved to Google Drive. Signing out now discards them for good.', signedOut: 'Signed out. Your customers are on Google Drive.',
             problems: {
@@ -542,7 +542,7 @@ export const translations = {
             confirmRemoveLocal: '不帶入這 {n} 位客戶，直接登入嗎？他們會從這個瀏覽器移除，並先下載一份備份檔。', syncNow: '立即同步', open: '在 Drive 開啟', discard: '放棄變更並登出',
             unavailable: '此網站尚未設定 Google 登入。客戶資料只儲存在目前瀏覽器，更換裝置前請先匯出備份。',
             saved: '已存到 Google Drive', syncing: '正在存到 Google Drive...', expired: 'Google 登入已過期，變更會先存在這個瀏覽器，重新連線後再同步。',
-            details: '資料在 Drive 的「Pulse CRM」資料夾，有變更的日子會自動備份一份（保留最近 14 份）。要還原時，下載備份檔，再到「設定 > 資料」匯入。使用 AI 或讀取文件時，相關內容仍會傳給 Gemini 或 ComPDF 處理。',
+            details: '資料在 Drive 的「PulseCRM AI」資料夾，有變更的日子會自動備份一份（保留最近 14 份）。要還原時，下載備份檔，再到「設定 > 資料」匯入。使用 AI 或讀取文件時，相關內容仍會傳給 Gemini 或 ComPDF 處理。',
             confirmUpload: '這個瀏覽器有 {n} 位客戶，要存到 {email} 的 Google Drive 嗎？', confirmSignOut: '客戶資料會保留在 Google Drive，並從這個瀏覽器移除。確定要登出嗎？',
             confirmDiscard: '最近的變更無法存到 Google Drive。現在登出，這些變更會永久遺失。', signedOut: '已登出，客戶資料保留在 Google Drive。',
             problems: {

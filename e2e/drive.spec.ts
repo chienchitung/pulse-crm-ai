@@ -58,6 +58,7 @@ class MockGoogle {
       if (!file) return r.fulfill({ status: 404, headers: cors, json: {} });
       if (url.searchParams.get('uploadType') === 'media') { this.save(file.id, req.postDataBuffer()!.toString('utf8')); return r.fulfill({ headers: cors, json: view(file) }); }
       if (url.searchParams.get('alt') === 'media') return r.fulfill({ headers: cors, contentType: 'application/json', body: file.content });
+      if (req.method() === 'PATCH') file.name = req.postDataJSON().name ?? file.name;
       return r.fulfill({ headers: cors, json: view(file) });
     });
   }
@@ -83,7 +84,7 @@ test('two devices share customers through Drive, and signing out clears the brow
   await expect(page.getByRole('dialog')).toContainText('有 1 位客戶，要存到 rep@example.com');
   await page.getByRole('button', { name: '存到 Drive' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Google Drive' }).first()).toBeVisible();
-  expect(google.main!.name).toBe('Pulse CRM 客戶資料.json');
+  expect(google.main!.name).toBe('PulseCRM AI 客戶資料.json');
   expect(google.customers.map((c: any) => c.id)).toEqual(['a']); // without the demo customer
 
   const other = await browser.newContext({ locale: 'zh-TW', viewport: { width: 1440, height: 900 }, baseURL: new URL(page.url()).origin });
