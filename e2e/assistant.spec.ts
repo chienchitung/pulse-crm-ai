@@ -1,4 +1,5 @@
-import { Page } from '@playwright/test';
+import { devices, Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { customer, expect, openView, seed, test } from './helpers';
 
 /** A browser that hears what the test says. */
@@ -77,3 +78,42 @@ for (const width of [1280, 1600]) {
     expect(await size()).toBe(usual);
   });
 }
+
+test.describe('on a phone', () => {
+  const { defaultBrowserType: _, ...phone } = devices['iPhone 13'];
+  test.use(phone);
+  test('one button: speak while the field is empty, send once there is text', async ({ page }) => {
+    await fakeSpeech(page);
+    await seed(page, [customer('a')]);
+    let asked = 0;
+    await page.route('**/api/ai', r => { asked++; return r.fulfill({ status: 500, json: { error: 'x' } }); });
+    await openView(page, 'customers');
+    await page.getByRole('listitem').getByRole('button').first().click();
+    await page.getByRole('button', { name: 'AI 助理' }).first().click();
+    const panel = page.getByRole('complementary', { name: 'AI 助理' });
+    const mic = panel.getByRole('button', { name: '語音輸入' });
+    const send = panel.getByRole('button', { name: '送出' });
+    const box = (await mic.boundingBox())!;
+    const input = (await panel.getByRole('textbox').boundingBox())!;
+    expect([box.height, input.height, input.y]).toEqual([44, 44, box.y]);
+    await expect(send).toHaveCount(0);
+    await panel.getByRole('button', { name: '生成會前簡報' }).scrollIntoViewIfNeeded();
+    await expect(panel.getByRole('button', { name: '生成會前簡報' })).toBeInViewport({ ratio: 0.99 });
+    await mic.tap();
+    await expect(panel.getByPlaceholder('正在聽')).toBeVisible();
+    await say(page, '上次談到哪裡');
+    await expect(send).toHaveCount(0); // still listening
+    await mic.tap();
+    await expect(send).toBeVisible();
+    await expect(mic).toHaveCount(0);
+    expect(asked).toBe(0); // stopping is not sending
+    await expect(panel.getByRole('textbox')).not.toBeFocused(); // no keyboard over the conversation
+    expect((await send.boundingBox())!).toEqual(box);
+    await page.waitForTimeout(300);
+    expect((await new AxeBuilder({ page }).include('aside').analyze()).violations.map(v => v.id)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await send.tap();
+    await expect.poll(() => asked).toBe(1);
+    await expect(mic).toBeVisible();
+  });
+});

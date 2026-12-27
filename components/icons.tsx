@@ -13,6 +13,7 @@ export {
   Trash2 as TrashIcon,
   Search as SearchIcon,
   ListFilter as FilterIcon,
-  Send as SendIcon,
+  ArrowUp as SendIcon,
+  Square as StopIcon,
   Mic as MicrophoneIcon,
 } from 'lucide-react';

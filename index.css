@@ -106,6 +106,12 @@ body { margin: 0; background: rgb(var(--color-background)); }
   .paste-box textarea { @apply block w-full resize-y rounded-lg bg-transparent p-4 text-sm leading-relaxed text-text-primary placeholder:text-text-secondary/90; min-height: 13rem; }
   .paste-box .btn { @apply absolute left-4 bottom-4; }
 
+  /* Where a question to the assistant is written: one frame around the text, the microphone and the send button. */
+  .composer { @apply flex items-end gap-1 rounded-xl border border-border bg-surface p-1 transition-colors focus-within:border-primary; }
+  .composer textarea { @apply block min-w-0 flex-grow resize-none bg-transparent px-2.5 text-sm text-text-primary placeholder:text-text-secondary/90; line-height: 1.25rem; padding-block: .5rem; }
+  .composer .btn-icon { @apply flex-shrink-0 rounded-lg; }
+  .suggestions { @apply grid grid-cols-2 gap-1.5; }
+
   /* A customer on the board; also the copy that follows the pointer while dragging. */
   .board-card { @apply bg-surface p-3 rounded-md border border-border select-none text-text-primary; }
 
@@ -184,7 +190,7 @@ body { margin: 0; background: rgb(var(--color-background)); }
   outline-offset: 2px;
 }
 /* Fields already change their border while typing; a second frame around it would only look heavy. */
-.input:focus-visible, .paste-box textarea:focus-visible { outline: none; }
+.input:focus-visible, .paste-box textarea:focus-visible, .composer textarea:focus-visible { outline: none; }
 
 /* Shown only on touch devices (e.g. kanban "move to" menu). */
 .coarse-only { display: none; }
@@ -202,6 +208,11 @@ body { margin: 0; background: rgb(var(--color-background)); }
   .btn-toggle { min-height: 2.25rem; min-width: 2.75rem; }
   /* iPhones zoom the page when a field with smaller text gets the focus. */
   input, select, textarea { font-size: 16px !important; }
+  .composer textarea { line-height: 1.5rem; padding-block: .625rem; }
+  /* One row to swipe through, so that the conversation keeps the space. It runs to the edges of the screen. */
+  .suggestions { display: flex; overflow-x: auto; margin-inline: -.75rem; padding-inline: .75rem; scrollbar-width: none; }
+  .suggestions::-webkit-scrollbar { display: none; }
+  .suggestions .btn { flex: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -275,3 +286,7 @@ body { margin: 0; background: rgb(var(--color-background)); }
   @keyframes rowLand { from { background-color: #ffde59; box-shadow: 0 0 0 .375rem #ffde59; } }
   .desk-row.is-filed { animation: rowLand .8s .7s ease-out backwards; }
 }
+
+/* The microphone is on. */
+.mic-live { animation: micLive 1.6s ease-out infinite; }
+@keyframes micLive { from { box-shadow: 0 0 0 0 rgb(225 29 72 / .45); } to { box-shadow: 0 0 0 .5rem rgb(225 29 72 / 0); } }

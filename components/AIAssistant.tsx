@@ -5,7 +5,7 @@ import {
   streamText, salesSystemInstruction, suggestNextStep, draftFollowUpEmail,
   MEETING_BRIEF_PROMPT, SUMMARY_PROMPT, ChatTurn, NextStepSuggestion, EmailDraft,
 } from '../services/geminiService';
-import { MicrophoneIcon, SendIcon, ClipboardIcon, CheckIcon, CalendarIcon } from './icons';
+import { MicrophoneIcon, SendIcon, StopIcon, ClipboardIcon, CheckIcon, CalendarIcon } from './icons';
 import { t } from '../localization';
 import { todayISO } from '../lib/dates';
 import { aiErrorMessage } from './Dialogs';
@@ -169,12 +169,16 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
     }
   };
 
+  /** So that Enter sends what was said. Not on a touch screen, where the keyboard would cover the conversation. */
+  const focusField = () => { if (window.matchMedia('(pointer: fine)').matches) textareaRef.current?.focus(); };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
     cancelDictation();
     runTurn(input.trim(), streamInto());
     setInput('');
+    focusField();
   };
 
   const saveAsNote = (id: string, text: string) => {
@@ -280,21 +284,15 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
       </div>
 
       <div className="p-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] bg-surface border-t border-border flex-shrink-0">
-        <div className="grid grid-cols-2 gap-1.5 mb-2">
+        <div className="suggestions mb-2.5">
           {Object.values(AISuggestionType).map(type => (
-            <button
-              key={type}
-              onClick={() => handleQuickAction(type)}
-              disabled={isLoading}
-              className="btn btn-sm btn-secondary justify-start"
-            >
+            <button key={type} type="button" onClick={() => handleQuickAction(type)} disabled={isLoading} className="btn btn-sm btn-toggle btn-secondary">
               {t(`aiSuggestions.${type}`, language)}
             </button>
           ))}
         </div>
-        <AiUsageHint language={language} className="mb-2" />
         {dictation.error && <p role="alert" className="mb-2 text-sm text-rose-600 dark:text-rose-400">{dictation.error}</p>}
-        <form onSubmit={handleSubmit} className="flex items-end gap-2">
+        <form onSubmit={handleSubmit} className="composer">
           <textarea
             ref={textareaRef}
             value={input}
@@ -305,27 +303,29 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
                 handleSubmit(e);
               }
             }}
-            placeholder={t('askAQuestion', language)}
+            placeholder={t(dictation.listening ? 'dictation.listening' : 'askAQuestion', language)}
             aria-label={t('askAQuestion', language)}
-            className="input resize-none py-2"
             rows={1}
-            style={{ minHeight: '36px' }}
+            enterKeyHint="send"
           />
-          <button type="button" onClick={dictation.toggle} aria-pressed={dictation.listening}
-            aria-label={t('dictation.start', language)} title={t(dictation.listening ? 'dictation.stop' : 'dictation.start', language)}
-            className={`btn btn-icon h-9 w-9 flex-shrink-0 ${dictation.listening ? 'bg-rose-600 text-white animate-pulse' : 'btn-secondary'}`}>
-            <MicrophoneIcon className="w-4 h-4" />
-          </button>
+          {/* One button: speak while the field is empty, send once there is text. The keys keep a click on one from acting as the next. */}
           {isLoading ? (
-            <button type="button" onClick={() => abortRef.current?.abort()} className="btn btn-secondary flex-shrink-0">
-              {t('ai.stop', language)}
+            <button key="stop" type="button" onClick={() => abortRef.current?.abort()} aria-label={t('ai.stop', language)} title={t('ai.stop', language)} className="btn btn-icon btn-primary">
+              <StopIcon className="w-3.5 h-3.5" fill="currentColor" />
+            </button>
+          ) : input.trim() && !dictation.listening ? (
+            <button key="send" type="submit" aria-label={t('ai.send', language)} title={t('ai.send', language)} className="btn btn-icon btn-primary">
+              <SendIcon className="w-[18px] h-[18px]" />
             </button>
           ) : (
-            <button type="submit" disabled={!input.trim()} aria-label="Send" className="btn btn-primary btn-icon h-9 w-9 flex-shrink-0">
-              <SendIcon className="w-4 h-4" />
+            <button key="mic" type="button" onClick={() => { dictation.toggle(); focusField(); }} aria-pressed={dictation.listening}
+              aria-label={t('dictation.start', language)} title={t(dictation.listening ? 'dictation.stop' : 'dictation.start', language)}
+              className={`btn btn-icon ${dictation.listening ? 'bg-rose-600 text-white mic-live' : 'btn-ghost'}`}>
+              <MicrophoneIcon className="w-[18px] h-[18px]" />
             </button>
           )}
         </form>
+        <AiUsageHint language={language} className="mt-2" />
       </div>
       <SendEmailModal
         draft={sendDraft}
