@@ -1,20 +1,12 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Customer, Interaction, InteractionType, NextAction } from '../../types';
 import { t, tf, translateInteractionType } from '../../localization';
 import { organizeMeetingNotes, OrganizedNotes } from '../../services/geminiService';
 import { todayISO, addDays } from '../../lib/dates';
 import { isOpen } from '../../lib/insights';
+import { useDictation } from '../../hooks/useDictation';
 import { aiErrorMessage } from '../Dialogs';
 import { CalendarIcon, MicrophoneIcon, CheckIcon } from '../icons';
-
-// Minimal typing for the Web Speech API (not in the standard TS DOM lib).
-type SpeechRecognitionLike = {
-    lang: string; continuous: boolean; interimResults: boolean;
-    onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: (() => void) | null;
-    start: () => void; stop: () => void;
-};
-const getSpeechRecognition = (): (new () => SpeechRecognitionLike) | null =>
-    (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition || null;
 
 export const InteractionLogger: React.FC<{ 
     customer: Customer; 
@@ -31,8 +23,8 @@ export const InteractionLogger: React.FC<{
   const [askNext, setAskNext] = useState(false);
   const [nextDesc, setNextDesc] = useState('');
   const [aiError, setAiError] = useState<string | null>(null);
-  const [listening, setListening] = useState(false);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const dictation = useDictation(setSummary, language);
+  const { listening, cancel: cancelDictation } = dictation;
   type QuickLogKey = 'followUp' | 'voicemail' | 'meetingScheduled';
 
   // Reset the draft when switching customers.
@@ -42,10 +34,8 @@ export const InteractionLogger: React.FC<{
     setAiResult(null);
     setAiError(null);
     setAskNext(false);
-    recognitionRef.current?.stop();
-  }, [customer.id]);
-
-  useEffect(() => () => recognitionRef.current?.stop(), []);
+    cancelDictation();
+  }, [customer.id, cancelDictation]);
 
   const log = (text: string, interactionType: InteractionType, promptNext = true) => {
     onAddInteraction(customer.id, { type: interactionType, summary: text, date: todayISO() });
@@ -63,6 +53,7 @@ export const InteractionLogger: React.FC<{
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!summary.trim()) return;
+    cancelDictation();
     log(summary.trim(), type);
     setSummary('');
     setType(InteractionType.NOTE);
@@ -103,35 +94,6 @@ export const InteractionLogger: React.FC<{
     setAiResult(null);
   };
 
-  const toggleDictation = () => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      return;
-    }
-    const Recognition = getSpeechRecognition();
-    if (!Recognition) {
-      setAiError(t('logger.dictationUnsupported', language));
-      return;
-    }
-    const rec = new Recognition();
-    rec.lang = language === 'zh' ? 'zh-TW' : 'en-US';
-    rec.continuous = true;
-    rec.interimResults = false;
-    const base = summary ? `${summary.trimEnd()} ` : '';
-    let transcript = '';
-    rec.onresult = (e: any) => {
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) transcript += e.results[i][0].transcript;
-      }
-      setSummary(base + transcript);
-    };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    recognitionRef.current = rec;
-    rec.start();
-    setListening(true);
-  };
-
   return (
     <form onSubmit={handleSubmit} className="rounded-lg border border-text-secondary/40 overflow-hidden focus-within:border-primary transition-colors" aria-label={t('logNewInteraction', language)}>
       <textarea
@@ -164,7 +126,7 @@ export const InteractionLogger: React.FC<{
         </div>
       )}
 
-      {aiError && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400 px-4 pb-2">{aiError}</p>}
+      {(aiError || dictation.error) && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400 px-4 pb-2">{aiError || dictation.error}</p>}
 
       {aiResult && (
         <div className="mx-3 mb-3 p-3 rounded-md border border-primary/30 bg-primary/5 space-y-1.5 text-sm">
@@ -195,9 +157,9 @@ export const InteractionLogger: React.FC<{
               <option key={it} value={it}>{translateInteractionType(it, language)}</option>
             ))}
           </select>
-          <button type="button" onClick={toggleDictation} className={`btn btn-sm ${listening ? 'bg-rose-500 text-white animate-pulse' : 'btn-ghost'}`} title={t('logger.dictate', language)}>
+          <button type="button" onClick={dictation.toggle} aria-pressed={listening} className={`btn btn-sm ${listening ? 'bg-rose-500 text-white animate-pulse' : 'btn-ghost'}`} title={t('dictation.start', language)}>
             <MicrophoneIcon className="w-4 h-4" />
-            <span className="hidden sm:inline">{t(listening ? 'logger.stopDictate' : 'logger.dictate', language)}</span>
+            <span className="hidden sm:inline">{t(listening ? 'dictation.stop' : 'dictation.start', language)}</span>
           </button>
         </div>
         <div className="flex items-center gap-1.5">

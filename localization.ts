@@ -4,7 +4,7 @@ export const translations = {
     en: {
         management: 'Management',
         dashboard: 'Dashboard',
-        listWidth: 'Width of the customer list', listWidthHint: 'Drag to change the width. Double-click to reset it.',
+        listWidth: 'Width of the customer list', assistantWidth: 'Width of the AI assistant', panelWidthHint: 'Drag to change the width. Double-click to reset it.',
         allCustomers: 'All Customers',
         buttons: {
             toggleLanguage: 'Toggle Language',
@@ -123,10 +123,13 @@ export const translations = {
         },
         nextActionCard: { complete: 'Mark done', snooze: 'Snooze 1 day', snoozeWeek: 'Snooze 1 week', edit: 'Edit', overdueBy: 'Overdue by {n} days', dueTodayLabel: 'Due today' },
         completeAction: { title: 'Complete next action', logAs: 'Log it as an interaction', result: 'Result / notes', next: 'Next action (optional)', save: 'Complete' },
+        dictation: {
+            start: 'Dictate', stop: 'Stop', unsupported: 'Voice input is not supported in this browser.',
+            noMicrophone: 'The microphone cannot be used. Allow it for this site in the browser, and check that one is connected.', failed: 'Voice input stopped working. Please try again.',
+        },
         logger: {
-            organize: 'Tidy notes', organizing: 'Organizing...', dictate: 'Dictate', stopDictate: 'Stop',
+            organize: 'Tidy notes', organizing: 'Organizing...',
             aiResult: 'AI suggestions', applySummary: 'Use this summary', applyNext: 'Set as next action', addPain: 'Add pain points', addComp: 'Add competitors', saveAll: 'Log & apply all',
-            dictationUnsupported: 'Voice input is not supported in this browser.',
         },
         ai: {
             copy: 'Copy', copied: 'Copied', saveNote: 'Save as note', saved: 'Saved', setNext: 'Set as next action', openEmail: 'Open in email & log', retry: 'Retry', stop: 'Stop',
@@ -365,7 +368,7 @@ export const translations = {
     zh: {
         management: '客戶管理',
         dashboard: '儀表板',
-        listWidth: '客戶清單寬度', listWidthHint: '拖曳可調整寬度，按兩下恢復預設',
+        listWidth: '客戶清單寬度', assistantWidth: 'AI 助理寬度', panelWidthHint: '拖曳可調整寬度，按兩下恢復預設',
         allCustomers: '所有客戶',
         buttons: {
             toggleLanguage: '切換語言',
@@ -484,10 +487,13 @@ export const translations = {
         },
         nextActionCard: { complete: '標記完成', snooze: '延後 1 天', snoozeWeek: '延後 1 週', edit: '編輯', overdueBy: '已逾期 {n} 天', dueTodayLabel: '今天到期' },
         completeAction: { title: '完成下一步行動', logAs: '同時記錄為一筆互動', result: '結果 / 備註', next: '下一步行動（選填）', save: '完成' },
+        dictation: {
+            start: '語音輸入', stop: '停止', unsupported: '此瀏覽器不支援語音輸入。',
+            noMicrophone: '無法使用麥克風。請在瀏覽器允許本網站使用麥克風，並確認麥克風已接上。', failed: '語音輸入中斷，請再試一次。',
+        },
         logger: {
-            organize: '整理筆記', organizing: '整理中...', dictate: '語音輸入', stopDictate: '停止',
+            organize: '整理筆記', organizing: '整理中...',
             aiResult: 'AI 建議', applySummary: '使用此摘要', applyNext: '設為下一步行動', addPain: '加入痛點', addComp: '加入競爭對手', saveAll: '記錄並全部套用',
-            dictationUnsupported: '此瀏覽器不支援語音輸入。',
         },
         ai: {
             copy: '複製', copied: '已複製', saveNote: '存成備註', saved: '已儲存', setNext: '設為下一步行動', openEmail: '開啟郵件並記錄', retry: '重試', stop: '停止',

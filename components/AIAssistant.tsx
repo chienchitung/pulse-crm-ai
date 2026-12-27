@@ -5,10 +5,11 @@ import {
   streamText, salesSystemInstruction, suggestNextStep, draftFollowUpEmail,
   MEETING_BRIEF_PROMPT, SUMMARY_PROMPT, ChatTurn, NextStepSuggestion, EmailDraft,
 } from '../services/geminiService';
-import { SendIcon, ClipboardIcon, CheckIcon, CalendarIcon } from './icons';
+import { MicrophoneIcon, SendIcon, ClipboardIcon, CheckIcon, CalendarIcon } from './icons';
 import { t } from '../localization';
 import { todayISO } from '../lib/dates';
 import { aiErrorMessage } from './Dialogs';
+import { useDictation } from '../hooks/useDictation';
 import { useGmail } from '../hooks/useGmail';
 import { SendEmailModal } from './Gmail';
 import { useToast } from './Toast';
@@ -68,6 +69,8 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [input, setInput] = useState('');
+  const dictation = useDictation(setInput, language);
+  const { cancel: cancelDictation } = dictation;
   const [savedNotes, setSavedNotes] = useState<Set<string>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -82,6 +85,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
   // Reset the conversation only when switching to a different customer or language.
   useEffect(() => {
     abortRef.current?.abort();
+    cancelDictation();
     setIsLoading(false);
     setSavedNotes(new Set());
     const welcome = language === 'zh'
@@ -168,6 +172,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
+    cancelDictation();
     runTurn(input.trim(), streamInto());
     setInput('');
   };
@@ -256,7 +261,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
 
   return (
     <div className="bg-surface flex flex-col h-full">
-      <div className="flex items-center gap-3 h-14 px-4 border-b border-border flex-shrink-0">
+      <div className="flex items-center gap-3 h-14 pl-4 pr-14 border-b border-border flex-shrink-0">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-text-primary">{t('aiAssistant', language)}</h3>
           <p className="text-xs text-text-secondary truncate">{customer.name} · {customer.company}</p>
@@ -288,6 +293,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
           ))}
         </div>
         <AiUsageHint language={language} className="mb-2" />
+        {dictation.error && <p role="alert" className="mb-2 text-sm text-rose-600 dark:text-rose-400">{dictation.error}</p>}
         <form onSubmit={handleSubmit} className="flex items-end gap-2">
           <textarea
             ref={textareaRef}
@@ -305,6 +311,11 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
             rows={1}
             style={{ minHeight: '36px' }}
           />
+          <button type="button" onClick={dictation.toggle} aria-pressed={dictation.listening}
+            aria-label={t('dictation.start', language)} title={t(dictation.listening ? 'dictation.stop' : 'dictation.start', language)}
+            className={`btn btn-icon h-9 w-9 flex-shrink-0 ${dictation.listening ? 'bg-rose-600 text-white animate-pulse' : 'btn-secondary'}`}>
+            <MicrophoneIcon className="w-4 h-4" />
+          </button>
           {isLoading ? (
             <button type="button" onClick={() => abortRef.current?.abort()} className="btn btn-secondary flex-shrink-0">
               {t('ai.stop', language)}

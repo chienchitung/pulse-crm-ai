@@ -15,7 +15,7 @@ import { StatusBadge } from '../ui';
 import { PlusIcon, FilterIcon, CloseIcon } from '../icons';
 import { CustomerDetails } from './CustomerDetails';
 import { BulkBar } from './BulkBar';
-import { ListResizer, useListWidth } from './ListResizer';
+import { PanelResizer, usePanelWidth } from '../PanelResizer';
 
 export interface CustomerDashboardProps {
   viewMode: 'list' | 'kanban';
@@ -113,7 +113,8 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
     const [dealValueMin, setDealValueMin] = useState('');
     const [dealValueMax, setDealValueMax] = useState('');
 
-    const [listWidth, setListWidth] = useListWidth();
+    const [listWidth, setListWidth] = usePanelWidth('list');
+    const [aiWidth, setAiWidth] = usePanelWidth('assistant');
     const filtering = statusFilter !== 'all' || tierFilter !== 'all' || !!(currencyFilter.length || lastContactStart || lastContactEnd || dealValueMin || dealValueMax);
 
     const handleClearFilters = () => {
@@ -188,7 +189,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                 ${isAIAssistantOpen && aiMode === 'column' ? 'lg:max-w-[33%]' : 'lg:max-w-[45%]'}
                 flex-col relative lg:border-r border-border
             `}>
-                <ListResizer width={listWidth} onChange={setListWidth} language={language} />
+                <PanelResizer panel="list" width={listWidth} onChange={setListWidth} language={language} />
                 <div className="px-4 py-2 border-b border-border">
                   <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
                     <span aria-live="polite" className="flex-shrink-0">{tf('sort.count', language, { n: sortedCustomers.length })}</span>
@@ -362,22 +363,19 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                         />
                       </div>
                     </div>
-                    {aiMode === 'drawer' && isAIAssistantOpen && (
-                    <aside className="fixed top-0 right-0 bottom-0 z-40 w-full sm:w-[400px] bg-surface sm:border-l border-border sm:shadow-2xl" aria-label={t('aiAssistant', language)}>
+                    {isAIAssistantOpen && (
+                    <aside
+                        style={aiWidth ? { '--ai-width': `${aiWidth}px` } as React.CSSProperties : undefined}
+                        className={aiMode === 'drawer'
+                            ? 'fixed top-0 right-0 bottom-0 z-40 w-full sm:w-[var(--ai-width,400px)] sm:max-w-[90vw] bg-surface sm:border-l border-border sm:shadow-2xl'
+                            : 'relative flex-shrink-0 w-[var(--ai-width,20rem)] 2xl:w-[var(--ai-width,24rem)] max-w-[55%] border-l border-border'}
+                        aria-label={t('aiAssistant', language)}
+                    >
+                        <PanelResizer panel="assistant" width={aiWidth} onChange={setAiWidth} language={language} />
                         {/* The assistant has its own header; the close button sits in its empty right corner. */}
-                        <button onClick={onCloseAIAssistant} className="btn btn-ghost btn-icon absolute top-1.5 right-2 z-10" aria-label={language === 'zh' ? '關閉 AI 助理' : 'Close AI assistant'} title={language === 'zh' ? '關閉（Esc）' : 'Close (Esc)'}>
+                        <button onClick={onCloseAIAssistant} className="btn btn-ghost btn-icon absolute top-1.5 right-2 z-10" aria-label={language === 'zh' ? '關閉 AI 助理' : 'Close AI assistant'} title={aiMode === 'drawer' ? (language === 'zh' ? '關閉（Esc）' : 'Close (Esc)') : (language === 'zh' ? '關閉' : 'Close')}>
                             <CloseIcon className="w-4 h-4" />
                         </button>
-                        <div className="h-full overflow-hidden">
-                            <AIAssistant customer={selectedCustomer} language={language} onAddInteraction={onAddInteraction} onSetNextAction={onSetNextAction} />
-                        </div>
-                    </aside>
-                    )}
-                    {aiMode === 'column' && isAIAssistantOpen && (
-                    <aside
-                        className={`flex-shrink-0 border-l border-border transition-all duration-200 ease-out ${isAIAssistantOpen ? 'w-80 2xl:w-96' : 'w-0 opacity-0 pointer-events-none border-l-0'}`}
-                        aria-hidden={!isAIAssistantOpen}
-                    >
                         <div className="h-full overflow-hidden">
                             <AIAssistant customer={selectedCustomer} language={language} onAddInteraction={onAddInteraction} onSetNextAction={onSetNextAction} />
                         </div>
