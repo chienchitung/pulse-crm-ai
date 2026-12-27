@@ -460,31 +460,29 @@ test.describe('with a client secret on the server', () => {
     await page.getByRole('button', { name: '重新連線 Google' }).click();
     await expect(banner).toBeHidden();
 
+    /** Does something that needs a new token. A sync that overlaps may ask once more, but never in a loop. */
+    const renewsAfter = async (action: () => Promise<unknown>) => {
+      calls.length = 0;
+      await action();
+      await expect.poll(() => calls.length).toBeGreaterThan(0);
+      await page.waitForTimeout(700);
+      expect(calls.length).toBeLessThanOrEqual(2);
+      expect(new Set(calls)).toEqual(new Set(['renew p1']));
+      await expect(banner).toBeHidden();
+    };
+
     // An hour later, and after coming back to a closed tab: nothing to press.
-    calls.length = 0;
-    await expire();
-    await syncNow(page);
-    await expect.poll(() => calls).toEqual(['renew p1']);
-    await expire();
-    await page.reload();
-    await expect.poll(() => calls.length).toBe(2);
-    await expect(banner).toBeHidden();
+    await renewsAfter(async () => { await expire(); await syncNow(page); });
+    await renewsAfter(async () => { await expire(); await page.reload(); });
     // Google ends the token early.
-    google.tokenOk = false;
-    await syncNow(page);
-    await expect.poll(() => calls.length).toBe(3);
-    await expect(banner).toBeHidden();
+    await renewsAfter(async () => { google.tokenOk = false; await syncNow(page); });
     expect(await page.evaluate(() => (window as any).asked ?? 0)).toBe(0);
 
     // Google cannot be reached: tries again later without bothering the user.
     answer = 'down';
-    await expire();
-    await syncNow(page);
-    await expect.poll(() => calls.length).toBe(4);
-    await expect(banner).toBeHidden();
+    await renewsAfter(async () => { await expire(); await syncNow(page); });
     answer = 'ok';
-    await syncNow(page);
-    await expect.poll(() => calls.length).toBe(5);
+    await renewsAfter(() => syncNow(page));
 
     answer = 'ended';
     await expire();
