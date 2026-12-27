@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import fs from 'fs';
 import path from 'path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -22,6 +23,26 @@ const apiPlugin = (env: Record<string, string>): Plugin => {
   };
 };
 
+// Files the PDF reader fetches only when a document needs them: fonts of older Chinese, Japanese and
+// Korean PDFs, and decoders for scanned pictures. Taken from the package, so they always match its version.
+const pdfAssets = (): Plugin => {
+  const root = path.resolve(__dirname, 'node_modules/pdfjs-dist');
+  const files = ['cmaps', 'wasm'].flatMap(dir => fs.readdirSync(path.join(root, dir)).filter(f => !f.startsWith('quickjs')).map(f => `${dir}/${f}`));
+  return {
+    name: 'pdf-assets',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const file = files.find(f => req.url?.split('?')[0] === `/pdfjs/${f}`);
+        if (!file) return next();
+        if (file.endsWith('.wasm')) res.setHeader('Content-Type', 'application/wasm');
+        if (file.endsWith('.js')) res.setHeader('Content-Type', 'text/javascript');
+        res.end(fs.readFileSync(path.join(root, file)));
+      });
+    },
+    generateBundle() { for (const f of files) this.emitFile({ type: 'asset', fileName: `pdfjs/${f}`, source: fs.readFileSync(path.join(root, f)) }); },
+  };
+};
+
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     // Whether the server can renew Google sign-ins; the secret itself never reaches the browser.
@@ -32,7 +53,7 @@ export default defineConfig(({ mode }) => {
         port: 3000,
         host: '0.0.0.0',
       },
-      plugins: [react(), apiPlugin(env)],
+      plugins: [react(), pdfAssets(), apiPlugin(env)],
       // React rarely changes; on its own it stays cached across deployments.
       build: {
         // Font pieces stay separate files, so a browser downloads only the characters it shows.

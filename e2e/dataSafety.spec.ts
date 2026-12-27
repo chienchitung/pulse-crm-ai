@@ -89,8 +89,8 @@ test('shrinks a large photo to fit the upload limit; a large PDF is explained', 
   await page.getByRole('button', { name: '讀取文件' }).click();
   const input = page.locator('[role=dialog] input[type=file]');
 
-  await input.setInputFiles({ name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(3 * 1024 * 1024 + 1) });
-  await expect(page.getByRole('alert')).toContainText('PDF 超過 3 MB');
+  await input.setInputFiles({ name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(20 * 1024 * 1024 + 1) });
+  await expect(page.getByRole('alert')).toContainText('PDF 超過 20 MB');
 
   const upload = page.waitForRequest(r => r.url().includes('/api/documents/parse') && r.method() === 'POST');
   await input.setInputFiles({ name: 'IMG_1.jpg', mimeType: 'image/jpeg', buffer: photo });

@@ -32,6 +32,8 @@ class FakeDrive implements Drive {
   async backup(id: string, name: string) { this.add('backup', name, this.files.find(f => f.id === id)!.content); }
   async rename(id: string, name: string) { this.calls.push('rename'); this.files.find(f => f.id === id)!.name = name; }
   async trash(id: string) { this.files.find(f => f.id === id)!.trashed = true; }
+  async untrash(id: string) { this.files.find(f => f.id === id)!.trashed = false; }
+  async createDocument(): Promise<never> { throw new Error('not used'); }
   get main() { return this.files.find(f => f.kind === 'customers' && !f.trashed)!; }
   get stored() { return readCustomers(this.main.content)!.customers; }
 }

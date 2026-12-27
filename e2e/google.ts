@@ -2,7 +2,7 @@ import { BrowserContext, Page } from '@playwright/test';
 
 /** A Google Drive shared by every browser context that uses it, and Google's sign-in window. */
 export class MockGoogle {
-  files: { id: string; name: string; kind: string; rev: number; content: string; created: number }[] = [];
+  files: { id: string; name: string; kind: string; rev: number; content: string; created: number; trashed?: boolean; bytes?: number }[] = [];
   user: { emailAddress: string; permissionId: string; displayName?: string; photoLink?: string } = { emailAddress: 'rep@example.com', permissionId: 'p1' };
   tokenOk = true;
   /** What the user allowed so far; Google adds it to every later token. */
@@ -44,7 +44,14 @@ export class MockGoogle {
       const file = this.files.find(f => f.id === id);
       if (url.pathname.endsWith('/about')) return r.fulfill({ headers: cors, json: { user: this.user } });
       if (url.pathname.endsWith('/copy')) { const b = req.postDataJSON(); return r.fulfill({ headers: cors, json: view(add(b.appProperties.pulse, b.name, file!.content)) }); }
-      if (!id && req.method() === 'GET') { const kind = url.searchParams.get('q')!.match(/value='(\w+)'/)![1]; return r.fulfill({ headers: cors, json: { files: this.files.filter(f => f.kind === kind).map(view) } }); }
+      if (!id && req.method() === 'GET') { const kind = url.searchParams.get('q')!.match(/value='(\w+)'/)![1]; return r.fulfill({ headers: cors, json: { files: this.files.filter(f => f.kind === kind && !f.trashed).map(view) } }); }
+      if (url.searchParams.get('uploadType') === 'resumable') {
+        const m = req.postDataJSON();
+        this.parents[m.appProperties.pulse] = m.parents[0];
+        const f = add(m.appProperties.pulse, m.name, '');
+        return r.fulfill({ headers: { ...cors, 'access-control-expose-headers': 'Location', location: `https://www.googleapis.com/upload/drive/v3/files/${f.id}?session=1` } });
+      }
+      if (req.method() === 'PUT') { file!.bytes = req.postDataBuffer()?.length ?? 0; return r.fulfill({ headers: cors, json: view(file!) }); }
       if (!id && url.searchParams.get('uploadType') === 'multipart') {
         const [, meta, content] = req.postDataBuffer()!.toString('utf8').split(/--pulse-[\w-]+(?:--)?/).map(p => p.split('\r\n\r\n').slice(1).join('\r\n\r\n').trim());
         const m = JSON.parse(meta);
@@ -56,7 +63,7 @@ export class MockGoogle {
       if (!file) return r.fulfill({ status: 404, headers: cors, json: {} });
       if (url.searchParams.get('uploadType') === 'media') { this.save(file.id, req.postDataBuffer()!.toString('utf8')); return r.fulfill({ headers: cors, json: view(file) }); }
       if (url.searchParams.get('alt') === 'media') return r.fulfill({ headers: cors, contentType: 'application/json', body: file.content });
-      if (req.method() === 'PATCH') file.name = req.postDataJSON().name ?? file.name;
+      if (req.method() === 'PATCH') { const p = req.postDataJSON(); file.name = p.name ?? file.name; file.trashed = p.trashed ?? file.trashed; }
       return r.fulfill({ headers: cors, json: view(file) });
     });
   }

@@ -7,6 +7,7 @@ import { isDemoCustomer } from '../../data/demo';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { daysBetween, todayISO } from '../../lib/dates';
 import { isOpen, STALE_DAYS } from '../../lib/insights';
+import { filesOf } from '../../lib/driveFiles';
 import { DealAmount, useCurrency } from '../Currency';
 import AIAssistant from '../AIAssistant';
 import { useConfirm } from '../ConfirmDialog';
@@ -81,6 +82,11 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
     }, [customers]);
     const today = todayISO();
     const confirm = useConfirm();
+    /** Says so when files on the user's Drive go to the trash as well. */
+    const withFiles = (question: string, going: Customer[]) => {
+        const n = filesOf(going).length;
+        return n ? `${question}\n${tf('driveFiles.alsoTrashed', language, { n })}` : question;
+    };
     // Side-by-side AI column needs ~1440px (sidebar + list + details + AI). Below that it slides
     // over the details from the right, and on a phone it covers the screen.
     const isLargeScreen = useMediaQuery('(min-width: 1440px)');
@@ -252,7 +258,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                         onStatus={status => onBulkUpdate([...selectedIds], { status })}
                         onFollowUp={() => onBulkUpdate([...selectedIds], { followUpDays: 3 })}
                         onDelete={async () => {
-                            if (await confirm(tf('bulk.confirmDelete', language, { n: selectedIds.size }), { danger: true, confirmLabel: t('bulk.delete', language) })) {
+                            if (await confirm(withFiles(tf('bulk.confirmDelete', language, { n: selectedIds.size }), customers.filter(c => selectedIds.has(c.id))), { danger: true, confirmLabel: t('bulk.delete', language) })) {
                                 onDeleteCustomers([...selectedIds]);
                                 setSelectedIds(new Set());
                             }
@@ -339,7 +345,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                             onSnooze={onSnooze}
                             onCompleteAction={onCompleteAction}
                             onDelete={async () => {
-                                if (await confirm(tf('confirmDeleteOne', language, { name: selectedCustomer.name }), { danger: true, confirmLabel: t('bulk.delete', language) })) onDeleteCustomers([selectedCustomer.id]);
+                                if (await confirm(withFiles(tf('confirmDeleteOne', language, { name: selectedCustomer.name }), [selectedCustomer]), { danger: true, confirmLabel: t('bulk.delete', language) })) onDeleteCustomers([selectedCustomer.id]);
                             }}
                             language={language}
                         />

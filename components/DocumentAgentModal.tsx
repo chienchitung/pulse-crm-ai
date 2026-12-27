@@ -3,7 +3,7 @@ import Modal from './Modal';
 import { t, tf, translateStatus } from '../localization';
 import { Customer, CustomerStatus } from '../types';
 import { ApiError } from '../lib/api';
-import { ACCEPTED_DOCUMENTS, ParsedDocument, parseDocument, prepareDocument } from '../lib/documents';
+import { ACCEPTED_DOCUMENTS, ParsedDocument, readDocument } from '../lib/documents';
 import { ChangeKey, DocumentAnalysis, hasCounterparty, applyDocument, documentLogText, matchCustomer, prefillFromDocument, proposeChanges } from '../lib/documentAgent';
 import { readAmount } from '../lib/currency';
 import { analyzeDocument } from '../services/geminiService';
@@ -17,7 +17,7 @@ type Language = 'en' | 'zh';
 type Step = 'pick' | 'reading' | 'analyzing' | 'review';
 const NEW = '__new__';
 
-const DOC_ERRORS = ['compdf_not_configured', 'compdf_unauthorized', 'compdf_unreadable', 'compdf_failed', 'compdf_timeout', 'unsupported_document', 'payload_too_large'];
+const DOC_ERRORS = ['compdf_not_configured', 'compdf_unauthorized', 'compdf_unreadable', 'compdf_failed', 'compdf_timeout', 'unsupported_document', 'payload_too_large', 'pdf_password', 'pdf_damaged'];
 const SHARED_ERRORS = ['quota_exceeded', 'site_quota_exceeded', 'google_sign_in_required', 'google_error', 'unauthorized', 'network', 'rate_limited', 'server_misconfigured', 'access_code_required', 'access_code_invalid'];
 
 /** During the reading step an unknown server error (e.g. a gateway timeout) is a ComPDF problem, not an AI one. */
@@ -45,12 +45,15 @@ export const DocumentAgentModal: React.FC<{
   /** Preselects this customer, e.g. when opened from a customer's page. */
   customerId?: string | null;
   language: Language;
-  onApply: (updated: Customer) => void;
-  onCreateCustomer: (prefill: Partial<Customer>, logText: string) => void;
-}> = ({ isOpen, onClose, customers, customerId, language, onApply, onCreateCustomer }) => {
+  /** The document is kept on the user's Drive once it is applied. */
+  savesFile: boolean;
+  onApply: (updated: Customer, file: File) => void;
+  onCreateCustomer: (prefill: Partial<Customer>, logText: string, file: File) => void;
+}> = ({ isOpen, onClose, customers, customerId, language, savesFile, onApply, onCreateCustomer }) => {
   const [step, setStep] = useState<Step>('pick');
   const [error, setError] = useState<string | null>(null);
-  const [fileName, setFileName] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const fileName = file?.name ?? '';
   const [parsed, setParsed] = useState<ParsedDocument | null>(null);
   const [analysis, setAnalysis] = useState<DocumentAnalysis | null>(null);
   const [target, setTarget] = useState<string>(NEW);
@@ -65,7 +68,7 @@ export const DocumentAgentModal: React.FC<{
   useEffect(() => () => abortRef.current?.abort(), []);
   useEffect(() => {
     if (!isOpen) { abortRef.current?.abort(); return; }
-    setStep('pick'); setError(null); setFileName(''); setParsed(null); setAnalysis(null); setSelected(new Set());
+    setStep('pick'); setError(null); setFile(null); setParsed(null); setAnalysis(null); setSelected(new Set());
   }, [isOpen]);
 
   const match = useMemo(() => (analysis ? matchCustomer(analysis, customers) : null), [analysis, customers]);
@@ -77,7 +80,7 @@ export const DocumentAgentModal: React.FC<{
 
   const run = async (file: File) => {
     setError(null);
-    setFileName(file.name);
+    setFile(file);
     setStep('reading');
     setElapsed(0);
     abortRef.current?.abort();
@@ -85,8 +88,7 @@ export const DocumentAgentModal: React.FC<{
     abortRef.current = controller;
     let reading = true;
     try {
-      const upload = await prepareDocument(file);
-      const doc = await parseDocument(upload, { signal: controller.signal, onTick: setElapsed });
+      const doc = await readDocument(file, { signal: controller.signal, onTick: setElapsed });
       reading = false;
       setParsed(doc);
       setStep('analyzing');
@@ -108,12 +110,12 @@ export const DocumentAgentModal: React.FC<{
   const logText = analysis ? [documentLogText(analysis, fileName, typeLabel, t('docAgent.watch', language)), amountNote].filter(Boolean).join('\n') : '';
 
   const apply = () => {
-    if (!analysis) return;
+    if (!analysis || !file) return;
     if (!customer) {
-      onCreateCustomer(prefillFromDocument(analysis, today), logText);
+      onCreateCustomer(prefillFromDocument(analysis, today), logText, file);
       return;
     }
-    onApply(applyDocument(customer, analysis, [...selected], logText, today));
+    onApply(applyDocument(customer, analysis, [...selected], logText, today), file);
   };
 
   const changeValue = (key: ChangeKey, value: string) => (key === 'status' && value ? translateStatus(value as CustomerStatus, language) : value);
@@ -231,6 +233,7 @@ export const DocumentAgentModal: React.FC<{
           </>
         )}
 
+        {step === 'review' && savesFile && <p className="text-xs text-text-secondary">{t('docAgent.keepsFile', language)}</p>}
         <div className="flex justify-end gap-2 flex-wrap">
           {step === 'review' && <button type="button" onClick={() => setStep('pick')} className="btn btn-ghost mr-auto">{t('docAgent.pick', language)}</button>}
           <button type="button" onClick={onClose} className="btn btn-secondary">{t('modal.cancel', language)}</button>

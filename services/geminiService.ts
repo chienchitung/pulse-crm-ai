@@ -366,9 +366,9 @@ export const analyzeClosedDeals = (customers: Customer[], language: Language): P
 
 // ---------- Document agent ----------
 
-const MAX_PROMPT_DOC_CHARS = 16000;
+const MAX_PROMPT_DOC_CHARS = 60_000; // everything the reader returns
 
-export const DOCUMENT_AGENT_INSTRUCTION = (language: Language) => `You are a document agent inside a sales CRM. A sales rep uploaded a business document (quote request, quote, purchase order, contract, invoice or similar). ComPDF has already converted it to text. Today is ${todayISO()}.
+export const DOCUMENT_AGENT_INSTRUCTION = (language: Language) => `You are a document agent inside a sales CRM. A sales rep uploaded a business document (quote request, quote, purchase order, contract, invoice or similar). It has already been converted to text. Today is ${todayISO()}.
 Your job:
 1. Classify the document and give it a short title.
 2. Identify the counterparty (the customer side, not the rep's own company) and match it to one customer from the list by id. Leave matchedCustomerId empty if no customer clearly matches; do not guess.

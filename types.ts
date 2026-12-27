@@ -15,6 +15,9 @@ export enum InteractionType {
   NOTE = 'Note',
 }
 
+// A file on the user's own Google Drive.
+export interface DriveLink { id: string; name: string; link: string }
+
 // Interface representing a single interaction with a customer.
 export interface Interaction {
   id: string;
@@ -23,6 +26,7 @@ export interface Interaction {
   summary: string;
   source?: 'gmail';
   externalId?: string; // e.g. Gmail message id, used to avoid logging the same email twice
+  file?: DriveLink; // The document this entry is about
 }
 
 // Interface for a key contact at the customer's company.

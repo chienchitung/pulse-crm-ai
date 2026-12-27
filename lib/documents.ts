@@ -4,7 +4,11 @@ import { ApiError, apiJson } from './api';
 // key it holds and returns the document text.
 
 export const ACCEPTED_DOCUMENTS = '.pdf,.png,.jpg,.jpeg,.bmp,application/pdf,image/png,image/jpeg,image/bmp';
+/** What our server accepts. Text PDFs are read in the browser and never sent. */
 export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+export const MAX_PDF_BYTES = 20 * 1024 * 1024;
+/** ComPDF reads this many pages of a scan (server/compdf.ts). */
+export const MAX_SCAN_PAGES = 15;
 
 export interface ParsedDocument {
   text: string;
@@ -46,11 +50,10 @@ export const imageWithin = async (file: File, maxSide: number, minSide: number, 
   }
 };
 
-/** Checks a chosen file and gets it ready to upload: photos that are too large or in another format are converted. */
-export const prepareDocument = async (file: File): Promise<File> => {
+/** Gets a chosen picture ready to upload: photos that are too large or in another format are converted. */
+const prepareImage = async (file: File): Promise<File> => {
   const type = documentContentType(file);
   if (type && file.size <= MAX_UPLOAD_BYTES) return file;
-  if (type === 'application/pdf') throw new ApiError('payload_too_large', 413);
   const image = type || file.type.startsWith('image/') || /\.(heic|heif|webp)$/i.test(file.name) ? await imageWithin(file, MAX_IMAGE_SIDE, 1000, MAX_UPLOAD_BYTES) : null;
   if (!image) throw new ApiError('unsupported_document', 415);
   return image;
@@ -75,7 +78,7 @@ const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, r
  * Uploads the file, then polls until ComPDF is done. Long documents take 30-60 s, so the work runs
  * as a ComPDF async task and each request stays short. onTick reports elapsed seconds.
  */
-export const parseDocument = async (file: File, opts: { signal?: AbortSignal; onTick?: (seconds: number) => void } = {}): Promise<ParsedDocument> => {
+const parseOnServer = async (file: File, opts: { signal?: AbortSignal; onTick?: (seconds: number) => void } = {}): Promise<ParsedDocument> => {
   const started = Date.now();
   const { task } = await apiJson<{ task: string }>('/api/documents/parse', {
     method: 'POST',
@@ -91,4 +94,17 @@ export const parseDocument = async (file: File, opts: { signal?: AbortSignal; on
     if (r.status === 'done') return r;
     if (Date.now() - started > GIVE_UP_MS) throw new ApiError('compdf_timeout', 504);
   }
+};
+
+/**
+ * Reads the text of a document. A PDF with text is read right here, in the browser; scans and photos
+ * are made small enough and go to ComPDF.
+ */
+export const readDocument = async (file: File, opts: { signal?: AbortSignal; onTick?: (seconds: number) => void } = {}): Promise<ParsedDocument> => {
+  if (documentContentType(file) !== 'application/pdf') return parseOnServer(await prepareImage(file), opts);
+  if (file.size > MAX_PDF_BYTES) throw new ApiError('payload_too_large', 413);
+  const read = await (await import('./pdf')).readPdf(file, MAX_UPLOAD_BYTES, opts.signal);
+  if ('parsed' in read) return read.parsed;
+  const doc = await parseOnServer(read.scan, opts);
+  return { ...doc, pages: read.pages, truncated: doc.truncated || read.pages > MAX_SCAN_PAGES };
 };

@@ -9,7 +9,7 @@ import { CloseReasonModal, CompleteActionModal, SmartCaptureModal, ShortcutsModa
 import { DocumentAgentModal } from './DocumentAgentModal';
 import { CardScanModal } from './CardScanModal';
 import { onOpenAiSettings } from './AiUsage';
-import { saveCard } from '../lib/cards';
+import { saveCard, saveDocument, setTrashed } from '../lib/driveFiles';
 import { AccessCodeDialog } from './AccessCodeDialog';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
@@ -109,7 +109,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
   const [customerToEdit, setCustomerToEdit] = useState<Customer | null>(null);
   const [prefill, setPrefill] = useState<Partial<Customer> | null>(null);
-  const pendingInteraction = useRef<string | undefined>(undefined);
+  const pendingInteraction = useRef<{ summary: string; document?: File } | undefined>(undefined);
   const [isScanOpen, setIsScanOpen] = useState(false);
   const [cardPhoto, setCardPhoto] = useState<File | null>(null);
   const [isCaptureOpen, setIsCaptureOpen] = useState(false);
@@ -155,11 +155,21 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     }
   }, [mainView, store.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const trashFiles = useCallback((ids: string[]) => {
+    const failed = (retry: () => void) => (err: unknown) => {
+      console.error('Moving files on Drive failed:', err);
+      toast(t('driveFiles.trashFailed', language), { tone: 'error', actionLabel: t('ai.retry', language), onAction: retry });
+    };
+    const move = (trashed: boolean): Promise<void> => setTrashed(ids, trashed).catch(failed(() => void move(trashed)));
+    const done = move(true);
+    return () => void done.then(() => move(false));
+  }, [language, toast]);
+
   const {
     updateCustomer, handleAddInteraction, handleUpdateInteraction, handleDeleteInteraction, handleUpdateCustomer,
     handleSetNextAction, handleSnooze, completeAction, handleDeleteCustomers, handleBulkUpdate, handleMoveCustomer, changeWithUndo,
     handleSaveMeeting, handleDeleteMeeting, handleLogMeeting,
-  } = useCustomerActions(customers, setCustomers, language, setClosePrompt);
+  } = useCustomerActions(customers, setCustomers, language, setClosePrompt, trashFiles);
 
   // ---------- Customer modal ----------
 
@@ -201,15 +211,30 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     }
   };
 
+  /** Saves a document that was read to the user's Drive and links it to its log entry. The result is the file's id. */
+  const keepDocument = async (customerId: string, interactionId: string, document: File): Promise<string | undefined> => {
+    if (!drive.account) return undefined;
+    try {
+      const file = await saveDocument(document);
+      updateCustomer(customerId, c => ({ ...c, interactions: c.interactions.map(i => (i.id === interactionId ? { ...i, file } : i)) }));
+      return file.id;
+    } catch (err) {
+      console.error('Saving the document failed:', err);
+      toast(t('driveFiles.saveFailed', language), { tone: 'error', actionLabel: t('ai.retry', language), onAction: () => void keepDocument(customerId, interactionId, document) });
+      return undefined;
+    }
+  };
+
   const handleSaveCustomer = (data: Partial<Customer>, customerId?: string) => {
     if (customerId) {
       handleUpdateCustomer(customerId, data);
     } else {
       const today = todayISO();
-      const summary = pendingInteraction.current;
+      const log = pendingInteraction.current;
+      const logId = generateId();
       const newCustomer: Customer = {
         id: generateId(),
-        interactions: summary ? [{ id: generateId(), type: InteractionType.NOTE, date: today, summary }] : [],
+        interactions: log ? [{ id: logId, type: InteractionType.NOTE, date: today, summary: log.summary }] : [],
         status: CustomerStatus.LEAD,
         lastContact: today,
         createdAt: today,
@@ -224,17 +249,18 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
       setSelectedCustomerId(newCustomer.id);
       updatePrefs({ mainView: 'management' });
       if (cardPhoto && drive.account) void keepCard(newCustomer.id, `${newCustomer.name} ${newCustomer.company}`, cardPhoto);
+      if (log?.document) void keepDocument(newCustomer.id, logId, log.document);
     }
     closeCustomerModal();
   };
 
-  const handleExtracted = (data: Partial<Customer>, interactionSummary?: string, photo: File | null = null) => {
+  const handleExtracted = (data: Partial<Customer>, interactionSummary?: string, photo: File | null = null, document?: File) => {
     setIsCaptureOpen(false);
     setIsScanOpen(false);
     setCardPhoto(photo);
     setCustomerToEdit(null);
     setPrefill(data);
-    pendingInteraction.current = interactionSummary;
+    pendingInteraction.current = interactionSummary ? { summary: interactionSummary, document } : undefined;
     setIsCustomerModalOpen(true);
   };
 
@@ -562,14 +588,17 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         customers={customers}
         customerId={docAgentFor}
         language={language}
-        onApply={updated => {
-          changeWithUndo(customers.map(c => (c.id === updated.id ? updated : c)), tf('docAgent.applied', language, { name: updated.name }));
+        savesFile={!!drive.account}
+        onApply={(updated, file) => {
+          const kept = keepDocument(updated.id, updated.interactions[0].id, file); // the entry just added
+          changeWithUndo(customers.map(c => (c.id === updated.id ? updated : c)), tf('docAgent.applied', language, { name: updated.name }),
+            () => void kept.then(id => { if (id) trashFiles([id]); }));
           setDocAgentFor(undefined);
           openCustomer(updated.id);
         }}
-        onCreateCustomer={(prefill, logText) => {
+        onCreateCustomer={(prefill, logText, file) => {
           setDocAgentFor(undefined);
-          handleExtracted(prefill, logText);
+          handleExtracted(prefill, logText, null, file);
         }}
       />
       <CloseReasonModal

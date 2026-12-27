@@ -3,7 +3,7 @@ import { Camera } from 'lucide-react';
 import Modal from './Modal';
 import { t } from '../localization';
 import { Customer } from '../types';
-import { prepareCard } from '../lib/cards';
+import { prepareCard } from '../lib/driveFiles';
 import { toBase64 } from '../lib/documents';
 import { extractCustomerFromCard } from '../services/geminiService';
 import { aiErrorMessage } from './Dialogs';

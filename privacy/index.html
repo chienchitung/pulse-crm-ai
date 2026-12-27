@@ -53,7 +53,7 @@
             <section id="zh-storage">
             <h2>資料存在哪裡</h2>
             <dl>
-              <div><dt>客戶資料、備份、名片照片</dt><dd>你 Google Drive 裡的「PulseCRM AI」資料夾。你使用的瀏覽器會留一份客戶資料的副本。</dd></div>
+              <div><dt>客戶資料、備份、名片照片、讀取過的文件</dt><dd>你 Google Drive 裡的「PulseCRM AI」資料夾。你使用的瀏覽器會留一份客戶資料的副本。</dd></div>
               <div><dt>自己的 Gemini 金鑰（選用）</dt><dd>你的瀏覽器。你選擇存到 Google Drive 時，也會存一份在你的 Drive，換裝置登入後就能使用。</dd></div>
               <div><dt>登入狀態</dt><dd>你的瀏覽器。登出時刪除，最長保留 180 天。</dd></div>
             </dl><p>開發者的伺服器不保存以上任何一項。</p>
@@ -69,7 +69,7 @@
             <h2>什麼時候會把內容傳給其他服務</h2>
             <dl>
               <div><dt>使用 AI 或掃描名片</dt><dd>相關的客戶資料、你輸入的內容或名片照片會傳給 Google Gemini。使用網站提供的 AI 時，內容會經過本網站的伺服器，但不會保存；使用自己的金鑰時，由瀏覽器直接傳給 Google。<strong>Gemini 的免費方案可能會用這些內容改善 Google 的產品，也可能由人員審閱</strong>，請不要輸入機密或敏感的個人資料。見 <a href="https://ai.google.dev/gemini-api/terms" rel="noopener">Gemini API 條款</a>。</dd></div>
-              <div><dt>讀取文件</dt><dd>你上傳的檔案會經過本網站的伺服器傳給 ComPDF 轉成文字，再由 Gemini 整理。ComPDF 表示會在兩天內刪除檔案。見 <a href="https://www.compdf.com/privacy-policy" rel="noopener">ComPDF 隱私權政策</a>。</dd></div>
+              <div><dt>讀取文件</dt><dd>有文字的 PDF 直接在你的瀏覽器讀取，只有讀出的文字會交給 Gemini 整理。掃描檔和照片會經過本網站的伺服器傳給 ComPDF 轉成文字，再由 Gemini 整理。ComPDF 表示會在兩天內刪除檔案。見 <a href="https://www.compdf.com/privacy-policy" rel="noopener">ComPDF 隱私權政策</a>。</dd></div>
               <div><dt>查詢公司登記</dt><dd>你查詢的公司名稱或統一編號會傳給經濟部的公開資料平臺。</dd></div>
               <div><dt>語音輸入</dt><dd>聲音由你的瀏覽器廠商處理，例如 Chrome 會傳給 Google。</dd></div>
               <div><dt>開啟網站</dt><dd>網站主機 <a href="https://vercel.com/legal/privacy-policy" rel="noopener">Vercel</a> 和匯率服務 <a href="https://frankfurter.dev" rel="noopener">Frankfurter</a> 會看到你的 IP 位址，和一般網站一樣。</dd></div>
@@ -87,7 +87,7 @@
             <h2>如何刪除資料</h2>
             <dl>
               <div><dt>從瀏覽器移除</dt><dd>登出 PulseCRM AI。在共用電腦上使用後，請記得登出。</dd></div>
-              <div><dt>刪除客戶資料和名片照片</dt><dd>在 Google Drive 刪除「PulseCRM AI」資料夾，再清空垃圾桶。</dd></div>
+              <div><dt>刪除客戶資料、名片照片和文件</dt><dd>在系統裡刪除客戶時，他的名片和文件會移到 Google Drive 的垃圾桶。要全部刪除，請在 Google Drive 刪除「PulseCRM AI」資料夾，再清空垃圾桶。</dd></div>
               <div><dt>刪除 Gemini 金鑰</dt><dd>在 PulseCRM AI 的「設定 &gt; AI」按「移除」。</dd></div>
               <div><dt>取消 Google 授權</dt><dd>到 <a href="https://myaccount.google.com/connections" rel="noopener">Google 帳號的第三方連結</a>移除 PulseCRM AI。</dd></div>
             </dl><p>我們沒有保存你的資料，所以不需要向我們申請刪除。</p>
@@ -130,7 +130,7 @@
             <section id="en-storage">
             <h2>Where data is stored</h2>
             <dl>
-              <div><dt>Customers, backups and card photos</dt><dd>The "PulseCRM AI" folder on your Google Drive. The browser you use keeps a copy of the customers.</dd></div>
+              <div><dt>Customers, backups, card photos and documents you had read</dt><dd>The "PulseCRM AI" folder on your Google Drive. The browser you use keeps a copy of the customers.</dd></div>
               <div><dt>Your own Gemini key (optional)</dt><dd>Your browser. If you choose to save it to Google Drive, there is a copy on your Drive too, for use on your other devices.</dd></div>
               <div><dt>Sign-in</dt><dd>Your browser. It is deleted when you sign out and lasts 180 days at most.</dd></div>
             </dl><p>The developer's server stores none of this.</p>
@@ -146,7 +146,7 @@
             <h2>When content is sent to other services</h2>
             <dl>
               <div><dt>Using AI or scanning a card</dt><dd>The related customer details, what you type or the card photo go to Google Gemini. With the AI this site provides, they pass through this site's server, which does not keep them. With your own key, your browser sends them straight to Google. <strong>On Gemini's free plan, Google may use this content to improve its products, and people may read it</strong>, so do not enter confidential or sensitive personal data. See the <a href="https://ai.google.dev/gemini-api/terms" rel="noopener">Gemini API terms</a>.</dd></div>
-              <div><dt>Reading a document</dt><dd>The file you upload passes through this site's server to ComPDF, which turns it into text for Gemini. ComPDF says it deletes files within two days. See the <a href="https://www.compdf.com/privacy-policy" rel="noopener">ComPDF privacy policy</a>.</dd></div>
+              <div><dt>Reading a document</dt><dd>A PDF with text is read in your browser, and only its text goes to Gemini. Scans and photos pass through this site's server to ComPDF, which turns them into text for Gemini. ComPDF says it deletes files within two days. See the <a href="https://www.compdf.com/privacy-policy" rel="noopener">ComPDF privacy policy</a>.</dd></div>
               <div><dt>Looking up a company</dt><dd>The company name or tax ID you search for goes to the open data platform of Taiwan's Ministry of Economic Affairs.</dd></div>
               <div><dt>Voice input</dt><dd>Your browser's maker processes the audio. Chrome, for example, sends it to Google.</dd></div>
               <div><dt>Opening the site</dt><dd>Our host <a href="https://vercel.com/legal/privacy-policy" rel="noopener">Vercel</a> and the exchange rate service <a href="https://frankfurter.dev" rel="noopener">Frankfurter</a> see your IP address, as with any website.</dd></div>
@@ -164,7 +164,7 @@
             <h2>Deleting data</h2>
             <dl>
               <div><dt>From the browser</dt><dd>Sign out of PulseCRM AI. Always do this after using a shared computer.</dd></div>
-              <div><dt>Customers and card photos</dt><dd>Delete the "PulseCRM AI" folder on Google Drive, then empty the trash.</dd></div>
+              <div><dt>Customers, card photos and documents</dt><dd>When you delete a customer, their card and documents go to the trash on Google Drive. To delete everything, delete the "PulseCRM AI" folder on Google Drive, then empty the trash.</dd></div>
               <div><dt>Your Gemini key</dt><dd>Choose Remove under Settings &gt; AI in PulseCRM AI.</dd></div>
               <div><dt>Google access</dt><dd>Remove PulseCRM AI under <a href="https://myaccount.google.com/connections" rel="noopener">third-party connections in your Google Account</a>.</dd></div>
             </dl><p>We keep no copy of your data, so there is nothing you need to ask us to delete.</p>
