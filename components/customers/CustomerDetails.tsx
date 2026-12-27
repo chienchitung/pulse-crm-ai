@@ -31,7 +31,7 @@ export interface OpenRecord extends FoundRecord { customerId: string }
 
 export const CustomerDetails: React.FC<{
   customer: Customer;
-  onAddInteraction: (customerId: string, interaction: Omit<Interaction, 'id'>) => void;
+  onAddInteraction: (customerId: string, interaction: Omit<Interaction, 'id'>) => string;
   onUpdateCustomer: (customerId: string, updatedData: Partial<Omit<Customer, 'id'>>) => void;
   onEditCustomer: () => void;
   onReadDocument: () => void;
@@ -44,12 +44,13 @@ export const CustomerDetails: React.FC<{
   onOpenTodo: (draft: TodoDraft) => void;
   onDelete: () => void;
   onUpdateInteraction: (customerId: string, interactionId: string, patch: Partial<Omit<Interaction, 'id'>>) => void;
+  onSummarize: (customerId: string, interactionId: string, original: string, summary: string, type: InteractionType) => void;
   onDeleteInteraction: (customerId: string, interactionId: string) => void;
   /** A log entry to show, chosen in the search. */
   openRecord?: OpenRecord | null;
   onRecordOpened: () => void;
   language: 'en' | 'zh';
-}> = ({ customer, openRecord, onRecordOpened, onAddInteraction, onUpdateCustomer, onEditCustomer, onReadDocument, onOpenAssistant, onOpenMeeting, onLogMeeting, onAddTodo, onSnooze, onCompleteTodo, onOpenTodo, onDelete, onUpdateInteraction, onDeleteInteraction, language }) => {
+}> = ({ customer, openRecord, onRecordOpened, onAddInteraction, onSummarize, onUpdateCustomer, onEditCustomer, onReadDocument, onOpenAssistant, onOpenMeeting, onLogMeeting, onAddTodo, onSnooze, onCompleteTodo, onOpenTodo, onDelete, onUpdateInteraction, onDeleteInteraction, language }) => {
     const [typeFilter, setTypeFilter] = useState<string>('all');
     const [startDateFilter, setStartDateFilter] = useState<string>('');
     const [endDateFilter, setEndDateFilter] = useState<string>('');
@@ -168,14 +169,14 @@ export const CustomerDetails: React.FC<{
         {tab === 'overview' && (
             <div className="pane-columns">
                 <div className="space-y-6 min-w-0">
-                    <NextActionCard
+                    <NextActionCard key={customer.id}
                         customer={customer}
                         language={language}
                         onComplete={key => onCompleteTodo(customer.id, key)}
                         onSnooze={(key, days) => onSnooze(customer.id, key, days)}
                         onOpenTodo={onOpenTodo}
                     />
-                    <InteractionLogger customer={customer} onAddInteraction={onAddInteraction} onUpdateCustomer={onUpdateCustomer} onAddTodo={onAddTodo} language={language} />
+                    <InteractionLogger customer={customer} onAddInteraction={onAddInteraction} onSummarize={onSummarize} onUpdateCustomer={onUpdateCustomer} onAddTodo={onAddTodo} language={language} />
                     <section className="part">
                         <div className="flex items-center justify-between mb-1">
                             <h3 className="card-title">{t('shell.recent', language)}</h3>
@@ -198,7 +199,7 @@ export const CustomerDetails: React.FC<{
 
         {tab === 'activity' && (
             <div className="space-y-3">
-                <InteractionLogger customer={customer} onAddInteraction={onAddInteraction} onUpdateCustomer={onUpdateCustomer} onAddTodo={onAddTodo} language={language} />
+                <InteractionLogger customer={customer} onAddInteraction={onAddInteraction} onSummarize={onSummarize} onUpdateCustomer={onUpdateCustomer} onAddTodo={onAddTodo} language={language} />
                 <div className="grid grid-cols-2 sm:flex items-center gap-2">
                     <select
                         value={typeFilter}

@@ -41,7 +41,7 @@ test('Undo brings back a deleted customer without erasing later work', async ({ 
   await page.getByRole('dialog').getByRole('button').last().click();
   await page.getByRole('button', { name: /Name b/ }).click();
   await page.locator('#interaction-log-input').fill('later work');
-  await page.getByRole('button', { name: '記錄互動', exact: true }).click();
+  await page.getByRole('form', { name: '記錄新的互動' }).getByRole('button', { name: '儲存' }).click();
   await page.getByRole('button', { name: '復原' }).click();
   await expect.poll(async () => (await stored(page)).map(c => `${c.id}:${c.interactions.length}`)).toEqual(['a:0', 'b:1']);
 });

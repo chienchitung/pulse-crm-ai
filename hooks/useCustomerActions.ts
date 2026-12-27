@@ -37,16 +37,23 @@ export const useCustomerActions = (
     setCustomers(prev => prev.map(c => (c.id === id ? fn(c) : c)));
   }, [setCustomers]);
 
-  const handleAddInteraction = useCallback((customerId: string, data: Omit<Interaction, 'id'>) => {
+  const handleAddInteraction = useCallback((customerId: string, data: Omit<Interaction, 'id'>): string => {
+    const id = generateId();
     updateCustomer(customerId, c => ({
       ...c,
-      interactions: [{ ...data, id: generateId() }, ...c.interactions],
+      interactions: [{ ...data, id }, ...c.interactions],
       lastContact: !c.lastContact || data.date > c.lastContact ? data.date : c.lastContact,
     }));
+    return id;
   }, [updateCustomer]);
 
   const handleUpdateInteraction = useCallback((customerId: string, interactionId: string, patch: Partial<Omit<Interaction, 'id'>>) => {
     updateCustomer(customerId, c => withInteractions(c, c.interactions.map(i => (i.id === interactionId ? { ...i, ...patch } : i))));
+  }, [updateCustomer]);
+
+  /** Puts a summary in place of what was logged, unless the entry was edited or deleted in the meantime. A chosen type stays. */
+  const handleSummarize = useCallback((customerId: string, interactionId: string, original: string, summary: string, type: InteractionType) => {
+    updateCustomer(customerId, c => withInteractions(c, c.interactions.map(i => (i.id === interactionId && i.summary === original ? { ...i, summary, original, type: i.type === InteractionType.NOTE ? type : i.type } : i))));
   }, [updateCustomer]);
 
   const handleDeleteInteraction = useCallback((customerId: string, interactionId: string) => {
@@ -161,7 +168,7 @@ export const useCustomerActions = (
   };
 
   return {
-    updateCustomer, handleAddInteraction, handleUpdateInteraction, handleDeleteInteraction, handleUpdateCustomer,
+    updateCustomer, handleAddInteraction, handleUpdateInteraction, handleSummarize, handleDeleteInteraction, handleUpdateCustomer,
     handleAddTodo, handleUpdateTodo, handleDeleteTodo, handleSnooze, completeTodo, handleDeleteCustomers, handleBulkUpdate, handleMoveCustomer, changeWithUndo,
     handleSaveMeeting, handleDeleteMeeting, handleLogMeeting,
   };

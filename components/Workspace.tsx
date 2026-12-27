@@ -184,7 +184,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   }, [language, toast]);
 
   const {
-    updateCustomer, handleAddInteraction, handleUpdateInteraction, handleDeleteInteraction, handleUpdateCustomer,
+    updateCustomer, handleAddInteraction, handleUpdateInteraction, handleSummarize, handleDeleteInteraction, handleUpdateCustomer,
     handleAddTodo, handleUpdateTodo, handleDeleteTodo, handleSnooze, completeTodo, handleDeleteCustomers, handleBulkUpdate, handleMoveCustomer, changeWithUndo,
     handleSaveMeeting, handleDeleteMeeting, handleLogMeeting,
   } = useCustomerActions(customers, setCustomers, language, setClosePrompt, trashFiles);
@@ -435,7 +435,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   );
 
   return (
-    <div className="app-height bg-background font-sans flex overflow-hidden text-text-primary">
+    <div className="app-height relative bg-background font-sans flex overflow-hidden text-text-primary">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] btn btn-primary">
         {language === 'zh' ? '跳到主要內容' : 'Skip to main content'}
       </a>
@@ -540,6 +540,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
                 onOpenFromBoard={openFromBoard}
                 onAddInteraction={handleAddInteraction}
                 onUpdateInteraction={handleUpdateInteraction}
+                onSummarize={handleSummarize}
                 onDeleteInteraction={handleDeleteInteraction}
                 onReadDocument={id => setDocAgentFor(id)}
                 onOpenMeeting={setMeetingDraft}

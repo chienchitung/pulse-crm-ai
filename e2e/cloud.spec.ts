@@ -37,7 +37,7 @@ test('Retry after a failed load never writes the stale cache over newer server d
 
   // Saving works again after the recovery.
   await page.locator('#interaction-log-input').fill('hello');
-  await page.getByRole('button', { name: '記錄互動', exact: true }).click();
+  await page.getByRole('form', { name: '記錄新的互動' }).getByRole('button', { name: '儲存' }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0][0]).toMatchObject({ id: 'a', name: 'Fresh', deal_currency: 'USD' });
 });

@@ -40,10 +40,11 @@ export const searchRecords = (customers: Customer[], query: string): RecordHit[]
   return customers.flatMap(customer => {
     const names = `${customer.name} ${customer.company}`.toLowerCase();
     return customer.interactions.flatMap(interaction => {
-      const summary = interaction.summary.toLowerCase();
-      const inSummary = terms.filter(term => summary.includes(term));
+      // What a summary left out can still be found.
+      const text = [interaction.summary, interaction.original].filter(Boolean).join('\n');
+      const inSummary = terms.filter(term => text.toLowerCase().includes(term));
       if (!inSummary.length || !terms.every(term => inSummary.includes(term) || names.includes(term))) return [];
-      return [{ customer, interaction, found: excerpt(interaction.summary, inSummary[0]) }];
+      return [{ customer, interaction, found: excerpt(text, inSummary[0]) }];
     });
   }).sort((a, b) => b.interaction.date.localeCompare(a.interaction.date));
 };

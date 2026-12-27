@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Interaction, InteractionType } from '../../types';
 import { t, tf, translateInteractionType } from '../../localization';
 import { formatDate } from '../../lib/format';
@@ -8,6 +8,32 @@ import { Highlighted } from '../Highlighted';
 import { useConfirm } from '../ConfirmDialog';
 
 export interface FoundRecord { id: string; query: string }
+
+/** A long entry shows its first lines; the rest, and what it was summarised from, opens on request. */
+const EntryText: React.FC<{ interaction: Interaction; query?: string; language: 'en' | 'zh' }> = ({ interaction: { summary, original }, query, language }) => {
+    const [open, setOpen] = useState(!!query);
+    const [cut, setCut] = useState(false);
+    const ref = useRef<HTMLParagraphElement>(null);
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el || open) return;
+        const measure = () => setCut(el.scrollHeight > el.clientHeight + 1);
+        measure();
+        const watch = new ResizeObserver(measure);
+        watch.observe(el);
+        return () => watch.disconnect();
+    }, [summary, open]);
+    const words = (text: string) => (query ? <Highlighted text={text} query={query} /> : text);
+    return (<>
+        <p ref={ref} className={`whitespace-pre-wrap break-words ${open ? '' : 'line-clamp-3'}`}>{words(summary)}</p>
+        {open && original && <p className="mt-2 pl-3 border-l-2 border-border text-text-secondary whitespace-pre-wrap break-words">{words(original)}</p>}
+        {(original || cut || open) && (
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="min-h-11 md:min-h-0 md:mt-1 text-[13px] text-text-secondary underline underline-offset-4 decoration-border hover:text-primary">
+                {t(open ? 'entry.less' : original ? 'entry.original' : 'entry.more', language)}
+            </button>
+        )}
+    </>);
+};
 
 export const InteractionTable: React.FC<{
     interactions: Interaction[];
@@ -36,7 +62,7 @@ export const InteractionTable: React.FC<{
         setEditingId(null);
     };
     return (
-    <div className="rows-stack-box overflow-x-auto">
+    <div className="rows-stack-box relative overflow-x-auto">
         <table className="rows-stack w-full text-left text-sm">
             <thead className="text-xs text-text-secondary">
                 <tr className="border-b border-border">
@@ -70,8 +96,8 @@ export const InteractionTable: React.FC<{
                 <tr key={interaction.id} id={`record-${interaction.id}`} className={`group border-b border-border last:border-b-0 align-top ${found?.id === interaction.id ? 'record-found' : ''}`}>
                     <td className="pr-4 py-2.5 whitespace-nowrap text-text-secondary tabular-nums">{formatDate(interaction.date, language)}{interaction.source === 'gmail' && <span className="ml-1 text-rose-500" title="Gmail">✉</span>}</td>
                     <td className="pr-4 py-2.5"><span className="chip">{translateInteractionType(interaction.type, language)}</span></td>
-                    <td className="pr-4 py-2.5 text-text-primary whitespace-pre-wrap">
-                        {found?.id === interaction.id ? <Highlighted text={interaction.summary} query={found.query} /> : interaction.summary}
+                    <td className="pr-4 py-2.5 text-text-primary">
+                        <EntryText key={found?.id === interaction.id ? found.query : ''} interaction={interaction} query={found?.id === interaction.id ? found.query : undefined} language={language} />
                         {interaction.file && <a href={interaction.file.link} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 text-text-secondary hover:text-primary"><DocumentIcon className="w-3.5 h-3.5 flex-shrink-0" /><span className="underline underline-offset-4 decoration-border break-all">{interaction.file.name}</span></a>}
                     </td>
                     <td className="px-2 py-1.5 whitespace-nowrap text-right">

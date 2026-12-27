@@ -12,7 +12,7 @@ const openAccount = async (page: Page) => {
 };
 const log = async (page: Page, text: string) => {
   await page.locator('#interaction-log-input').fill(text);
-  await page.getByRole('button', { name: '記錄互動', exact: true }).click();
+  await page.getByRole('form', { name: '記錄新的互動' }).getByRole('button', { name: '儲存' }).click();
 };
 const syncNow = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('online')));
 
