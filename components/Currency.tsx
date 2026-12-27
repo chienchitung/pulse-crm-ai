@@ -1,12 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { ArrowLeftRight, ChevronDown, RefreshCw } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronDown, RefreshCw } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { CURRENCIES, Rate, convertMoney, formatMoney } from '../lib/currency';
 import { Customer } from '../types';
 
 const KEY = 'pulse.fx.v1';
 function cached(): { rates: Rate[]; fetched: string } { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || { rates: [], fetched: '' }; } catch { return { rates: [], fetched: '' }; } }
-const Context = createContext<{ currency: string; setCurrency: (s: string) => void; /** Shown next to the main currency; '' for none. */ second: string; setSecond: (s: string) => void; swap: () => void; rates: Rate[]; fetched: string; error: boolean; loading: boolean; refresh: () => void }>({ currency: 'USD', setCurrency: () => {}, second: '', setSecond: () => {}, swap: () => {}, rates: [], fetched: '', error: false, loading: false, refresh: () => {} });
+const Context = createContext<{ currency: string; setCurrency: (s: string) => void; /** Shown next to the main currency; '' for none. */ second: string; setSecond: (s: string) => void; swap: () => void; rates: Rate[]; fetched: string; error: boolean; loading: boolean; /** Tells whether new rates came in. */ refresh: () => Promise<boolean> }>({ currency: 'USD', setCurrency: () => {}, second: '', setSecond: () => {}, swap: () => {}, rates: [], fetched: '', error: false, loading: false, refresh: async () => false });
 export const useCurrency = () => useContext(Context);
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrency] = useState(() => { try { const s = localStorage.getItem('pulse.currency'); return CURRENCIES.includes(s as typeof CURRENCIES[number]) ? s! : 'USD'; } catch { return 'USD'; } });
@@ -15,7 +15,7 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [cache, setCache] = useState(cached);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<boolean> => {
     setLoading(true);
     try {
       const response = await fetch('https://api.frankfurter.dev/v2/rates?base=USD&quotes=' + CURRENCIES.filter(c => c !== 'USD').join(','), { signal: AbortSignal.timeout(12000) });
@@ -25,7 +25,8 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       const next = { rates: data as Rate[], fetched: new Date().toISOString() };
       setCache(next); setError(false);
       try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
-    } catch { setError(true); } finally { setLoading(false); }
+      return true;
+    } catch { setError(true); return false; } finally { setLoading(false); }
   }, []);
   useEffect(() => { void refresh(); const timer = setInterval(() => void refresh(), 3600000); return () => clearInterval(timer); }, [refresh]);
   useEffect(() => { try { localStorage.setItem('pulse.currency', currency); } catch { /* storage unavailable */ } }, [currency]);
@@ -38,13 +39,24 @@ const currencyName = (code: string, language: 'zh' | 'en') =>
 /** The two currencies amounts are shown in, with where the rates come from. */
 export function CurrencyControls({ language }: { language: 'zh' | 'en' }) {
   const fx = useCurrency(); const zh = language === 'zh';
+  const [justUpdated, setJustUpdated] = useState(false);
+  useEffect(() => {
+    if (!justUpdated) return;
+    const timer = setTimeout(() => setJustUpdated(false), 2500);
+    return () => clearTimeout(timer);
+  }, [justUpdated]);
+  const update = async () => { setJustUpdated(false); setJustUpdated(await fx.refresh()); };
+  const locale = zh ? 'zh-TW' : 'en-US';
   const date = fx.rates.map(r => r.date).sort()[0];
-  const note = [
-    zh ? 'Frankfurter 每日參考匯率，非即時銀行成交價' : 'Frankfurter daily reference rates, not live bank quotes',
-    date ?? (zh ? '尚無匯率' : 'No rates'),
-    fx.error && (zh ? '更新失敗，使用上次快取；無快取時不換算' : 'Update failed; using cache when available'),
-    fx.loading && (zh ? '更新中' : 'Updating'),
-  ].filter(Boolean).join(' · ');
+  const rate = fx.second ? convertMoney(1, fx.currency, fx.second, fx.rates) : null;
+  const fetched = fx.fetched ? new Date(fx.fetched) : null;
+  const sameDay = fetched?.toDateString() === new Date().toDateString();
+  const at = fetched?.toLocaleString(locale, { ...(sameDay ? {} : { month: 'numeric', day: 'numeric' }), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const day = date?.split('-').slice(1).map(Number).join('/');
+  // The rates come out once a day, so the time of the last check is what tells that an update worked.
+  const status = fx.loading ? (zh ? '更新中…' : 'Updating…')
+    : fx.error ? (at ? (zh ? `更新失敗，沿用 ${at} 取得的匯率` : `Update failed. Using the rates from ${at}`) : (zh ? '拿不到匯率，暫時不換算' : 'No rates, so amounts are not converted'))
+    : date ? (zh ? `Frankfurter ${day} 匯率 · ${at} 更新` : `Frankfurter rates of ${day} · updated ${at}`) : '';
   const pick = 'input w-auto min-w-0 flex-1 sm:flex-none h-9 py-1 pl-2 pr-1';
   return (
     <div className="flex gap-x-3 gap-y-1 items-center flex-wrap">
@@ -58,8 +70,15 @@ export function CurrencyControls({ language }: { language: 'zh' | 'en' }) {
           {CURRENCIES.filter(c => c !== fx.currency).map(c => <option key={c} value={c}>{`${c} ${currencyName(c, language)}`}</option>)}
         </select>
       </div>
-        <button className="btn btn-ghost btn-icon btn-sm" onClick={fx.refresh} disabled={fx.loading} aria-label={zh ? '更新匯率' : 'Refresh rates'} title={zh ? '更新匯率' : 'Refresh rates'}><RefreshCw className="w-4 h-4" /></button>
-        <p role="status" className="text-xs text-text-secondary" title={fx.fetched ? `${zh ? '擷取時間：' : 'Fetched: '}${new Date(fx.fetched).toLocaleString()}` : undefined}>{note}</p>
+      <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto text-xs text-text-secondary">
+        <div className="min-w-0">
+          {rate != null && <p className="tabular-nums"><span className="text-text-primary font-medium">{`1 ${fx.currency} = ${Number(rate.toPrecision(4)).toLocaleString('en-US', { maximumSignificantDigits: 4 })} ${fx.second}`}</span>{zh ? '（非銀行成交價）' : ' (for reference, not a bank quote)'}</p>}
+          <p role="status">{status}</p>
+        </div>
+        <button type="button" className="btn btn-ghost btn-icon btn-sm flex-shrink-0 -mr-2 sm:mr-0" onClick={() => void update()} disabled={fx.loading} aria-label={zh ? '更新匯率' : 'Refresh rates'} title={zh ? '更新匯率' : 'Refresh rates'}>
+          {justUpdated ? <Check className="w-4 h-4 text-primary" /> : <RefreshCw className={`w-4 h-4 ${fx.loading ? 'motion-safe:animate-spin' : ''}`} />}
+        </button>
+      </div>
     </div>
   );
 }

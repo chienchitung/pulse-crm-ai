@@ -24,7 +24,7 @@ const pct = (r: number | null) => (r === null ? '—' : `${Math.round(r * 100)}%
 const StatCard: React.FC<{ title: string; value: string | number; fullValue?: string; second?: string; description?: string; help?: React.ReactNode }> = ({ title, value, fullValue, second, description, help }) => (
     <div className="metric-card min-w-0 lg:border-l lg:border-border lg:pl-6 lg:first:border-l-0 lg:first:pl-0">
         <h2 className="text-[13px] text-text-secondary">{title}</h2>
-        <p className="text-2xl lg:text-[28px] lg:leading-9 font-semibold mt-0.5 truncate" title={fullValue}>{value}</p>
+        <p className="text-xl min-[360px]:text-2xl lg:text-[28px] lg:leading-9 font-semibold mt-0.5 truncate" title={fullValue}>{value}</p>
         {second && <p className="text-sm text-text-secondary tabular-nums truncate">{second}</p>}
         {description && <p className="hidden sm:block text-[13px] text-text-secondary mt-2">{description}</p>}
         {help && <p className="mt-2">{help}</p>}
