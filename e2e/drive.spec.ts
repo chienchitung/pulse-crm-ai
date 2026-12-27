@@ -223,9 +223,8 @@ test('the public page explains the app and links to a privacy policy that needs 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('客戶管理工具');
   await expect(page.getByText('PulseCRM AI 可以記錄客戶')).toBeVisible();
   await expect(signInButton(page)).toBeInViewport();
-  // Without motion the example shows its result at once, and there is nothing to pause.
+  // Without motion the example shows its result at once.
   await expect(page.getByRole('listitem').filter({ hasText: '寄報價單' }).locator('> div')).toHaveCSS('opacity', '1');
-  await expect(page.getByRole('button', { name: '暫停動畫' })).toHaveCount(0);
   await page.getByRole('img', { name: /今日工作台/ }).scrollIntoViewIfNeeded();
   await expect.poll(() => page.getByRole('img', { name: /今日工作台/ }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
@@ -262,18 +261,16 @@ test('the public page explains the app and links to a privacy policy that needs 
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 });
 
-test('the example on the public page files the notes one by one, and can be paused', async ({ page, context }) => {
+test('the example on the public page files the notes one by one, over and over', async ({ page, context }) => {
   await new MockGoogle().install(context);
   await page.setViewportSize({ width: 1440, height: 1200 });
   await page.goto('/');
   const scene = page.getByRole('group', { name: /示範/ });
   const row = (text: string) => scene.getByRole('listitem').filter({ hasText: text }).locator('> div');
   await expect(row('寄報價單')).toHaveCSS('opacity', '1', { timeout: 10_000 });
-  await page.getByRole('button', { name: '暫停動畫' }).click();
-  await page.waitForTimeout(3200); // longer than reading and filing the next one takes
-  await expect(row('談車隊系統續約')).toHaveCSS('opacity', '0');
-  await page.getByRole('button', { name: '播放動畫' }).click();
-  await expect(row('談車隊系統續約')).toHaveCSS('opacity', '1', { timeout: 10_000 });
+  await expect(row('打電話')).toHaveCSS('opacity', '1', { timeout: 15_000 });
+  await expect(row('寄報價單')).toHaveCSS('opacity', '0', { timeout: 10_000 });
+  await expect(row('寄報價單')).toHaveCSS('opacity', '1', { timeout: 10_000 });
 });
 
 test('the account shows the Google name and photo, or an initial without one', async ({ page, context }) => {

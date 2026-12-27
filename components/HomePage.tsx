@@ -41,7 +41,6 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
             </h1>
             <p className="mt-5 md:mt-6 max-w-2xl text-base md:text-lg text-text-secondary leading-relaxed">{t('home.lead', language)}</p>
             <div className="mt-10 md:mt-12"><DeskScene language={language} still={still} /></div>
-            <p className="mt-6 pr-12 text-sm text-text-secondary">{t('home.scene.note', language)}</p>
           </div>
         </div>
 

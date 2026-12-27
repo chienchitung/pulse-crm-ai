@@ -247,7 +247,6 @@ body { margin: 0; background: rgb(var(--color-background)); }
 .desk-list { padding: 1.25rem 1.25rem .5rem; border-radius: 6px; }
 .desk-row { opacity: 0; border-radius: 4px; }
 .desk-row.is-filed { opacity: 1; transition: opacity .3s .7s; }
-.desk-pause { position: absolute; right: 0; bottom: -3.5rem; }
 @media (min-width: 900px) {
   .desk { display: grid; grid-template-columns: minmax(0, 1fr) 25rem; column-gap: 4rem; align-items: center; }
   .desk-slips { height: 27rem; }

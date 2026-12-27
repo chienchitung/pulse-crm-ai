@@ -198,7 +198,7 @@ export const translations = {
             footerAbout: 'A CRM for solo salespeople. Data is saved to your own Google Drive.', rights: '© 2026 PulseCRM AI. All rights reserved.',
             title1: 'A CRM for', title2: '', title3: 'solo salespeople',
             lead: 'PulseCRM AI keeps your customers, deals, meetings and contract end dates. The AI can read call notes, emails, contracts and business cards and fill in customer details and to-dos. Nothing is saved until you confirm it.',
-            scene: { label: 'Example: the AI reads notes, emails, contracts and a business card, and lists the to-dos', list: 'Next steps', pause: 'Pause animation', play: 'Play animation', note: 'An illustration with made-up customers. Check what the AI fills in before you save it.' },
+            scene: { label: 'Example: the AI reads notes, emails, contracts and a business card, and lists the to-dos', list: 'Next steps' },
             featuresTitle: 'Features',
             features: {
                 today: { title: 'Today', text: 'Customers to contact today. Overdue ones come first, then the ones due today, with larger deals on top.', alt: 'The Today page, listing overdue and due follow-ups with their deal values (example customers)' },
@@ -521,7 +521,7 @@ export const translations = {
             footerAbout: '獨立業務用的客戶管理工具，資料存在你自己的 Google Drive。', rights: '© 2026 PulseCRM AI 版權所有',
             title1: '獨立業務用的', title2: '', title3: '客戶管理工具',
             lead: 'PulseCRM AI 可以記錄客戶、交易、會議和合約到期日。AI 讀取通話筆記、郵件、合約和名片，填入客戶資料和待辦，你確認後才會儲存。',
-            scene: { label: '示範：AI 讀取筆記、郵件、合約和名片，列出待辦事項', list: '下一步', pause: '暫停動畫', play: '播放動畫', note: '示意動畫，客戶為虛構。AI 填入的資料，請確認後再儲存。' },
+            scene: { label: '示範：AI 讀取筆記、郵件、合約和名片，列出待辦事項', list: '下一步' },
             featuresTitle: '主要功能',
             features: {
                 today: { title: '今日工作台', text: '列出今天要聯絡的客戶。逾期的排最前，再來是今天到期，金額大的優先。', alt: '今日工作台，列出已逾期與今天到期的跟進和交易金額（畫面為示範客戶）' },

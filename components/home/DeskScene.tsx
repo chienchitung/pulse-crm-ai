@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
 import { t } from '../../localization';
 
 type Language = 'en' | 'zh';
@@ -23,21 +22,20 @@ const SLIPS: Record<Language, Slip[]> = {
 
 const READ_MS = 1500;
 const FILE_MS = 1100;
-const HOLD_MS = 5000;
+const HOLD_MS = 3000;
 /** Two steps for each slip: read it, then file what was found. */
 const LAST = 8;
 
-/** Slips from a messy desk are read one by one, and what needs doing moves into one list. */
+/** Slips from a messy desk are read one by one, and what needs doing moves into one list. Repeats while it is on screen. */
 export const DeskScene: React.FC<{ language: Language; still: boolean }> = ({ language, still }) => {
   const slips = SLIPS[language];
-  const [playing, setPlaying] = useState(true);
   const [step, setStep] = useState(0);
   const [visible, setVisible] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const flyer = useRef<HTMLSpanElement>(null);
   const at = still ? LAST : step;
   const reading = at % 2 ? (at - 1) / 2 : -1;
-  const running = playing && visible && !still;
+  const running = visible && !still;
 
   useEffect(() => {
     const seen = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.2 });
@@ -70,7 +68,6 @@ export const DeskScene: React.FC<{ language: Language; still: boolean }> = ({ la
   }, [step, still, slips]);
 
   const rows = slips.map((slip, i) => ({ ...slip, filed: at >= i * 2 + 2 })).sort((a, b) => a.row - b.row);
-  const label = t(playing ? 'home.scene.pause' : 'home.scene.play', language);
   return (
     <div ref={stage} role="group" aria-label={t('home.scene.label', language)} className="desk relative">
       <div className="desk-slips">
@@ -101,9 +98,6 @@ export const DeskScene: React.FC<{ language: Language; still: boolean }> = ({ la
         </ul>
       </div>
       <span ref={flyer} aria-hidden="true" className="absolute left-0 top-0 z-20 rounded-[3px] bg-marker opacity-0 pointer-events-none" />
-      {!still && <button onClick={() => setPlaying(!playing)} className="desk-pause btn btn-ghost btn-icon" aria-label={label} title={label}>
-        {playing ? <Pause className="w-4 h-4" aria-hidden="true" /> : <Play className="w-4 h-4" aria-hidden="true" />}
-      </button>}
     </div>
   );
 };
