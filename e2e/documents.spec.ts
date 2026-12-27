@@ -82,7 +82,7 @@ test.describe('signed in', () => {
   });
 });
 
-test('a PDF of more than 10 MB sends only its text; a scan sends small pictures of its pages', async ({ page }) => {
+test('a PDF of more than 10 MB sends its text and small pictures of the pages that hold pictures; a scan sends only pictures', async ({ page }) => {
   await seed(page, [customer('a')]);
   await mockAI(page, analysis);
   const asked = () => page.waitForRequest(r => r.url().includes('/api/ai') && r.method() === 'POST');
@@ -91,12 +91,14 @@ test('a PDF of more than 10 MB sends only its text; a scan sends small pictures 
   await page.getByRole('button', { name: '讀取文件' }).click();
   const input = page.locator('[role=dialog] input[type=file]');
 
-  // One page of text and several pictures would look like a scan, so the text is on most pages here.
   const large = await makePdf(page, { text, pages: 5, noise: 4 });
   expect(large.length).toBeGreaterThan(10 * 1024 * 1024);
   let request = asked();
   await input.setInputFiles({ name: 'large.pdf', mimeType: 'application/pdf', buffer: large });
-  expect((await request).postDataJSON().contents[0]).toEqual({ role: 'user', text: expect.stringContaining('順路物流') });
+  const mixed = (await request).postDataJSON().contents[0];
+  expect(mixed.text).toContain('順路物流');
+  expect(mixed.text).toContain('Pictures, in order: page 6, 7, 8, 9.');
+  expect(mixed.images).toHaveLength(4);
   await expect(page.getByText('共 9 頁')).toBeVisible();
   await expect(page.getByText('查看讀到的內容')).toBeVisible();
   expect((await stored(page))[0].interactions).toHaveLength(0);

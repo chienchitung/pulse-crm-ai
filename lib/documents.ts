@@ -2,9 +2,9 @@ import { ApiError } from './api';
 
 export const ACCEPTED_DOCUMENTS = '.pdf,.png,.jpg,.jpeg,.bmp,application/pdf,image/png,image/jpeg,image/bmp';
 /** All pictures of a document together: as base64 they have to fit in Vercel's 4.5 MB request limit. */
-export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 2_900_000;
 export const MAX_PDF_BYTES = 20 * 1024 * 1024;
-/** This many pages of a scan are read. */
+/** At most this many pages are looked at as pictures. */
 export const MAX_SCAN_PAGES = 15;
 
 /** Base64, without the data: prefix. */
@@ -13,7 +13,10 @@ export interface Picture { mimeType: string; data: string }
 export interface ParsedDocument {
   /** Empty for a scan or photo. */
   text: string;
+  /** Pages that are scans or hold pictures, and photos. */
   images: Picture[];
+  /** The page number of each picture, in a PDF. */
+  picturePages?: number[];
   truncated: boolean;
   pages: number | null;
 }

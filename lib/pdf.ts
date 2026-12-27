@@ -6,6 +6,8 @@ import { MAX_SCAN_PAGES, toBase64, type ParsedDocument, type Picture } from './d
 
 const MAX_TEXT = 60_000;
 const MIN_PAGE_CHARS = 30;
+/** Smaller pictures are logos and icons. */
+const MIN_PICTURE_SHARE = 0.04;
 
 const open = async (file: File) => {
   const [pdfjs, worker] = await Promise.all([
@@ -16,7 +18,7 @@ const open = async (file: File) => {
   // cmaps: fonts of older Chinese, Japanese and Korean files. wasm: picture formats used by scanners.
   const task = pdfjs.getDocument({ data: await file.arrayBuffer(), cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, wasmUrl: '/pdfjs/wasm/' });
   try {
-    return { pdf: await task.promise, close: () => task.destroy() };
+    return { pdf: await task.promise, OPS: pdfjs.OPS as Record<string, number>, close: () => task.destroy() };
   } catch (e) {
     void task.destroy();
     const name = (e as Error).name;
@@ -34,31 +36,52 @@ export const isReadable = (text: string) => {
   return chars.length >= MIN_PAGE_CHARS && bad / chars.length < 0.1;
 };
 
-const readText = async (pdf: Pdf, signal?: AbortSignal): Promise<ParsedDocument | null> => {
-  const pages: string[] = [];
+/** How much of the page its largest picture covers, from 0 to 1. Pictures made of strips count together. */
+export const pictureShare = ({ fnArray, argsArray }: { fnArray: number[]; argsArray: unknown[] }, pageArea: number, OPS: Record<string, number>): number => {
+  const pictures = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject]);
+  const saved: number[] = [];
+  let scale = 1; // area of the unit square a picture is drawn on
+  let covered = 0;
+  fnArray.forEach((fn, i) => {
+    const args = argsArray[i] as (number[] | null)[] | number[] | null;
+    const grow = (m?: ArrayLike<number> | null) => { if (m) scale *= Math.abs(m[0] * m[3] - m[1] * m[2]); };
+    if (fn === OPS.save) saved.push(scale);
+    else if (fn === OPS.restore) scale = saved.pop() ?? 1;
+    else if (fn === OPS.transform) grow(args as number[]);
+    else if (fn === OPS.paintFormXObjectBegin) { saved.push(scale); grow(args?.[0] as number[] | null); }
+    else if (fn === OPS.paintFormXObjectEnd) scale = saved.pop() ?? 1;
+    else if (pictures.has(fn)) covered += scale;
+  });
+  return Math.min(1, covered / pageArea);
+};
+
+/** The text of every page, and which pages have to be looked at because text alone misses something. */
+const readPages = async (pdf: Pdf, OPS: Record<string, number>, signal?: AbortSignal) => {
+  const texts: string[] = [];
+  const look: { page: number; weight: number }[] = [];
   let length = 0;
   for (let n = 1; n <= pdf.numPages && length <= MAX_TEXT; n++) {
     signal?.throwIfAborted();
     const page = await pdf.getPage(n);
-    const { items } = await page.getTextContent();
+    const [{ items }, operators] = await Promise.all([page.getTextContent(), page.getOperatorList()]);
     const text = items.map(i => ('str' in i ? i.str + (i.hasEOL ? '\n' : '') : '')).join('').trim();
+    const { width, height } = page.getViewport({ scale: 1 });
     page.cleanup();
-    pages.push(text);
-    length += text.length;
+    const readable = isReadable(text);
+    const share = pictureShare(operators, width * height, OPS);
+    // A page without text is a scan, or a blank page. A page with text may still hold a table or stamp as a picture.
+    if (readable ? share >= MIN_PICTURE_SHARE : operators.fnArray.length > 0) look.push({ page: n, weight: readable ? share : 1 });
+    if (readable) { texts.push(`[Page ${n}]\n${text}`); length += text.length; }
   }
-  // A scan has no text, at most a stamp or a page number here and there.
-  if (pages.filter(isReadable).length < pages.length / 2) return null;
-  const text = pages.join('\n\n');
-  return { text: text.slice(0, MAX_TEXT), truncated: text.length > MAX_TEXT || pages.length < pdf.numPages, images: [], pages: pdf.numPages };
+  return { text: texts.join('\n\n'), look };
 };
 
-/** The first pages of a scan as pictures that together stay within `maxBytes`. */
-const takePictures = async (pdf: Pdf, maxBytes: number, signal?: AbortSignal): Promise<Picture[]> => {
-  const count = Math.min(pdf.numPages, MAX_SCAN_PAGES);
-  const budget = maxBytes / count;
+/** Pages as pictures that together stay within `maxBytes`. */
+const takePictures = async (pdf: Pdf, numbers: number[], maxBytes: number, signal?: AbortSignal): Promise<Picture[]> => {
+  const budget = maxBytes / numbers.length;
   const canvas = document.createElement('canvas');
   const pages: Picture[] = [];
-  for (let n = 1; n <= count; n++) {
+  for (const n of numbers) {
     signal?.throwIfAborted();
     const page = await pdf.getPage(n);
     const { width, height } = page.getViewport({ scale: 1 });
@@ -82,12 +105,15 @@ const takePictures = async (pdf: Pdf, maxBytes: number, signal?: AbortSignal): P
   return pages;
 };
 
-/** The text of a PDF; or, for a scan, pictures of its first pages. */
+/** The text of a PDF, and pictures of the pages that are scans or hold pictures. */
 export const readPdf = async (file: File, maxBytes: number, signal?: AbortSignal): Promise<ParsedDocument> => {
-  const { pdf, close } = await open(file);
+  const { pdf, OPS, close } = await open(file);
   try {
-    return await readText(pdf, signal)
-      ?? { text: '', images: await takePictures(pdf, maxBytes, signal), truncated: pdf.numPages > MAX_SCAN_PAGES, pages: pdf.numPages };
+    const { text, look } = await readPages(pdf, OPS, signal);
+    // With too many, scanned pages go first, then those with the largest pictures.
+    const picturePages = [...look].sort((a, b) => b.weight - a.weight || a.page - b.page).slice(0, MAX_SCAN_PAGES).map(l => l.page).sort((a, b) => a - b);
+    const images = await takePictures(pdf, picturePages, maxBytes, signal);
+    return { text: text.slice(0, MAX_TEXT), images, picturePages, truncated: text.length > MAX_TEXT || look.length > MAX_SCAN_PAGES, pages: pdf.numPages };
   } finally {
     void close();
   }

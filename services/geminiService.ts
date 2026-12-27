@@ -369,7 +369,7 @@ export const analyzeClosedDeals = (customers: Customer[], language: Language): P
 
 const MAX_PROMPT_DOC_CHARS = 60_000; // everything the reader returns
 
-export const DOCUMENT_AGENT_INSTRUCTION = (language: Language) => `You are a document agent inside a sales CRM. A sales rep uploaded a business document (quote request, quote, purchase order, contract, invoice or similar). You get its text, or pictures of its pages when it is a scan or a photo. Check every digit of amounts, dates and numbers in a picture, and leave out what you cannot read. Convert ROC (民國) years to AD by adding 1911 in date fields. Today is ${todayISO()}.
+export const DOCUMENT_AGENT_INSTRUCTION = (language: Language) => `You are a document agent inside a sales CRM. A sales rep uploaded a business document (quote request, quote, purchase order, contract, invoice or similar). You get its text, pictures of pages that are scans or hold pictures, or both; read all of it, since prices and signatures are often in an annex. Check every digit of amounts, dates and numbers in a picture, and leave out what you cannot read. Convert ROC (民國) years to AD by adding 1911 in date fields. Today is ${todayISO()}.
 Your job:
 1. Classify the document and give it a short title.
 2. Identify the counterparty (the customer side, not the rep's own company) and match it to one customer from the list by id. Leave matchedCustomerId empty if no customer clearly matches; do not guess.
@@ -381,7 +381,7 @@ Write title, summary, next action and watch items in ${languageName(language)}. 
 ${WRITING_RULES}`;
 
 export const analyzeDocument = (
-  { text, images }: { text: string; images: Picture[] },
+  { text, images, picturePages }: { text: string; images: Picture[]; picturePages?: number[] },
   fileName: string,
   customers: Customer[],
   language: Language,
@@ -391,7 +391,10 @@ export const analyzeDocument = (
     .join('\n');
   const body = text.length > MAX_PROMPT_DOC_CHARS ? `${text.slice(0, MAX_PROMPT_DOC_CHARS)}\n[... document truncated ...]` : text;
   return generateJson<DocumentAnalysis>(
-    `Customers (id | name | company | email | stage | deal):\n${list || '(none yet)'}\n\nDocument "${fileName}":\n${images.length ? `see the ${images.length} page picture(s), in order` : `---\n${body}\n---`}`,
+    `Customers (id | name | company | email | stage | deal):\n${list || '(none yet)'}\n\nDocument "${fileName}":\n${[
+      body && `---\n${body}\n---`,
+      images.length && `Pictures, in order: ${picturePages?.length ? `page ${picturePages.join(', ')}` : `${images.length}`}.${body ? ' These pages are scans or hold pictures (tables, stamps, signatures) that the text above lacks.' : ''}`,
+    ].filter(Boolean).join('\n')}`,
     DOCUMENT_AGENT_INSTRUCTION(language),
     {
       type: Type.OBJECT,
