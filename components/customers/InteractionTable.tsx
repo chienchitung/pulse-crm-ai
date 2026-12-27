@@ -62,7 +62,7 @@ export const InteractionTable: React.FC<{
         setEditingId(null);
     };
     return (
-    <div className="rows-stack-box overflow-x-auto">
+    <div className="rows-stack-box relative overflow-x-auto">
         <table className="rows-stack w-full text-left text-sm">
             <thead className="text-xs text-text-secondary">
                 <tr className="border-b border-border">

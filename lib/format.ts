@@ -27,3 +27,6 @@ export const relativeDay = (iso: string, lang: Language, today = todayISO()) => 
 
 /** '9/29 (二) · 3 天後' */
 export const friendlyDate = (iso: string, lang: Language) => `${formatDate(iso, lang)} · ${relativeDay(iso, lang)}`;
+
+/** More than about three lines on a phone. A Latin letter takes less room than a Chinese character. */
+export const isLongText = (text: string) => [...text].reduce((width, c) => width + (c > '\u2e80' ? 1 : 0.45), 0) > 60;

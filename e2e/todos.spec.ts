@@ -18,8 +18,8 @@ test('a customer can have several to-dos, each finished on its own', async ({ pa
 
   // A next step after logging is one more, not a replacement.
   await page.locator('#interaction-log-input').fill('通過電話');
-  await page.getByRole('button', { name: '記錄互動' }).click();
-  const next = page.getByRole('group', { name: '已記錄。下一步要做什麼？' });
+  await page.getByRole('form', { name: '記錄新的互動' }).getByRole('button', { name: '儲存' }).click();
+  const next = page.getByRole('group', { name: '已儲存。下一步要做什麼？' });
   await expect(next).toContainText('寄報價');
   await next.getByLabel('下一步行動').fill('約拜訪');
   await next.getByRole('button', { name: '明天' }).click();

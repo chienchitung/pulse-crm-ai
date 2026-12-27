@@ -43,9 +43,8 @@ export const translations = {
         noInteractions: 'No interactions found for the selected criteria.',
         noInteractionsYet: 'Nothing logged yet.',
         logNewInteraction: 'Log New Interaction',
-        logInteractionPlaceholder: 'Enter a summary of the interaction...',
+        logInteractionPlaceholder: 'What did you just talk about with the customer?',
         analyzing: 'Analyzing...',
-        logInteraction: 'Log Interaction',
         welcome: {
             title: 'Welcome to PulseCRM AI',
             message: 'Add your first customer. You can type the details, photograph a business card, or paste text such as an email.',
@@ -134,8 +133,7 @@ export const translations = {
             noMicrophone: 'The microphone cannot be used. Allow it for this site in the browser, and check that one is connected.', failed: 'Voice input stopped working. Please try again.',
         },
         logger: {
-            organize: 'Tidy notes', organizing: 'Organizing...',
-            aiResult: 'AI suggestions', applySummary: 'Use this summary', applyNext: 'Set as next action', addPain: 'Add pain points', addComp: 'Add competitors', saveAll: 'Log & apply all',
+            organizing: 'Organizing...', saveSummary: 'Save as summary',
         },
         ai: {
             send: 'Send', copy: 'Copy', copied: 'Copied', saveNote: 'Save as note', saved: 'Saved', setNext: 'Set as next action', openEmail: 'Open in email & log', retry: 'Retry', stop: 'Stop',
@@ -360,7 +358,7 @@ export const translations = {
         },
         interactionEdit: { confirmDelete: 'Delete this interaction?', edit: 'Edit interaction', delete: 'Delete interaction', deleted: 'Interaction deleted.', actions: 'Actions' },
         entry: { more: 'Show all', original: 'Show original', less: 'Show less' },
-        followUp: { title: 'Logged. What is the next step?', already: 'Already {n} to do: {first}', summarizing: 'Saved. Writing a summary…', noSummary: 'Kept in full, without a summary. {reason}', tomorrow: 'Tomorrow', in3: 'In 3 days', nextWeek: 'Next week', in2w: 'In 2 weeks', skip: 'Skip' },
+        followUp: { title: 'Saved. What is the next step?', saved: 'Saved', mentioned: 'Also mentioned. Tap to add it to the customer.', competitor: 'Competitor', close: 'Close', already: 'Already {n} to do: {first}', summarizing: 'Writing a summary…', noSummary: 'Kept in full, without a summary. {reason}', tomorrow: 'Tomorrow', in3: 'In 3 days', nextWeek: 'Next week', in2w: 'In 2 weeks', skip: 'Skip' },
         forecast: {
             how: 'How is this worked out?', explain: 'Not every open deal will be won, so each one counts only in part. The further along the deal is, the more of it counts.',
             amount: 'Open deals', chance: 'Chance', counted: 'Counts as', note: 'The chances are fixed estimates, not based on your own record. This is a guide, not guaranteed income.',
@@ -417,9 +415,8 @@ export const translations = {
         noInteractions: '找不到符合條件的互動記錄。',
         noInteractionsYet: '還沒有互動記錄。',
         logNewInteraction: '記錄新的互動',
-        logInteractionPlaceholder: '輸入互動摘要...',
+        logInteractionPlaceholder: '剛剛跟客戶談了什麼？',
         analyzing: '分析中...',
-        logInteraction: '記錄互動',
         welcome: {
             title: '歡迎使用 PulseCRM AI',
             message: '先新增一位客戶。可以手動輸入，也可以拍名片，或貼上郵件等文字。',
@@ -508,8 +505,7 @@ export const translations = {
             noMicrophone: '無法使用麥克風。請在瀏覽器允許本網站使用麥克風，並確認麥克風已接上。', failed: '語音輸入中斷，請再試一次。',
         },
         logger: {
-            organize: '整理筆記', organizing: '整理中...',
-            aiResult: 'AI 建議', applySummary: '使用此摘要', applyNext: '設為下一步行動', addPain: '加入痛點', addComp: '加入競爭對手', saveAll: '記錄並全部套用',
+            organizing: '整理中...', saveSummary: '存成摘要',
         },
         ai: {
             send: '送出', copy: '複製', copied: '已複製', saveNote: '存成備註', saved: '已儲存', setNext: '設為下一步行動', openEmail: '開啟郵件並記錄', retry: '重試', stop: '停止',
@@ -734,7 +730,7 @@ export const translations = {
         },
         interactionEdit: { confirmDelete: '確定刪除這筆互動記錄？', edit: '編輯互動', delete: '刪除互動', deleted: '已刪除互動記錄。', actions: '操作' },
         entry: { more: '顯示全文', original: '看原文', less: '收起' },
-        followUp: { title: '已記錄。下一步要做什麼？', already: '已有 {n} 件待辦：{first}', summarizing: '已存好，正在整理成摘要…', noSummary: '沒有做成摘要，已保留全文。{reason}', tomorrow: '明天', in3: '3 天後', nextWeek: '下週', in2w: '2 週後', skip: '略過' },
+        followUp: { title: '已儲存。下一步要做什麼？', saved: '已儲存', mentioned: '還提到這些，按了會加進客戶資料', competitor: '競爭對手', close: '關閉', already: '已有 {n} 件待辦：{first}', summarizing: '正在整理成摘要…', noSummary: '沒有做成摘要，已保留全文。{reason}', tomorrow: '明天', in3: '3 天後', nextWeek: '下週', in2w: '2 週後', skip: '略過' },
         forecast: {
             how: '怎麼算？', explain: '進行中的案子不會每一件都成交，所以金額只算一部分。談得越後面，算進來的比例越高。',
             amount: '進行中金額', chance: '成交機率', counted: '算進來', note: '成交機率是固定的估計值，不是依你過去的成績算的。這個數字只供參考，不是保證收入。',

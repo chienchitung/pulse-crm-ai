@@ -2,7 +2,7 @@ import { MeetingDraft } from '../calendar/MeetingModal';
 import React, { useState, useMemo, useEffect } from 'react';
 import { convertMoney } from '../../lib/currency';
 import { TodoDraft } from '../TodoModal';
-import { Customer, CustomerStatus, Interaction, NextAction, Meeting } from '../../types';
+import { Customer, CustomerStatus, Interaction, InteractionType, NextAction, Meeting } from '../../types';
 import { t, tf, translateStatus } from '../../localization';
 import { isDemoCustomer } from '../../lib/demo';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -39,7 +39,7 @@ export interface CustomerDashboardProps {
   onDeleteCustomers: (ids: string[]) => void;
   onBulkUpdate: (ids: string[], patch: { status?: CustomerStatus; followUpDays?: number }) => void;
   onUpdateInteraction: (customerId: string, interactionId: string, patch: Partial<Omit<Interaction, 'id'>>) => void;
-  onSummarize: (customerId: string, interactionId: string, original: string, summary: string) => void;
+  onSummarize: (customerId: string, interactionId: string, original: string, summary: string, type: InteractionType) => void;
   onDeleteInteraction: (customerId: string, interactionId: string) => void;
   onReadDocument: (customerId: string) => void;
   openRecord: OpenRecord | null;

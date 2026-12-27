@@ -18,7 +18,7 @@ test('logs an interaction, asks for the next step, and can undo a delete', async
   await seed(page, [customer('a')]);
   await openView(page, 'customers');
   await page.locator('#interaction-log-input').fill('談了報價');
-  await page.getByRole('button', { name: '記錄互動', exact: true }).click();
+  await page.getByRole('form', { name: '記錄新的互動' }).getByRole('button', { name: '儲存' }).click();
   await page.getByRole('group', { name: /下一步/ }).getByRole('button', { name: /明天/ }).click();
   let [c] = await stored(page);
   expect(c.interactions[0].summary).toBe('談了報價');
@@ -109,4 +109,16 @@ test('the customer list has no search of its own, and its width can be dragged a
   expect(await width()).toBeGreaterThan(260); // never too narrow to read
   await line.dblclick();
   expect(await width()).toBe(usual);
+});
+
+test('the page itself never grows beyond the window on a computer', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const interactions = Array.from({ length: 12 }, (_, i) => ({ id: `i${i}`, type: 'Note', date: '2026-01-01', summary: `Entry ${i}` }));
+  await seed(page, [{ ...customer('a'), interactions }]);
+  await openView(page, 'customers');
+  const form = page.getByRole('form', { name: '記錄新的互動' });
+  await form.getByRole('textbox').first().fill('他說可以');
+  await form.getByRole('button', { name: '儲存' }).click();
+  await expect(form.getByRole('group')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
 });

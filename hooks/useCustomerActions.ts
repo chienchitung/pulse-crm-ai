@@ -51,9 +51,9 @@ export const useCustomerActions = (
     updateCustomer(customerId, c => withInteractions(c, c.interactions.map(i => (i.id === interactionId ? { ...i, ...patch } : i))));
   }, [updateCustomer]);
 
-  /** Puts a summary in place of what was logged, unless the entry was edited or deleted in the meantime. */
-  const handleSummarize = useCallback((customerId: string, interactionId: string, original: string, summary: string) => {
-    updateCustomer(customerId, c => withInteractions(c, c.interactions.map(i => (i.id === interactionId && i.summary === original ? { ...i, summary, original } : i))));
+  /** Puts a summary in place of what was logged, unless the entry was edited or deleted in the meantime. A chosen type stays. */
+  const handleSummarize = useCallback((customerId: string, interactionId: string, original: string, summary: string, type: InteractionType) => {
+    updateCustomer(customerId, c => withInteractions(c, c.interactions.map(i => (i.id === interactionId && i.summary === original ? { ...i, summary, original, type: i.type === InteractionType.NOTE ? type : i.type } : i))));
   }, [updateCustomer]);
 
   const handleDeleteInteraction = useCallback((customerId: string, interactionId: string) => {

@@ -103,7 +103,7 @@ test.describe('speaking a log entry', () => {
     expect(await field.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
     expect((await field.boundingBox())!.height).toBeGreaterThan(110);
     await say(page, '最後一件', false);
-    await form.getByRole('button', { name: '記錄互動' }).tap();
+    await form.getByRole('button', { name: '儲存' }).tap();
     await expect(form.getByText(/第1件事/)).toBeInViewport({ ratio: 0.99 });
     await expect(field).toHaveValue('');
     await expect(field).not.toBeFocused();
@@ -133,7 +133,7 @@ test.describe('a long log entry on a phone', () => {
   const speak = async (page: Page, text: string) => {
     await page.getByRole('form').getByRole('button', { name: '語音輸入' }).tap();
     await say(page, text);
-    await page.getByRole('form').getByRole('button', { name: '記錄互動' }).tap();
+    await page.getByRole('form').getByRole('button', { name: '儲存' }).tap();
   };
 
   test('speech is kept, shown as a summary, and suggests the next step', async ({ page }) => {
@@ -144,12 +144,12 @@ test.describe('a long log entry on a phone', () => {
     await page.route('**/api/ai', async r => {
       asked++;
       await ready;
-      await r.fulfill({ json: { text: JSON.stringify({ type: 'Note', summary: '接受價格，二月前要完成導入。資安文件待法務確認。', nextActionDescription: '寄修訂後的報價單', nextActionDueDate: due }) } });
+      await r.fulfill({ json: { text: JSON.stringify({ type: 'Meeting', summary: '接受價格，二月前要完成導入。資安文件待法務確認。', nextActionDescription: '寄修訂後的報價單', nextActionDueDate: due, newPainPoints: ['二月前要完成導入'], newCompetitors: ['甲牌'] }) } });
     });
     const todos = Array.from({ length: 6 }, (_, i) => ({ id: `t${i}`, description: `第 ${i + 1} 件待辦，內容寫得很長很長，要準備的東西也很多，一行絕對放不下`, dueDate: `2099-01-0${i + 1}` }));
     const form = await open(page, { nextAction: todos[0], otherActions: todos.slice(1) });
     await speak(page, said);
-    await expect(form.getByText('已存好，正在整理成摘要')).toBeVisible();
+    await expect(form.getByText('正在整理成摘要')).toBeVisible();
     const row = page.locator('[id^=record-]').first();
     await expect(row).toContainText(said); // saved before the summary is there
     answer();
@@ -161,7 +161,14 @@ test.describe('a long log entry on a phone', () => {
     await row.getByRole('button', { name: '看原文' }).tap();
     await expect(row).toContainText(said);
     await form.locator('.btn-primary', { hasText: '/' }).tap(); // the date that was mentioned
+    // The box stays for what is not answered yet, and nothing is added unasked.
+    expect((await stored(page))[0].customerPainPoints ?? []).toEqual([]);
+    await form.getByRole('button', { name: '客戶痛點 二月前要完成導入' }).tap();
+    await form.getByRole('button', { name: '競爭對手 甲牌' }).tap();
+    await expect(form.getByRole('group')).toHaveCount(0);
     const [saved] = await stored(page);
+    expect(saved).toMatchObject({ customerPainPoints: ['二月前要完成導入'], competitors: ['甲牌'] });
+    expect(saved.interactions[0].type).toBe('Meeting');
     expect(saved.interactions[0]).toMatchObject({ summary: '接受價格，二月前要完成導入。資安文件待法務確認。', original: said });
     expect(saved.nextAction).toMatchObject({ description: '寄修訂後的報價單', dueDate: due });
     // Six others now: three of them are folded away.
@@ -173,6 +180,25 @@ test.describe('a long log entry on a phone', () => {
     await expect(row).toContainText('他說可以');
     expect(asked).toBe(1); // a short entry needs no summary
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+
+  test('typed text stays as written, and is summarised only when asked', async ({ page }) => {
+    let asked = 0;
+    await page.route('**/api/ai', r => { asked++; return r.fulfill({ json: { text: JSON.stringify({ type: 'Meeting', summary: '接受價格。' }) } }); });
+    const form = await open(page);
+    const field = form.locator('#interaction-log-input');
+    const row = page.locator('[id^=record-]').first();
+    await field.fill('他說可以');
+    await expect(form.getByRole('button', { name: '存成摘要' })).toHaveCount(0);
+    await field.fill(said);
+    await form.getByRole('button', { name: '儲存' }).tap();
+    await expect(row).toContainText(said);
+    expect(asked).toBe(0);
+    await field.fill(said);
+    await form.getByLabel('類型').selectOption('Call');
+    await form.getByRole('button', { name: '存成摘要' }).tap();
+    await expect(row).toContainText('接受價格。');
+    expect((await stored(page))[0].interactions[0]).toMatchObject({ type: 'Call', original: said }); // the chosen type stays
   });
 
   test('without AI the words stay as they were, folded to three lines', async ({ page }) => {
@@ -198,7 +224,7 @@ test.describe('a long log entry on a phone', () => {
     const row = page.locator('[id^=record-]').first();
     await row.getByRole('button', { name: '編輯互動' }).tap();
     await page.getByRole('textbox', { name: '摘要' }).fill('我自己改的');
-    await page.getByRole('button', { name: '儲存' }).tap();
+    await page.getByRole('table').getByRole('button', { name: '儲存' }).tap();
     answer();
     await expect(form.getByText('正在整理成摘要')).toHaveCount(0);
     expect((await stored(page))[0].interactions[0].summary).toBe('我自己改的');

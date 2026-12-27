@@ -44,7 +44,7 @@ export const CustomerDetails: React.FC<{
   onOpenTodo: (draft: TodoDraft) => void;
   onDelete: () => void;
   onUpdateInteraction: (customerId: string, interactionId: string, patch: Partial<Omit<Interaction, 'id'>>) => void;
-  onSummarize: (customerId: string, interactionId: string, original: string, summary: string) => void;
+  onSummarize: (customerId: string, interactionId: string, original: string, summary: string, type: InteractionType) => void;
   onDeleteInteraction: (customerId: string, interactionId: string) => void;
   /** A log entry to show, chosen in the search. */
   openRecord?: OpenRecord | null;
