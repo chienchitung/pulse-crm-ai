@@ -3,15 +3,16 @@
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
-const FIELDS = 'id,name,headRevisionId,webViewLink,trashed';
+const FIELDS = 'id,name,headRevisionId,webViewLink,trashed,parents';
 const SETTINGS = 'settings.json';
 const FOLDER = 'application/vnd.google-apps.folder';
 
 export type DriveProblem = 'auth' | 'full' | 'api' | 'network' | 'unreadable' | 'other';
 export class DriveError extends Error { constructor(public problem: DriveProblem, message: string = problem) { super(message); } }
 
-export interface DriveFile { id: string; name: string; headRevisionId: string; webViewLink?: string; trashed?: boolean }
-export type FileKind = 'customers' | 'backup' | 'folder' | 'cards' | 'documents';
+export interface DriveFile { id: string; name: string; headRevisionId: string; webViewLink?: string; trashed?: boolean; parents?: string[] }
+export type FileKind = 'customers' | 'backup' | 'folder' | Subfolder;
+export type Subfolder = 'cards' | 'documents' | 'backups';
 
 export interface Drive {
   /** `photo` is the picture Google shows for the account: the user's own, or Google's initial. Empty if there is none. */
@@ -20,13 +21,14 @@ export interface Drive {
   /** Oldest first, so every device settles on the same file. */
   list(kind: FileKind): Promise<DriveFile[]>;
   read(id: string): Promise<string>;
-  createFolder(name: string, kind?: 'folder' | 'cards' | 'documents', parent?: string): Promise<string>;
+  createFolder(name: string, kind?: 'folder' | Subfolder, parent?: string): Promise<string>;
   create(name: string, folder: string, content: string): Promise<DriveFile>;
   createPhoto(name: string, folder: string, photo: Blob): Promise<DriveFile>;
   createDocument(file: File, folder: string): Promise<DriveFile>;
   write(id: string, content: string): Promise<DriveFile>;
   backup(id: string, name: string, folder: string): Promise<void>;
   rename(id: string, name: string): Promise<void>;
+  move(id: string, from: string, to: string): Promise<void>;
   trash(id: string): Promise<void>;
   untrash(id: string): Promise<void>;
 }
@@ -119,6 +121,7 @@ export const driveClient = (token: string): Drive & AppSettings => {
       await found(`${API}/files/${encodeURIComponent(id)}/copy?fields=id`, json('POST', { name, parents: [folder], appProperties: { pulse: 'backup' } }));
     },
     async rename(id, name) { await found(`${API}/files/${encodeURIComponent(id)}?fields=id`, json('PATCH', { name })); },
+    async move(id, from, to) { await found(`${API}/files/${encodeURIComponent(id)}?addParents=${encodeURIComponent(to)}&removeParents=${encodeURIComponent(from)}&fields=id`, json('PATCH', {})); },
     async trash(id) { await call(`${API}/files/${encodeURIComponent(id)}?fields=id`, json('PATCH', { trashed: true })); },
     async untrash(id) { await call(`${API}/files/${encodeURIComponent(id)}?fields=id`, json('PATCH', { trashed: false })); },
     async readSettings() {

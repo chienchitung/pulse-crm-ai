@@ -55,6 +55,24 @@ test('two devices share customers through Drive, and signing out clears the brow
   await other.close();
 });
 
+test('backups go to their own folder, together with older ones', async ({ page, context }) => {
+  const google = new MockGoogle();
+  await google.install(context);
+  await seed(page, [customer('a')]);
+  await signIn(page);
+  await page.getByRole('button', { name: '存到 Drive' }).click();
+  await expect.poll(() => google.customers?.length).toBe(1);
+  const main = google.files.find(f => f.kind === 'folder')!.id;
+  google.files.push({ id: 'old', name: 'PulseCRM AI 備份 2026-01-01.json', kind: 'backup', rev: 1, content: google.main!.content, created: 0, parents: [main] });
+  await openView(page, 'customers');
+  await log(page, 'an edit');
+  await expect.poll(() => google.customers[0].interactions.length).toBe(1);
+  const folder = google.files.find(f => f.kind === 'backups')!;
+  expect(folder.name).toBe('備份');
+  expect(google.parents.backups).toBe(main);
+  expect(google.files.filter(f => f.kind === 'backup').map(f => f.parents)).toEqual([[folder.id], [folder.id]]);
+});
+
 test('an expired sign-in keeps edits here until reconnecting, and refuses another account', async ({ page, context }) => {
   const google = new MockGoogle();
   await google.install(context);
