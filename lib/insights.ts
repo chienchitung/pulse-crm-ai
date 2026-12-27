@@ -71,6 +71,8 @@ export interface PipelineMetrics {
   openCount: number;
   pipelineValue: number;
   weightedForecast: number;
+  /** What the forecast is made of: the open deals of each stage and the share of them that counts. */
+  forecastByStage: { status: CustomerStatus; value: number; probability: number }[];
   wonValue: number;
   winRate: number | null; // won / (won + lost)
   avgDealValue: number;
@@ -142,6 +144,9 @@ export const computeMetrics = (customers: Customer[], today: string, weeks = 8):
     openCount: open.length,
     pipelineValue: open.reduce((s, c) => s + (c.dealValue ?? 0), 0),
     weightedForecast: open.reduce((s, c) => s + (c.dealValue ?? 0) * STAGE_PROBABILITY[c.status], 0),
+    forecastByStage: [CustomerStatus.LEAD, CustomerStatus.PROSPECT, CustomerStatus.NEGOTIATION].map(status => ({
+      status, probability: STAGE_PROBABILITY[status], value: open.filter(c => c.status === status).reduce((s, c) => s + (c.dealValue ?? 0), 0),
+    })),
     wonValue: won.reduce((s, c) => s + (c.dealValue ?? 0), 0),
     winRate: won.length + lost.length ? won.length / (won.length + lost.length) : null,
     avgDealValue: withValue.length ? withValue.reduce((s, c) => s + (c.dealValue ?? 0), 0) / withValue.length : 0,

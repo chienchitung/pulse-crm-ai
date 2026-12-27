@@ -63,6 +63,8 @@ describe('computeMetrics', () => {
     ], TODAY);
     expect(m.pipelineValue).toBe(1100);
     expect(m.weightedForecast).toBeCloseTo(100 * 0.1 + 1000 * 0.6);
+    expect(m.forecastByStage.map(s => s.value)).toEqual([100, 0, 1000]);
+    expect(m.forecastByStage.reduce((sum, s) => sum + s.value * s.probability, 0)).toBeCloseTo(m.weightedForecast);
     expect(m.winRate).toBe(0.5);
     expect(m.closedReasons).toHaveLength(1);
     // Lead -> Prospect: open lead excluded; negotiation, won advanced; lost (no history) did not.

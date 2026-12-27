@@ -8,6 +8,7 @@ import { convertMoney, formatMoney } from '../lib/currency';
 import React, { useMemo, useState } from 'react';
 import { Customer, NextAction, Meeting } from '../types';
 import { t, tf } from '../localization';
+import { ForecastHelp } from './ForecastHelp';
 import { buildWorkList, computeMetrics, TaskKind, WorkItem } from '../lib/insights';
 import { addDays } from '../lib/dates';
 import { getCachedProactiveSummary, getProactiveSummaries } from '../services/geminiService';
@@ -166,9 +167,9 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
       : <button onClick={() => onSetNextAction(c.id, { description: tf('products.renewAction', language, { name: c.name, product: p.name }), dueDate: today })} className="btn btn-secondary btn-sm mr-2">{t('products.renew', language)}</button>,
   })));
 
-  const figure = (label: string, value: string | number, tone = '', note?: string, box = '') => (
+  const figure = (label: string, value: string | number, tone = '', note?: string, box = '', help?: React.ReactNode) => (
     <div className={`metric-card min-w-0 ${box}`}>
-      <dt className="text-[13px] text-text-secondary">{label}</dt>
+      <dt className="text-[13px] text-text-secondary">{label}{help && <span className="ml-2">{help}</span>}</dt>
       <dd className="mt-0.5 text-2xl leading-8 font-semibold tabular-nums"><span className={value ? tone : 'text-text-secondary'}>{value}</span></dd>
       {note && <dd className="text-[13px] text-text-secondary tabular-nums">{note}</dd>}
     </div>
@@ -185,7 +186,8 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
             {figure(t('todayView.statOverdue', language), count('overdue'), 'text-rose-700 dark:text-rose-400')}
             {figure(t('todayView.statToday', language), count('dueToday'), 'marked')}
             {figure(t('todayView.statStale', language), count('stale'))}
-            {figure(t('todayView.statForecast', language), missing ? '—' : formatMoney(Math.round(metrics.weightedForecast), fx.currency), '', missing ? '' : second(metrics.weightedForecast), 'col-span-3 sm:border-l sm:border-border sm:pl-9')}
+            {figure(t('todayView.statForecast', language), missing ? '—' : formatMoney(Math.round(metrics.weightedForecast), fx.currency), '', missing ? '' : second(metrics.weightedForecast), 'col-span-3 sm:border-l sm:border-border sm:pl-9',
+              !missing && <ForecastHelp metrics={metrics} money={n => formatMoney(Math.round(n), fx.currency)} language={language} />)}
           </dl>
         </div>
 

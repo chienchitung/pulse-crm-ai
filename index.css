@@ -128,11 +128,9 @@ body { margin: 0; background: rgb(var(--color-background)); }
 
   .kbd { @apply inline-flex items-center px-1.5 h-5 rounded border border-border bg-surface text-[11px] font-medium text-text-secondary; }
 
-  /* Highlighter: marks what is due today. */
-  /* The month in the calendar's heading: looks like a title, opens like a menu. */
-  .month-picker { @apply h-10 pl-2 pr-7 appearance-none bg-transparent rounded-md font-semibold text-text-primary cursor-pointer; font-size: 1.25rem; }
-  .month-picker option { font-size: 1rem; color: #10201c; background: #fff; }
+  /* Words found by the search. */
   .found-word { background: rgb(var(--color-marker)); color: rgb(var(--color-on-marker)); border-radius: 2px; }
+  /* Highlighter: marks what is due today. */
   .marked { background: rgb(var(--color-marker)); color: rgb(var(--color-on-marker)); padding: .05em .3em; border-radius: 3px; }
 
   /* The customer's tier, A, B or C, beside the name. */
@@ -212,9 +210,10 @@ body { margin: 0; background: rgb(var(--color-background)); }
   .btn-sm { padding-inline: .75rem; font-size: .8125rem; }
   .btn-icon { min-width: 2.75rem; padding-inline: 0; }
   .btn-toggle { min-height: 2.25rem; min-width: 2.75rem; }
+  /* A small text button inside a line: a bigger place to tap, without pushing the line apart. */
+  .help-link { min-height: 2.75rem; padding-inline: .5rem; margin: -.75rem -.5rem; }
   /* iPhones zoom the page when a field with smaller text gets the focus. */
   input, select, textarea { font-size: 16px !important; }
-  .month-picker { font-size: 1.25rem !important; min-height: 2.75rem; }
   .composer textarea { line-height: 1.5rem; padding-block: .625rem; }
   .composer.tall textarea { padding-bottom: 0; }
   /* One row to swipe through, so that the conversation keeps the space. It runs to the edges of the screen. */

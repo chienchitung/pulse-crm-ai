@@ -56,13 +56,18 @@ test('a year and month can be chosen directly', async ({ page }) => {
   await seed(page, [customer('a', { products: [{ id: 'p', name: 'License', expiresOn: '2029-02-20' }] })]);
   await openView(page, 'calendar');
   await page.getByRole('button', { name: /^12\/31/ }).click();
-  await page.getByLabel('年份').selectOption('2029');
-  await page.getByLabel('月份').selectOption('2月');
+  await page.getByRole('button', { name: '2026年12月' }).click();
+  const panel = page.getByRole('dialog', { name: '選擇年月' });
+  const box = (await panel.boundingBox())!;
+  expect(box.height).toBeLessThan(260); // the years scroll inside, however many there are
+  await expect(panel.getByRole('button', { name: '2026' })).toBeInViewport({ ratio: 1 });
+  await panel.getByRole('button', { name: '2029' }).click();
+  await panel.getByRole('button', { name: '2月', exact: true }).click();
+  await expect(panel).toHaveCount(0);
   await expect(page.getByRole('button', { name: /產品到期: License/ })).toBeVisible();
   await expect(page.getByRole('region', { name: '選取的日期' })).toContainText('2/28'); // no 31 February
   await page.getByRole('button', { name: '今天', exact: true }).click();
-  await expect(page.getByLabel('年份')).toHaveValue('2026');
-  await expect(page.getByLabel('月份')).toHaveValue('12');
+  await expect(page.getByRole('button', { name: '2026年12月' })).toBeVisible();
 });
 
 test('week view, filters, and the phone agenda', async ({ page }) => {

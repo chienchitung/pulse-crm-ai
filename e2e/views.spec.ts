@@ -1,5 +1,6 @@
+import { CustomerStatus } from '../types';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, openView, test } from './helpers';
+import { customer, expect, openView, seed, test } from './helpers';
 
 // Every main view with the demo data: accessibility rules, and nothing wider than the screen.
 for (const [device, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
@@ -46,4 +47,17 @@ test('a phone can reach the new-customer form and document reading from the + bu
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
   await expect(page.getByText(/^USD\s75,000/).first()).toBeVisible(); // deal amounts show on phones
+});
+
+test('the expected sales explain themselves with the user\'s own numbers', async ({ page }) => {
+  await seed(page, [customer('a', { status: CustomerStatus.NEGOTIATION, dealValue: 1000 }), customer('b', { status: CustomerStatus.LEAD, dealValue: 500 })]);
+  for (const view of ['today', 'dashboard'] as const) {
+    await openView(page, view);
+    await page.getByRole('button', { name: '怎麼算？' }).click();
+    const help = page.getByRole('dialog', { name: '怎麼算？' });
+    await expect(help.getByRole('row', { name: /談判中/ })).toHaveText(/1,000.*60%.*600/);
+    await expect(help.getByRole('row', { name: /預估成交金額/ })).toHaveText(/650/);
+    await expect(help).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+  }
 });
