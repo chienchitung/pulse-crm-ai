@@ -228,7 +228,7 @@ export const translations = {
             location: 'Place or video link', locationHint: 'Address, or a https:// link', notes: 'Agenda and notes', save: 'Save', delete: 'Delete meeting', deleted: 'Meeting deleted.',
             needCustomer: 'Choose a customer.', needTitle: 'Enter a title.', badTime: 'Enter a date, and an end after the start.', conflict: 'Overlaps with:',
             outcome: 'What came out of it', saveOutcome: 'Record', keepsNext: 'Leave the next action empty to keep the current one.', outcomeSaved: 'Meeting recorded.',
-            today: 'Meetings today', toLog: 'Meetings to record', month: 'Month', week: 'Week', view: 'View', show: 'Show', previous: 'Previous', following: 'Next',
+            today: 'Meetings today', toLog: 'Meetings to record', month: 'Month', week: 'Week', view: 'View', show: 'Show', previous: 'Previous', following: 'Next', pickYear: 'Year', pickMonth: 'Month',
             dayAgenda: 'Selected day', emptyDay: 'Nothing on this day.', emptyMonth: 'Nothing this month.', more: '+{n} more', count: '{n} items',
             kinds: { meeting: 'Meeting', action: 'Follow-up', expiry: 'Product expiry' },
         },
@@ -302,7 +302,7 @@ export const translations = {
             recovered: 'Some saved customers could not be read. A copy of the original data was kept.', downloadCopy: 'Download copy',
             saveFailed: 'Could not save to this browser. Export a backup to avoid losing changes.',
         },
-        shortcuts: { title: 'Keyboard shortcuts', palette: 'Search customers', newCustomer: 'New customer', goToday: 'Today', goManage: 'Management', goCalendar: 'Calendar', goDashboard: 'Dashboard', logFocus: 'Log interaction', help: 'Show shortcuts', close: 'Close dialog' },
+        shortcuts: { title: 'Keyboard shortcuts', palette: 'Search customers and notes', newCustomer: 'New customer', goToday: 'Today', goManage: 'Management', goCalendar: 'Calendar', goDashboard: 'Dashboard', logFocus: 'Log interaction', help: 'Show shortcuts', close: 'Close dialog' },
         undo: 'Undo', deleted: 'Customer deleted.', deleteCustomer: 'Delete customer', confirmDeleteOne: 'Delete {name}?',
         lastContactAgo: '{n}d ago',
         dash: {
@@ -342,8 +342,8 @@ export const translations = {
 
         detail: { log: 'Log', meeting: 'Meeting', email: 'Email', background: 'Background' },
         shell: {
-            search: 'Search customers', searchHint: 'Name, company, product or notes', recentCustomers: 'Recently contacted', noCustomers: 'No customers yet.', createNamed: 'Add "{name}" as a customer', newCustomer: 'New customer', quick: 'Quick actions', customers: 'Customers',
-            noResults: 'No customer matches.', collapse: 'Collapse sidebar',
+            search: 'Search customers and notes', searchHint: 'Name, company, product or notes', recentCustomers: 'Recently contacted', noCustomers: 'No customers yet.', createNamed: 'Add "{name}" as a customer', newCustomer: 'New customer', quick: 'Quick actions', customers: 'Customers',
+            noResults: 'Nothing found.', records: 'Log entries: {n}', recordsLatest: 'Log entries: the latest {max} of {n}', collapse: 'Collapse sidebar',
             titles: { today: 'Today', management: 'Customers', calendar: 'Calendar', dashboard: 'Dashboard' },
             overview: 'Overview', activity: 'Activity', recent: 'Recent activity', viewAll: 'View all',
         },
@@ -592,7 +592,7 @@ export const translations = {
             location: '地點或視訊連結', locationHint: '地址，或 https:// 開頭的連結', notes: '議程與備註', save: '儲存', delete: '刪除會議', deleted: '已刪除會議。',
             needCustomer: '請選擇客戶。', needTitle: '請填寫標題。', badTime: '請填寫日期，且結束時間要晚於開始時間。', conflict: '時間重疊：',
             outcome: '會議結果', saveOutcome: '記錄', keepsNext: '下一步留空，就會保留目前的下一步。', outcomeSaved: '已記錄會議結果。',
-            today: '今天的會議', toLog: '會議待記錄', month: '月', week: '週', view: '檢視', show: '顯示項目', previous: '上一頁', following: '下一頁',
+            today: '今天的會議', toLog: '會議待記錄', month: '月', week: '週', view: '檢視', show: '顯示項目', previous: '上一頁', following: '下一頁', pickYear: '年份', pickMonth: '月份',
             dayAgenda: '選取的日期', emptyDay: '這天沒有安排。', emptyMonth: '這個月沒有安排。', more: '還有 {n} 項', count: '{n} 項',
             kinds: { meeting: '會議', action: '待辦', expiry: '產品到期' },
         },
@@ -666,7 +666,7 @@ export const translations = {
             recovered: '有部分客戶資料無法讀取，原始資料已另外保留一份。', downloadCopy: '下載原始資料',
             saveFailed: '無法儲存到此瀏覽器，請先匯出備份以免遺失資料。',
         },
-        shortcuts: { title: '鍵盤快捷鍵', palette: '搜尋客戶', newCustomer: '新增客戶', goToday: '今日工作', goManage: '客戶管理', goCalendar: '行事曆', goDashboard: '儀表板', logFocus: '記錄互動', help: '顯示快捷鍵', close: '關閉視窗' },
+        shortcuts: { title: '鍵盤快捷鍵', palette: '搜尋客戶與記錄', newCustomer: '新增客戶', goToday: '今日工作', goManage: '客戶管理', goCalendar: '行事曆', goDashboard: '儀表板', logFocus: '記錄互動', help: '顯示快捷鍵', close: '關閉視窗' },
         undo: '復原', deleted: '已刪除客戶。', deleteCustomer: '刪除客戶', confirmDeleteOne: '確定刪除 {name}？',
         lastContactAgo: '{n} 天前',
         dash: {
@@ -706,8 +706,8 @@ export const translations = {
 
         detail: { log: '記錄', meeting: '會議', email: '寄信', background: '背景資料' },
         shell: {
-            search: '搜尋客戶', searchHint: '姓名、公司、產品或互動記錄', recentCustomers: '最近聯絡', noCustomers: '還沒有客戶。', createNamed: '新增客戶「{name}」', newCustomer: '新增客戶', quick: '快速動作', customers: '客戶',
-            noResults: '沒有符合的客戶。', collapse: '收合側邊欄',
+            search: '搜尋客戶與記錄', searchHint: '姓名、公司、產品或互動記錄', recentCustomers: '最近聯絡', noCustomers: '還沒有客戶。', createNamed: '新增客戶「{name}」', newCustomer: '新增客戶', quick: '快速動作', customers: '客戶',
+            noResults: '沒有符合的客戶或記錄。', records: '互動記錄 {n} 筆', recordsLatest: '互動記錄 {n} 筆，顯示最近 {max} 筆', collapse: '收合側邊欄',
             titles: { today: '今日工作台', management: '客戶', calendar: '行事曆', dashboard: '儀表板' },
             overview: '概覽', activity: '互動記錄', recent: '最近互動', viewAll: '查看全部',
         },

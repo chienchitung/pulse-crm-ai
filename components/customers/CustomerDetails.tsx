@@ -12,7 +12,8 @@ import { GmailPanel } from '../Gmail';
 import { StageMeter, Tabs } from '../ui';
 import { PencilIcon, TrashIcon, DocumentIcon } from '../icons';
 import { InteractionLogger } from './InteractionLogger';
-import { InteractionTable } from './InteractionTable';
+import { scrollToMiddle } from '../../lib/scroll';
+import { FoundRecord, InteractionTable } from './InteractionTable';
 import { ProductsCard } from './ProductsCard';
 import { NextActionCard } from './NextActionCard';
 import { ContactCard, KeyContactsCard } from './ProfileCards';
@@ -24,6 +25,8 @@ const telHref = (phone: string) => {
   const digits = (s = '') => s.replace(/[^\d+*]/g, '');
   return `tel:${digits(number)}${digits(extension) ? `,${digits(extension)}` : ''}`;
 };
+
+export interface OpenRecord extends FoundRecord { customerId: string }
 
 export const CustomerDetails: React.FC<{
   customer: Customer;
@@ -40,8 +43,11 @@ export const CustomerDetails: React.FC<{
   onDelete: () => void;
   onUpdateInteraction: (customerId: string, interactionId: string, patch: Partial<Omit<Interaction, 'id'>>) => void;
   onDeleteInteraction: (customerId: string, interactionId: string) => void;
+  /** A log entry to show, chosen in the search. */
+  openRecord?: OpenRecord | null;
+  onRecordOpened: () => void;
   language: 'en' | 'zh';
-}> = ({ customer, onAddInteraction, onUpdateCustomer, onEditCustomer, onReadDocument, onOpenAssistant, onOpenMeeting, onLogMeeting, onSetNextAction, onSnooze, onCompleteAction, onDelete, onUpdateInteraction, onDeleteInteraction, language }) => {
+}> = ({ customer, openRecord, onRecordOpened, onAddInteraction, onUpdateCustomer, onEditCustomer, onReadDocument, onOpenAssistant, onOpenMeeting, onLogMeeting, onSetNextAction, onSnooze, onCompleteAction, onDelete, onUpdateInteraction, onDeleteInteraction, language }) => {
     const [typeFilter, setTypeFilter] = useState<string>('all');
     const [startDateFilter, setStartDateFilter] = useState<string>('');
     const [endDateFilter, setEndDateFilter] = useState<string>('');
@@ -73,7 +79,17 @@ export const CustomerDetails: React.FC<{
 
     const gmail = useGmail();
     const [tab, setTab] = useState<'overview' | 'activity' | 'gmail'>('overview');
-    useEffect(() => setTab('overview'), [customer.id]);
+    const [found, setFound] = useState<FoundRecord | null>(null);
+    useEffect(() => { setTab('overview'); setFound(null); }, [customer.id]);
+    useEffect(() => {
+        if (openRecord?.customerId !== customer.id) return;
+        setTab('activity');
+        setTypeFilter('all');
+        setStartDateFilter('');
+        setEndDateFilter('');
+        setFound({ id: openRecord.id, query: openRecord.query });
+        onRecordOpened();
+    }, [openRecord, customer.id, onRecordOpened]);
 
     const quickClass = 'h-14 rounded-md bg-secondary text-text-primary flex flex-col items-center justify-center gap-1 text-xs font-medium';
     const quick = (icon: React.ReactNode, label: string, run: () => void) => <button onClick={run} className={quickClass}>{icon}{label}</button>;
@@ -137,7 +153,7 @@ export const CustomerDetails: React.FC<{
             </div>
             {/* On a phone: the things done right after a call, within reach of a thumb. */}
             <div className="lg:hidden grid grid-flow-col auto-cols-fr gap-2 mt-3">
-                {quick(<NotebookPen className="w-5 h-5" />, t('detail.log', language), () => { setTab('overview'); requestAnimationFrame(() => { const el = document.getElementById('interaction-log-input'); el?.focus(); el?.scrollIntoView({ block: 'center' }); }); })}
+                {quick(<NotebookPen className="w-5 h-5" />, t('detail.log', language), () => { setTab('overview'); requestAnimationFrame(() => { const el = document.getElementById('interaction-log-input'); el?.focus({ preventScroll: true }); if (el) scrollToMiddle(el); }); })}
                 {quick(<CalendarPlus className="w-5 h-5" />, t('detail.meeting', language), () => onOpenMeeting({ customerId: customer.id }))}
                 {customer.phone && <a href={telHref(customer.phone)} className={quickClass}><Phone className="w-5 h-5" aria-hidden="true" />{t('contact.call', language)}</a>}
                 {customer.email && <a href={`mailto:${customer.email}`} className={quickClass}><Mail className="w-5 h-5" aria-hidden="true" />{t('detail.email', language)}</a>}
@@ -196,7 +212,7 @@ export const CustomerDetails: React.FC<{
                     <input type="date" value={endDateFilter} onChange={e => setEndDateFilter(e.target.value)} min={startDateFilter} className="input sm:w-auto min-w-0" aria-label={t('filters.to', language)} />
                 </div>
                 <div>
-                    <InteractionTable interactions={filteredInteractions} language={language} onUpdate={(id, patch) => onUpdateInteraction(customer.id, id, patch)} onDelete={id => onDeleteInteraction(customer.id, id)} />
+                    <InteractionTable found={found} interactions={filteredInteractions} language={language} onUpdate={(id, patch) => onUpdateInteraction(customer.id, id, patch)} onDelete={id => onDeleteInteraction(customer.id, id)} />
                 </div>
             </div>
         )}

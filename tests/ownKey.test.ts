@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanAiKey } from '../lib/aiKey';
 import { GeminiError, askGemini, streamGemini, testGeminiKey } from '../lib/gemini';
-import { searchCustomers } from '../lib/customerSearch';
+import { searchCustomers, searchRecords, splitByTerms } from '../lib/customerSearch';
 import { Customer, CustomerStatus, InteractionType } from '../types';
 
 const request = { contents: [{ role: 'user' as const, text: 'hi' }] };
@@ -66,8 +66,16 @@ describe('own Gemini key', () => {
 describe('customer search', () => {
   const make = (id: string, over: Partial<Customer> = {}): Customer => ({ id, name: id, company: 'Acme', email: '', status: CustomerStatus.LEAD, lastContact: '2026-01-01', interactions: [], ...over });
   const list = [make('Amy', { interactions: [{ id: '1', type: InteractionType.NOTE, date: '2026-01-01', summary: 'Knows Bob from the fair' }] }), make('Bob', { lastContact: '2026-02-01' }), make('Cat', { products: [{ id: 'p', name: 'Cold chain tracker' }] })];
-  it('puts names before notes and says where the words were found', () => {
-    expect(searchCustomers(list, 'bob').map(h => [h.customer.id, h.found])).toEqual([['Bob', undefined], ['Amy', 'Knows Bob from the fair']]);
+  it('finds log entries, also together with the name, and marks the words as written', () => {
+    expect(searchRecords(list, 'bob').map(h => [h.customer.id, h.found])).toEqual([['Amy', 'Knows Bob from the fair']]);
+    expect(searchRecords(list, 'amy fair')).toHaveLength(1);
+    expect(searchRecords(list, 'amy')).toEqual([]);
+    expect(searchRecords(list, ' ')).toEqual([]);
+    expect(splitByTerms('A (b) c B', ['b', '(b)'])).toEqual([{ text: 'A ', match: false }, { text: '(b)', match: true }, { text: ' c ', match: false }, { text: 'B', match: true }]);
+  });
+  it('finds customers by name before other details', () => {
+    expect(searchCustomers(list, 'bob').map(h => [h.customer.id, h.found])).toEqual([['Bob', undefined]]);
+    expect(searchCustomers(list, 'tracker').map(h => h.found)).toEqual(['Cold chain tracker']);
     expect(searchCustomers(list, 'acme cold').map(h => h.customer.id)).toEqual(['Cat']);
     expect(searchCustomers(list, 'nobody')).toEqual([]);
     expect(searchCustomers(list, ' ')[0].customer.id).toBe('Bob');
