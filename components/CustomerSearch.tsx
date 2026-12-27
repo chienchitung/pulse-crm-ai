@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { Customer } from '../types';
 import { t, tf } from '../localization';
+import { formatDate } from '../lib/format';
 import { searchCustomers } from '../lib/customerSearch';
 import { Avatar, StatusBadge } from './ui';
 import { PlusIcon, SearchIcon } from './icons';
@@ -62,12 +63,12 @@ export const CustomerSearch: React.FC<Props> = ({ customers, language, onClose, 
           {!name && hits.length > 0 && <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-text-secondary">{t('shell.recentCustomers', language)}</p>}
           {!hits.length && <p className="px-2 pt-2 pb-2 text-sm text-text-secondary" role="status">{t(name ? 'shell.noResults' : 'shell.noCustomers', language)}</p>}
           <ul id="customer-search-list" ref={listRef} role="listbox" aria-label={t('shell.customers', language)}>
-            {hits.map(({ customer, found }, i) => (
+            {hits.map(({ customer, found, date }, i) => (
               <li key={customer.id} id={`found-${customer.id}`} role="option" aria-selected={i === active} onMouseMove={() => setActive(i)} onClick={() => open(customer.id)} className={option(i === active)}>
                 <Avatar name={customer.name} size="sm" />
                 <span className="min-w-0 flex-grow">
                   <span className="block truncate">{customer.name}<span className="ml-2 text-xs text-text-secondary">{customer.company}</span></span>
-                  {found && <span className="block truncate text-xs text-text-secondary">{found}</span>}
+                  {found && <span className="block truncate text-xs text-text-secondary">{date && `${formatDate(date, language)} · `}{found}</span>}
                 </span>
                 <StatusBadge status={customer.status} language={language} />
               </li>

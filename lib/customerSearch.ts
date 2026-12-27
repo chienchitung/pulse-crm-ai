@@ -1,6 +1,6 @@
 import { Customer } from '../types';
 
-export interface SearchHit { customer: Customer; /** Where the words were found, when the name and company do not show it. */ found?: string }
+export interface SearchHit { customer: Customer; /** Where the words were found, when the name and company do not show it. */ found?: string; /** When that was logged. */ date?: string }
 
 /** The words around the first match, on one line. */
 const excerpt = (text: string, term: string) => {
@@ -20,12 +20,14 @@ export const searchCustomers = (customers: Customer[], query: string, limit = 20
     const names = `${customer.name} ${customer.company}`.toLowerCase();
     const details = [
       customer.email, customer.phone, customer.jobTitle, customer.taxId, ...(customer.keyContacts ?? []).flatMap(k => [k.name, k.title]), ...(customer.products ?? []).map(p => p.name),
-      ...(customer.meetings ?? []).map(m => m.title), customer.nextAction?.description, ...customer.interactions.map(i => i.summary),
-    ].filter((d): d is string => !!d);
+      ...(customer.meetings ?? []).map(m => m.title), customer.nextAction?.description,
+    ].filter((d): d is string => !!d).map((text): { text: string; date?: string } => ({ text }))
+      .concat([...customer.interactions].sort((a, b) => b.date.localeCompare(a.date)).map(i => ({ text: i.summary, date: i.date })));
     const missing = terms.filter(term => !names.includes(term));
     if (!missing.length) { direct.push({ customer }); continue; }
-    if (!missing.every(term => details.some(d => d.toLowerCase().includes(term)))) continue;
-    inside.push({ customer, found: excerpt(details.find(d => d.toLowerCase().includes(missing[0]))!, missing[0]) });
+    if (!missing.every(term => details.some(d => d.text.toLowerCase().includes(term)))) continue;
+    const match = details.find(d => d.text.toLowerCase().includes(missing[0]))!;
+    inside.push({ customer, found: excerpt(match.text, missing[0]), date: match.date });
   }
   return [...direct, ...inside].slice(0, limit);
 };

@@ -302,7 +302,7 @@ export const translations = {
             recovered: 'Some saved customers could not be read. A copy of the original data was kept.', downloadCopy: 'Download copy',
             saveFailed: 'Could not save to this browser. Export a backup to avoid losing changes.',
         },
-        shortcuts: { title: 'Keyboard shortcuts', palette: 'Search customers', newCustomer: 'New customer', goToday: 'Today', goManage: 'Management', goCalendar: 'Calendar', goDashboard: 'Dashboard', logFocus: 'Log interaction', help: 'Show shortcuts', close: 'Close dialog' },
+        shortcuts: { title: 'Keyboard shortcuts', palette: 'Search customers and notes', newCustomer: 'New customer', goToday: 'Today', goManage: 'Management', goCalendar: 'Calendar', goDashboard: 'Dashboard', logFocus: 'Log interaction', help: 'Show shortcuts', close: 'Close dialog' },
         undo: 'Undo', deleted: 'Customer deleted.', deleteCustomer: 'Delete customer', confirmDeleteOne: 'Delete {name}?',
         lastContactAgo: '{n}d ago',
         dash: {
@@ -342,7 +342,7 @@ export const translations = {
 
         detail: { log: 'Log', meeting: 'Meeting', email: 'Email', background: 'Background' },
         shell: {
-            search: 'Search customers', searchHint: 'Name, company, product or notes', recentCustomers: 'Recently contacted', noCustomers: 'No customers yet.', createNamed: 'Add "{name}" as a customer', newCustomer: 'New customer', quick: 'Quick actions', customers: 'Customers',
+            search: 'Search customers and notes', searchHint: 'Name, company, product or notes', recentCustomers: 'Recently contacted', noCustomers: 'No customers yet.', createNamed: 'Add "{name}" as a customer', newCustomer: 'New customer', quick: 'Quick actions', customers: 'Customers',
             noResults: 'No customer matches.', collapse: 'Collapse sidebar',
             titles: { today: 'Today', management: 'Customers', calendar: 'Calendar', dashboard: 'Dashboard' },
             overview: 'Overview', activity: 'Activity', recent: 'Recent activity', viewAll: 'View all',
@@ -666,7 +666,7 @@ export const translations = {
             recovered: '有部分客戶資料無法讀取，原始資料已另外保留一份。', downloadCopy: '下載原始資料',
             saveFailed: '無法儲存到此瀏覽器，請先匯出備份以免遺失資料。',
         },
-        shortcuts: { title: '鍵盤快捷鍵', palette: '搜尋客戶', newCustomer: '新增客戶', goToday: '今日工作', goManage: '客戶管理', goCalendar: '行事曆', goDashboard: '儀表板', logFocus: '記錄互動', help: '顯示快捷鍵', close: '關閉視窗' },
+        shortcuts: { title: '鍵盤快捷鍵', palette: '搜尋客戶與記錄', newCustomer: '新增客戶', goToday: '今日工作', goManage: '客戶管理', goCalendar: '行事曆', goDashboard: '儀表板', logFocus: '記錄互動', help: '顯示快捷鍵', close: '關閉視窗' },
         undo: '復原', deleted: '已刪除客戶。', deleteCustomer: '刪除客戶', confirmDeleteOne: '確定刪除 {name}？',
         lastContactAgo: '{n} 天前',
         dash: {
@@ -706,7 +706,7 @@ export const translations = {
 
         detail: { log: '記錄', meeting: '會議', email: '寄信', background: '背景資料' },
         shell: {
-            search: '搜尋客戶', searchHint: '姓名、公司、產品或互動記錄', recentCustomers: '最近聯絡', noCustomers: '還沒有客戶。', createNamed: '新增客戶「{name}」', newCustomer: '新增客戶', quick: '快速動作', customers: '客戶',
+            search: '搜尋客戶與記錄', searchHint: '姓名、公司、產品或互動記錄', recentCustomers: '最近聯絡', noCustomers: '還沒有客戶。', createNamed: '新增客戶「{name}」', newCustomer: '新增客戶', quick: '快速動作', customers: '客戶',
             noResults: '沒有符合的客戶。', collapse: '收合側邊欄',
             titles: { today: '今日工作台', management: '客戶', calendar: '行事曆', dashboard: '儀表板' },
             overview: '概覽', activity: '互動記錄', recent: '最近互動', viewAll: '查看全部',
