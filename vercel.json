@@ -4,6 +4,10 @@
   "functions": {
     "api/**/*.ts": { "maxDuration": 60 }
   },
+  "rewrites": [
+    { "source": "/(today|customers|calendar|dashboard|settings)", "destination": "/index.html" },
+    { "source": "/(today|customers|calendar|dashboard|settings)/(.*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

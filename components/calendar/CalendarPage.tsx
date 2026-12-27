@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Customer } from '../../types';
 import { t, tf } from '../../localization';
 import { addDays } from '../../lib/dates';
@@ -44,6 +44,22 @@ const CalendarPage: React.FC<{
     ? new Intl.DateTimeFormat(language === 'zh' ? 'zh-TW' : 'en-US', { year: 'numeric', month: 'long' }).format(new Date(y, m - 1, 1))
     : `${formatDate(days[0], language)} – ${formatDate(days[6], language)}`;
   const move = (by: number) => setSelected(s => (mode === 'month' ? shiftMonth(s, by) : addDays(s, by * 7)));
+
+  // Year and month can be chosen directly, ten years each way.
+  const thisYear = Number(today.slice(0, 4));
+  const firstYear = Math.min(thisYear - 10, y);
+  const years = Array.from({ length: Math.max(thisYear + 10, y) - firstYear + 1 }, (_, i) => firstYear + i);
+  const locale = language === 'zh' ? 'zh-TW' : 'en-US';
+  const picker = (label: string, value: number, options: [number, string][], onPick: (value: number) => void) => (
+    <label className="relative inline-flex items-center rounded-md hover:bg-secondary focus-within:bg-secondary">
+      <select aria-label={label} value={value} onChange={e => onPick(Number(e.target.value))} className="month-picker">
+        {options.map(([option, text]) => <option key={option} value={option}>{text}</option>)}
+      </select>
+      <ChevronDown className="absolute right-1.5 w-4 h-4 text-text-secondary pointer-events-none" aria-hidden="true" />
+    </label>
+  );
+  const yearPicker = picker(t('meetings.pickYear', language), y, years.map(n => [n, language === 'zh' ? `${n}年` : String(n)]), n => setSelected(s => shiftMonth(s, (n - y) * 12)));
+  const monthPicker = picker(t('meetings.pickMonth', language), m, Array.from({ length: 12 }, (_, i) => [i + 1, new Intl.DateTimeFormat(locale, { month: 'long' }).format(new Date(2026, i, 1))]), n => setSelected(s => shiftMonth(s, n - m)));
 
   const open = (i: CalendarItem) => (i.meeting ? onOpenMeeting({ customerId: i.customer.id, meeting: i.meeting }) : onOpenCustomer(i.customer.id));
   const describe = (i: CalendarItem) => `${t(`meetings.kinds.${i.kind}`, language)}: ${i.kind === 'meeting' ? `${i.time} ${i.customer.name}, ${i.title}` : `${i.title}, ${i.customer.name}`}`;
@@ -110,7 +126,10 @@ const CalendarPage: React.FC<{
     <div className="h-full overflow-y-auto -mx-4 md:-mx-8 px-4 md:px-8">
       <div className="max-w-7xl mx-auto pb-10 space-y-4">
         <div className="flex flex-wrap items-center gap-x-1 gap-y-3">
-          <p className="text-xl md:text-2xl font-semibold mr-auto md:mr-3" aria-live="polite">{heading}</p>
+          <div className="flex items-center -ml-2 mr-auto md:mr-2">
+            {language === 'zh' ? <>{yearPicker}{monthPicker}</> : <>{monthPicker}{yearPicker}</>}
+            <p className={mode === 'week' ? 'ml-2 text-sm text-text-secondary tabular-nums' : 'sr-only'} aria-live="polite">{heading}</p>
+          </div>
           <button onClick={() => move(-1)} className="btn btn-ghost btn-icon" aria-label={t('meetings.previous', language)}><ChevronLeft className="w-5 h-5" /></button>
           <button onClick={() => setSelected(today)} className="btn btn-ghost">{t('dates.today', language)}</button>
           <button onClick={() => move(1)} className="btn btn-ghost btn-icon" aria-label={t('meetings.following', language)}><ChevronRight className="w-5 h-5" /></button>

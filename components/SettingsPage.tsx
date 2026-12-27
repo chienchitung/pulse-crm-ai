@@ -6,7 +6,8 @@ import { ArrowLeft, Bell, Database, Mail, Sparkle, SlidersHorizontal, UserRound 
 import { AiSettings } from './AiSettings';
 import { CurrencyControls } from './Currency';
 import React from 'react';
-import { MenuItem, SettingsSection } from './AppChrome';
+import { MenuItem } from './AppChrome';
+import type { SettingsSection } from '../lib/pages';
 import { useGmail } from '../hooks/useGmail';
 import { AccountPhoto } from './ui';
 import { notificationsSupported } from '../hooks/useDueReminders';

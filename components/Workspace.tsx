@@ -13,8 +13,11 @@ import { saveCard, saveDocument, setTrashed } from '../lib/driveFiles';
 import { AccessCodeDialog } from './AccessCodeDialog';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
-import { AddMenu, BottomNav, SettingsMenu, SyncBadge, SettingsSection } from './AppChrome';
+import { AddMenu, BottomNav, SettingsMenu, SyncBadge } from './AppChrome';
+import { PageState, SettingsSection, pathOf, readPath, withPage } from '../lib/pages';
+import { usePageAddress } from '../hooks/usePageAddress';
 import { CustomerSearch } from './CustomerSearch';
+import type { OpenRecord } from './customers/CustomerDetails';
 import { Sidebar } from './Shell';
 import { ViewListIcon, ViewGridIcon, PlusIcon, SearchIcon, DocumentIcon, CalendarIcon } from './icons';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -78,6 +81,13 @@ export const Workspace: React.FC<WorkspaceProps> = props => {
   const store = useCustomerStore(userId, () => createDemoCustomers(language));
   const drive = useDriveSync(store.customers, store.setCustomers); // after the store: it relies on the store's effects running first
   const driveActions = useDriveActions(drive, language);
+  // Signing out leads to the home page, at its own address.
+  const signedIn = !driveAvailable || !!drive.account;
+  const wasSignedIn = useRef(signedIn);
+  useEffect(() => {
+    if (wasSignedIn.current && !signedIn) history.replaceState(null, '', '/');
+    wasSignedIn.current = signedIn;
+  }, [signedIn]);
   if (driveAvailable && !drive.account) {
     return <HomePage actions={driveActions} language={language} onToggleLanguage={() => updatePrefs({ language: language === 'en' ? 'zh' : 'en' })} />;
   }
@@ -104,7 +114,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   const { customers, setCustomers } = store;
   const [legacy, setLegacy] = useState<Customer[]>(() => (isCloud ? readLegacyCustomers() : []));
 
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(() => readPath(location.pathname)?.customerId ?? null);
   useEffect(() => setAiSheetOpen(false), [selectedCustomerId, mainView]);
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
   const [customerToEdit, setCustomerToEdit] = useState<Customer | null>(null);
@@ -125,7 +135,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isImportCsvOpen, setIsImportCsvOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(() => readPath(location.pathname)?.settings ?? null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -152,7 +162,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
 
   // Select the first customer on desktop when entering management with nothing selected.
   useEffect(() => {
-    if (mainView === 'management' && !selectedCustomerId && customers.length && window.innerWidth >= 1024) {
+    if (mainView === 'management' && (!selectedCustomerId || (store.loaded && !selectedCustomer)) && customers.length && window.innerWidth >= 1024) {
       setSelectedCustomerId(customers[0].id);
     }
   }, [mainView, store.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -287,6 +297,10 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     updatePrefs({ mainView: 'management', viewMode: 'list' });
   }, [updatePrefs]);
 
+  // A log entry chosen in the search opens on its customer's page.
+  const [openRecord, setOpenRecord] = useState<OpenRecord | null>(null);
+  const recordOpened = useCallback(() => setOpenRecord(null), []);
+
   // A card opened from the board shows the customer page, with a way back to the board.
   const [boardCustomerId, setBoardCustomerId] = useState<string | null>(null);
   const openFromBoard = (id: string) => { setBoardCustomerId(id); openCustomer(id); };
@@ -376,6 +390,25 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   const showBack = mainView === 'management' && !settingsSection && !!selectedCustomer && (viewMode === 'list' || isPhone);
   const showBoardBack = showBack && !isPhone && viewMode === 'list' && boardCustomerId === selectedCustomerId;
   const showBoard = mainView === 'management' && !settingsSection && viewMode === 'kanban' && !isPhone;
+
+  // While customers are still loading, the one in the address may not be here yet.
+  const isKnown = (id?: string | null) => !store.loaded || customers.some(c => c.id === id);
+  usePageAddress(
+    pathOf({ view: mainView, board: showBoard, customerId: isKnown(selectedCustomerId) ? selectedCustomerId : null, settings: settingsSection ?? undefined }),
+    (page: PageState) => {
+      setSettingsSection(page.settings ?? null);
+      if (page.customerId !== undefined) setSelectedCustomerId(page.customerId);
+      const { mainView, viewMode } = withPage(prefs, page);
+      updatePrefs({ mainView, viewMode });
+    },
+    // The first customer, opened by itself on a computer; or a customer that was deleted.
+    from => from.view === 'management' && !from.board && mainView === 'management' && !settingsSection && !showBoard && (from.customerId ? !isKnown(from.customerId) : isDesktop),
+  );
+  useEffect(() => {
+    const home = document.title;
+    return () => { document.title = home; };
+  }, []);
+  useEffect(() => { document.title = `${pageTitle} · PulseCRM AI`; }, [pageTitle]);
 
   const viewToggle = (
     <div className="hidden sm:flex items-center h-9 p-[3px] gap-0.5 rounded-md bg-secondary">
@@ -491,6 +524,8 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
             {mainView === 'management' && (
               <CustomerDashboard
                 viewMode={viewMode}
+                openRecord={openRecord}
+                onRecordOpened={recordOpened}
                 customers={customers}
                 selectedCustomer={selectedCustomer}
                 onSelectCustomer={setSelectedCustomerId}
@@ -548,6 +583,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         language={language}
         onClose={() => setIsSearchOpen(false)}
         onOpenCustomer={openCustomer}
+        onOpenRecord={(customerId, id, query) => { openCustomer(customerId); setOpenRecord({ customerId, id, query }); }}
         onCreate={name => { openAddModal(); setPrefill({ name }); }}
       />}
 

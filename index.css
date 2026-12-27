@@ -129,6 +129,10 @@ body { margin: 0; background: rgb(var(--color-background)); }
   .kbd { @apply inline-flex items-center px-1.5 h-5 rounded border border-border bg-surface text-[11px] font-medium text-text-secondary; }
 
   /* Highlighter: marks what is due today. */
+  /* The month in the calendar's heading: looks like a title, opens like a menu. */
+  .month-picker { @apply h-10 pl-2 pr-7 appearance-none bg-transparent rounded-md font-semibold text-text-primary cursor-pointer; font-size: 1.25rem; }
+  .month-picker option { font-size: 1rem; color: #10201c; background: #fff; }
+  .found-word { background: rgb(var(--color-marker)); color: rgb(var(--color-on-marker)); border-radius: 2px; }
   .marked { background: rgb(var(--color-marker)); color: rgb(var(--color-on-marker)); padding: .05em .3em; border-radius: 3px; }
 
   /* The customer's tier, A, B or C, beside the name. */
@@ -210,6 +214,7 @@ body { margin: 0; background: rgb(var(--color-background)); }
   .btn-toggle { min-height: 2.25rem; min-width: 2.75rem; }
   /* iPhones zoom the page when a field with smaller text gets the focus. */
   input, select, textarea { font-size: 16px !important; }
+  .month-picker { font-size: 1.25rem !important; min-height: 2.75rem; }
   .composer textarea { line-height: 1.5rem; padding-block: .625rem; }
   .composer.tall textarea { padding-bottom: 0; }
   /* One row to swipe through, so that the conversation keeps the space. It runs to the edges of the screen. */
@@ -293,3 +298,7 @@ body { margin: 0; background: rgb(var(--color-background)); }
 /* The microphone is on. */
 .mic-live { animation: micLive 1.6s ease-out infinite; }
 @keyframes micLive { from { box-shadow: 0 0 0 0 rgb(225 29 72 / .45); } to { box-shadow: 0 0 0 .5rem rgb(225 29 72 / 0); } }
+
+/* The log entry that was opened from the search. */
+.record-found { animation: recordFound 2.4s ease-out; }
+@keyframes recordFound { from, 40% { background-color: rgb(var(--color-marker-soft)); } }

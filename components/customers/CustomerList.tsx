@@ -13,7 +13,7 @@ import AIAssistant from '../AIAssistant';
 import { useConfirm } from '../ConfirmDialog';
 import { StatusBadge } from '../ui';
 import { PlusIcon, FilterIcon, CloseIcon } from '../icons';
-import { CustomerDetails } from './CustomerDetails';
+import { CustomerDetails, OpenRecord } from './CustomerDetails';
 import { BulkBar } from './BulkBar';
 import { PanelResizer, usePanelWidth } from '../PanelResizer';
 
@@ -39,6 +39,8 @@ export interface CustomerDashboardProps {
   onUpdateInteraction: (customerId: string, interactionId: string, patch: Partial<Omit<Interaction, 'id'>>) => void;
   onDeleteInteraction: (customerId: string, interactionId: string) => void;
   onReadDocument: (customerId: string) => void;
+  openRecord: OpenRecord | null;
+  onRecordOpened: () => void;
   onOpenMeeting: (draft: MeetingDraft) => void;
   onLogMeeting: (customerId: string, meeting: Meeting) => void;
 }
@@ -66,7 +68,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
   onBulkUpdate,
   onUpdateInteraction,
   onDeleteInteraction,
-  onReadDocument,
+  openRecord, onRecordOpened, onReadDocument,
   onOpenMeeting,
   onLogMeeting,
 }) => {
@@ -344,6 +346,8 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                       <div className="max-w-5xl mx-auto px-4 md:px-8 pt-5 md:pt-7 pb-10 space-y-6">
                         <CustomerDetails
                             customer={selectedCustomer}
+                            openRecord={openRecord}
+                            onRecordOpened={onRecordOpened}
                             onAddInteraction={onAddInteraction}
                             onUpdateInteraction={onUpdateInteraction}
                             onDeleteInteraction={onDeleteInteraction}

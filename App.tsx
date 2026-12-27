@@ -7,6 +7,7 @@ import { GmailProvider, useGmailState } from './hooks/useGmail';
 import { isCloud } from './lib/supabase';
 import { t } from './localization';
 import { Prefs, loadPrefs, savePrefs } from './lib/storage';
+import { readPath, withPage } from './lib/pages';
 import { CurrencyProvider } from './components/Currency';
 import { FeedbackDialog } from './components/FeedbackDialog';
 import { Workspace } from './components/Workspace';
@@ -15,7 +16,7 @@ import { Workspace } from './components/Workspace';
  * Top-level shell: preferences, authentication (cloud mode) and Gmail state.
  */
 const App: React.FC = () => {
-  const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
+  const [prefs, setPrefs] = useState<Prefs>(() => withPage(loadPrefs(), readPath(location.pathname)));
   const updatePrefs = useCallback((patch: Partial<Prefs>) => setPrefs(p => ({ ...p, ...patch })), []);
   const { language, theme } = prefs;
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)');

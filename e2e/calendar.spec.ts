@@ -52,6 +52,19 @@ test('shows the next meeting on the customer page, with a briefing', async ({ pa
   await expect(form.getByText('重點')).toBeVisible();
 });
 
+test('a year and month can be chosen directly', async ({ page }) => {
+  await seed(page, [customer('a', { products: [{ id: 'p', name: 'License', expiresOn: '2029-02-20' }] })]);
+  await openView(page, 'calendar');
+  await page.getByRole('button', { name: /^12\/31/ }).click();
+  await page.getByLabel('年份').selectOption('2029');
+  await page.getByLabel('月份').selectOption('2月');
+  await expect(page.getByRole('button', { name: /產品到期: License/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: '選取的日期' })).toContainText('2/28'); // no 31 February
+  await page.getByRole('button', { name: '今天', exact: true }).click();
+  await expect(page.getByLabel('年份')).toHaveValue('2026');
+  await expect(page.getByLabel('月份')).toHaveValue('12');
+});
+
 test('week view, filters, and the phone agenda', async ({ page }) => {
   await seed(page, [customer('a', { nextAction: { description: 'Call back', dueDate: '2026-12-17' }, products: [{ id: 'p', name: 'License', expiresOn: '2026-12-30' }] })]);
   await openView(page, 'calendar');

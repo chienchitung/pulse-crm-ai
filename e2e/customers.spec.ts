@@ -67,9 +67,15 @@ test('search finds customers by name or by what was logged, and offers to add a 
   const search = page.getByRole('dialog', { name: '搜尋客戶' });
   await expect(search.getByRole('option')).toHaveCount(2); // customers only: no pages or actions
   await search.getByRole('combobox').fill('冷鏈');
-  await expect(search.getByRole('option')).toContainText([/1\/1.* · .*冷鏈追蹤三個月/]);
+  await expect(search.getByText('互動記錄 1 筆')).toBeVisible();
+  await expect(search.getByRole('option')).toHaveText(/Name b.*1\/1.*冷鏈追蹤三個月/);
+  await expect(search.locator('mark')).toHaveText('冷鏈');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Name b', level: 2 })).toBeVisible();
+  const row = page.getByRole('row', { name: /冷鏈/ }); // straight to the entry, with the word marked
+  await expect(row.locator('mark')).toHaveText('冷鏈');
+  await expect(row).toBeInViewport();
+  await expect(page.getByRole('tab', { name: /互動/ })).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Control+k');
   await search.getByRole('combobox').fill('王大明');
   await page.keyboard.press('Enter');
