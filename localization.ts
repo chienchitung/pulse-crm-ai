@@ -297,8 +297,8 @@ export const translations = {
         },
         bulk: { select: 'Select', done: 'Done',  selectOne: 'Select {name}', selected: '{n} selected', setStatus: 'Set status...', followUp: 'Follow up in 3 days', clear: 'Clear', selectAll: 'Select all', delete: 'Delete', confirmDelete: 'Delete {n} customers?' },
         data: {
-            menu: 'Data', exportJson: 'Export backup (JSON)', exportCsv: 'Export to Excel (CSV)', importCsv: 'Import customers (CSV)', importJson: 'Import backup (JSON)', resetDemo: 'Reset to demo data',
-            importOk: 'Imported {n} customers.', importFail: 'This file is not a valid backup.', confirmImport: 'Replace all current data with {n} customers from the file?', confirmReset: 'Replace all current data with the demo data?',
+            menu: 'Data', exportJson: 'Export backup (JSON)', exportCsv: 'Export to Excel (CSV)', importCsv: 'Import customers (CSV)', importJson: 'Import backup (JSON)',
+            importOk: 'Imported {n} customers.', importFail: 'This file is not a valid backup.', confirmImport: 'Replace all current data with {n} customers from the file?',
             recovered: 'Some saved customers could not be read. A copy of the original data was kept.', downloadCopy: 'Download copy',
             saveFailed: 'Could not save to this browser. Export a backup to avoid losing changes.',
         },
@@ -323,7 +323,6 @@ export const translations = {
         settings: { menu: 'Menu', language: 'Language', theme: 'Dark mode', account: 'Account', signOut: 'Sign out', localMode: 'Local mode (this browser only)' },
         sync: { saving: 'Saving...', saved: 'Saved', error: 'Not saved', retry: 'Retry', loading: 'Loading...', local: 'Saved in this browser' },
         migrate: { found: 'Found {n} customers saved in this browser from before you signed in.', import: 'Upload to my account', dismiss: 'Ignore', done: 'Uploaded {n} customers.' },
-        emptyCloud: { demo: 'Load demo data' },
         confirm: { keepEditing: 'Keep', discard: 'Discard', ok: 'Confirm', cancel: 'Cancel', title: 'Please confirm' },
         gmail: {
             title: 'Gmail', connect: 'Connect Gmail', connectHint: 'Connect Gmail to see and log emails with this customer and send AI drafts directly.',
@@ -348,7 +347,7 @@ export const translations = {
             overview: 'Overview', activity: 'Activity', recent: 'Recent activity', viewAll: 'View all',
         },
         sort: { label: 'Sort', count: '{n} customers', default: 'Default order', due: 'Next due date', value: 'Deal value (high→low)', lastContact: 'Least recently contacted', name: 'Name' },
-        demo: { banner: 'These {n} customers are examples.', clear: 'Clear', keep: 'Keep for now', cleared: 'Removed {n} demo customers.', tag: 'Demo' },
+        demo: { banner: 'These {n} customers are examples.', clear: 'Clear', cleared: 'Removed {n} demo customers.', tag: 'Demo' },
         driveFiles: {
             alsoTrashed: '{n} file(s) on your Google Drive will move to its trash too. You can restore them there for 30 days.',
             trashFailed: 'The files on Google Drive could not be moved.', saveFailed: 'The entry is saved, but the document could not be saved to Google Drive.',
@@ -665,8 +664,8 @@ export const translations = {
         },
         bulk: { select: '選取', done: '完成',  selectOne: '選取 {name}', selected: '已選 {n} 位', setStatus: '變更狀態...', followUp: '3 天後跟進', clear: '取消選取', selectAll: '全選', delete: '刪除', confirmDelete: '確定刪除 {n} 位客戶？' },
         data: {
-            menu: '資料', exportJson: '匯出備份 (JSON)', exportCsv: '匯出 Excel (CSV)', importCsv: '匯入客戶 (CSV)', importJson: '匯入備份 (JSON)', resetDemo: '重設為示範資料',
-            importOk: '已匯入 {n} 位客戶。', importFail: '檔案不是有效的備份。', confirmImport: '要以檔案中的 {n} 位客戶取代目前所有資料嗎？', confirmReset: '要以示範資料取代目前所有資料嗎？',
+            menu: '資料', exportJson: '匯出備份 (JSON)', exportCsv: '匯出 Excel (CSV)', importCsv: '匯入客戶 (CSV)', importJson: '匯入備份 (JSON)',
+            importOk: '已匯入 {n} 位客戶。', importFail: '檔案不是有效的備份。', confirmImport: '要以檔案中的 {n} 位客戶取代目前所有資料嗎？',
             recovered: '有部分客戶資料無法讀取，原始資料已另外保留一份。', downloadCopy: '下載原始資料',
             saveFailed: '無法儲存到此瀏覽器，請先匯出備份以免遺失資料。',
         },
@@ -691,7 +690,6 @@ export const translations = {
         settings: { menu: '選單', language: '語言', theme: '深色模式', account: '帳號', signOut: '登出', localMode: '本機模式（僅存在此瀏覽器）' },
         sync: { saving: '儲存中...', saved: '已儲存', error: '尚未儲存', retry: '重試', loading: '載入中...', local: '已存在此瀏覽器' },
         migrate: { found: '發現登入前存在此瀏覽器的 {n} 位客戶。', import: '上傳到我的帳號', dismiss: '忽略', done: '已上傳 {n} 位客戶。' },
-        emptyCloud: { demo: '載入示範資料' },
         confirm: { keepEditing: '先不要關', discard: '放棄', ok: '確定', cancel: '取消', title: '請確認' },
         gmail: {
             title: 'Gmail', connect: '連結 Gmail', connectHint: '連結 Gmail 後，可查看並記錄與此客戶的往來郵件，AI 草稿也能直接寄出。',
@@ -716,7 +714,7 @@ export const translations = {
             overview: '概覽', activity: '互動記錄', recent: '最近互動', viewAll: '查看全部',
         },
         sort: { label: '排序', count: '共 {n} 位', default: '預設順序', due: '下一步到期日', value: '交易金額（高→低）', lastContact: '最久未聯絡', name: '名稱' },
-        demo: { banner: '目前顯示 {n} 位示範客戶。', clear: '清除', keep: '先保留', cleared: '已移除 {n} 位示範客戶。', tag: '示範' },
+        demo: { banner: '目前顯示 {n} 位示範客戶。', clear: '清除', cleared: '已移除 {n} 位示範客戶。', tag: '示範' },
         driveFiles: {
             alsoTrashed: 'Google Drive 裡的 {n} 個檔案也會一起移到垃圾桶，30 天內可以在 Google Drive 還原。',
             trashFailed: 'Google Drive 裡的檔案沒有移動成功。', saveFailed: '記錄已儲存，但文件無法存到 Google Drive。',

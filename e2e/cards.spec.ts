@@ -93,13 +93,14 @@ test.describe('free AI uses', () => {
       used = used === 12 ? 26 : 30;
       return r.fulfill({ contentType: 'text/plain; charset=utf-8', headers: { 'X-AI-Usage': `${day}:${used}:30` }, body: '關係穩定' });
     });
+    await seed(page, [customer('a')]);
     await signIn(page);
+    await page.getByRole('button', { name: '存到 Drive' }).click();
     await page.getByRole('button', { name: /rep/ }).last().click();
     await page.getByRole('menuitem', { name: '設定' }).click();
     await page.getByRole('button', { name: 'AI', exact: true }).click();
     await expect(page.getByText('12／30 次')).toBeVisible();
     await page.getByRole('button', { name: '返回工作區' }).click();
-    await page.getByRole('button', { name: '示範' }).click();
     await openView(page, 'customers');
     await page.getByRole('button', { name: 'AI 助理' }).click();
     const ask = () => page.getByRole('button', { name: '總結客戶關係' }).click();

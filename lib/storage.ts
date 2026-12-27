@@ -77,13 +77,13 @@ const keepOriginal = (raw: string) => {
 };
 
 /** Loads saved customers. One bad record never discards the others. */
-export const loadCustomers = (fallback: Customer[]): Customer[] => {
+export const loadCustomers = (): Customer[] => {
   let raw: string | null = null;
   try { raw = localStorage.getItem(CUSTOMERS_KEY); } catch { /* storage unavailable */ }
-  if (!raw) return fallback;
+  if (!raw) return [];
   const read = readCustomers(raw);
   if (!read || read.rejected) keepOriginal(raw);
-  return read ? read.customers : fallback;
+  return read ? read.customers : [];
 };
 
 /** Returns false when the write failed, so the UI can warn the user. */

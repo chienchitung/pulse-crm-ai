@@ -3,7 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { convertMoney } from '../../lib/currency';
 import { Customer, CustomerStatus, Interaction, NextAction, Meeting } from '../../types';
 import { t, tf, translateStatus } from '../../localization';
-import { isDemoCustomer } from '../../data/demo';
+import { isDemoCustomer } from '../../lib/demo';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { daysBetween, todayISO } from '../../lib/dates';
 import { isOpen, isStale, TIERS } from '../../lib/insights';
