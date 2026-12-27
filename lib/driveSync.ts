@@ -1,5 +1,5 @@
 import { Customer } from '../types';
-import { Drive, DriveError, DriveFile } from './drive';
+import { Drive, DriveError, DriveFile, Subfolder } from './drive';
 import { exportJSON, readCustomers } from './storage';
 import { mergeRemote, snapshotOf } from './sync';
 
@@ -38,6 +38,11 @@ const readRemote = (text: string): Customer[] => {
 
 export const mainFolder = async (drive: Drive) => (await drive.list('folder'))[0]?.id ?? drive.createFolder(FOLDER_NAME);
 
+const SUBFOLDERS: Record<Subfolder, string> = { cards: '名片', documents: '文件', backups: '備份' };
+/** A folder inside the main one, made when it is first needed. */
+export const folderFor = async (drive: Drive, kind: Subfolder) =>
+  (await drive.list(kind))[0]?.id ?? await drive.createFolder(SUBFOLDERS[kind], kind, await mainFolder(drive));
+
 /** Gives files from before the product was renamed their new names. Names the user chose are left alone. */
 const updateNames = async (drive: Drive, file: DriveFile) => {
   if (file.name !== OLD_FILE_NAME) return;
@@ -46,12 +51,16 @@ const updateNames = async (drive: Drive, file: DriveFile) => {
   await drive.rename(file.id, FILE_NAME); // last, so that an interrupted run is finished by the next sync
 };
 
-/** Copies the file before the day's first change to it, and keeps the latest copies. */
+/** Copies the file before the day's first change to it into "備份", and keeps the latest copies. */
 const backUp = async (drive: Drive, file: DriveFile, today: string) => {
   const name = `${BACKUP_PREFIX}${today}.json`;
   const backups = await drive.list('backup');
+  const main = await mainFolder(drive);
+  const folder = await folderFor(drive, 'backups');
+  // Backups used to be next to the customer file. Those the user moved elsewhere stay there.
+  for (const b of backups) if (b.parents?.includes(main)) await drive.move(b.id, main, folder);
   if (backups.some(b => b.name === name)) return;
-  await drive.backup(file.id, name, await mainFolder(drive));
+  await drive.backup(file.id, name, folder);
   for (const old of backups.slice(0, Math.max(0, backups.length + 1 - BACKUPS_KEPT))) await drive.trash(old.id);
 };
 

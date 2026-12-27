@@ -16,8 +16,8 @@ class FakeDrive implements Drive {
   n = 0;
   calls: string[] = [];
   beforeWrite?: () => void;
-  private add(kind: string, name: string, content: string) {
-    const f = { id: `f${++this.n}`, name, headRevisionId: `r${++this.n}`, kind, content };
+  private add(kind: string, name: string, content: string, folder?: string) {
+    const f = { id: `f${++this.n}`, name, ...(folder ? { parents: [folder] } : {}), headRevisionId: `r${++this.n}`, kind, content };
     this.files.push(f);
     return f;
   }
@@ -25,11 +25,12 @@ class FakeDrive implements Drive {
   async get(id: string) { this.calls.push('get'); const hook = this.beforeWrite; this.beforeWrite = undefined; hook?.(); const f = this.files.find(x => x.id === id && !x.trashed); return f ? { ...f } : null; }
   async list(kind: string) { return this.files.filter(f => f.kind === kind && !f.trashed).map(f => ({ ...f })); }
   async read(id: string) { this.calls.push('read'); return this.files.find(f => f.id === id)!.content; }
-  async createFolder(name: string) { return this.add('folder', name, '').id; }
+  async createFolder(name: string, kind = 'folder', parent?: string) { return this.add(kind, name, '', parent).id; }
   async createPhoto(name: string) { return { ...this.add('card', name, '') }; }
   async create(name: string, _folder: string, content: string) { return { ...this.add('customers', name, content) }; }
   async write(id: string, content: string) { this.calls.push('write'); const f = this.files.find(x => x.id === id)!; f.content = content; f.headRevisionId = `r${++this.n}`; return { ...f }; }
-  async backup(id: string, name: string) { this.add('backup', name, this.files.find(f => f.id === id)!.content); }
+  async backup(id: string, name: string, folder?: string) { this.add('backup', name, this.files.find(f => f.id === id)!.content, folder); }
+  async move(id: string, from: string, to: string) { const f = this.files.find(x => x.id === id)!; f.parents = [...(f.parents ?? []).filter(p => p !== from), to]; }
   async rename(id: string, name: string) { this.calls.push('rename'); this.files.find(f => f.id === id)!.name = name; }
   async trash(id: string) { this.files.find(f => f.id === id)!.trashed = true; }
   async untrash(id: string) { this.files.find(f => f.id === id)!.trashed = false; }
@@ -145,6 +146,27 @@ describe('Drive sync', () => {
     expect(backups).toHaveLength(BACKUPS_KEPT);
     expect(backups.at(-1)!.name).toBe('PulseCRM AI 備份 2027-01-20.json');
     expect(drive.files.find(f => f.id === backups.at(-1)!.id)!.content).toContain('19 pm');
+  });
+
+  it('keeps backups in their own folder, and moves older ones there', async () => {
+    const drive = new FakeDrive();
+    const a = new Device(drive, [make('x')]);
+    await a.sync('2026-12-20');
+    const main = drive.files.find(f => f.kind === 'folder')!.id;
+    await drive.backup(drive.main.id, 'PulseCRM AI 備份 2026-12-19.json', main);
+    await drive.backup(drive.main.id, 'PulseCRM AI 備份 2026-12-18.json', 'elsewhere');
+    a.list = [make('x', { name: 'edit' })];
+    const move = drive.move.bind(drive);
+    drive.move = async () => { throw new DriveError('other'); };
+    await a.sync('2026-12-20'); // the edit is saved even so
+    expect(drive.stored[0].name).toBe('edit');
+    drive.move = move;
+    a.list = [make('x', { name: 'again' })];
+    await a.sync('2026-12-20');
+    const folders = drive.files.filter(f => f.kind === 'backups');
+    expect(folders).toMatchObject([{ name: '備份', parents: [main] }]);
+    const where = Object.fromEntries((await drive.list('backup')).map(b => [b.name.slice(-15, -5), b.parents]));
+    expect(where).toEqual({ '2026-12-18': ['elsewhere'], '2026-12-19': [folders[0].id], '2026-12-20': [folders[0].id] });
   });
 
   it('saves even when the backup fails, and recreates a deleted file', async () => {
