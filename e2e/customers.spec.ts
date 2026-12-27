@@ -75,3 +75,32 @@ test('search finds customers by name or by what was logged, and offers to add a 
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog').getByRole('textbox').first()).toHaveValue('王大明');
 });
+
+test('the customer list has no search of its own, and its width can be dragged and is remembered', async ({ page }) => {
+  await seed(page, [customer('a')]);
+  await openView(page, 'customers');
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await page.keyboard.press('/');
+  await expect(page.getByRole('dialog', { name: '搜尋客戶' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  const line = page.getByRole('separator', { name: '客戶清單寬度' });
+  const list = page.locator('.select-list');
+  const width = async () => Math.round((await list.boundingBox())!.width);
+  const usual = await width();
+  const box = (await line.boundingBox())!;
+  const drag = async (by: number) => { const b = (await line.boundingBox())!; await page.mouse.move(b.x + b.width / 2, 400); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + by, 420, { steps: 4 }); await page.mouse.up(); };
+  await drag(100);
+  expect(await width()).toBe(usual + 100);
+  await page.mouse.move(box.x + 300, 420); // released: the line no longer follows
+  expect(await width()).toBe(usual + 100);
+  await page.reload();
+  await expect.poll(width).toBe(usual + 100);
+  await line.focus();
+  await page.keyboard.press('ArrowLeft');
+  expect(await width()).toBe(usual + 76);
+  await drag(-400);
+  expect(await width()).toBeGreaterThan(260); // never too narrow to read
+  await line.dblclick();
+  expect(await width()).toBe(usual);
+});

@@ -312,7 +312,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
       const focus = (id: string) => setTimeout(() => document.getElementById(id)?.focus(), 50);
       switch (e.key) {
         case 'n': case 'N': e.preventDefault(); openAddModal(); break;
-        case '/': e.preventDefault(); setSettingsSection(null); updatePrefs({ mainView: 'management', viewMode: 'list' }); focus('customer-search'); break;
+        case '/': e.preventDefault(); setIsSearchOpen(true); break;
         case 'l': case 'L': if (selectedCustomerId) { e.preventDefault(); setSettingsSection(null); updatePrefs({ mainView: 'management', viewMode: 'list' }); focus('interaction-log-input'); } break;
         case '1': setSettingsSection(null); updatePrefs({ mainView: 'today' }); break;
         case '2': setSettingsSection(null); updatePrefs({ mainView: 'management' }); break;

@@ -253,8 +253,8 @@ export const SmartCaptureModal: React.FC<{
 
 export const SHORTCUTS: [string, string][] = [
   ['⌘K', 'shortcuts.palette'],
+  ['/', 'shortcuts.palette'],
   ['N', 'shortcuts.newCustomer'],
-  ['/', 'shortcuts.search'],
   ['L', 'shortcuts.logFocus'],
   ['1', 'shortcuts.goToday'],
   ['2', 'shortcuts.goManage'],

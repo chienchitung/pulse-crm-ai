@@ -4,7 +4,7 @@ export const translations = {
     en: {
         management: 'Management',
         dashboard: 'Dashboard',
-        searchCustomer: 'Search customer...',
+        listWidth: 'Width of the customer list', listWidthHint: 'Drag to change the width. Double-click to reset it.',
         allCustomers: 'All Customers',
         buttons: {
             toggleLanguage: 'Toggle Language',
@@ -291,7 +291,7 @@ export const translations = {
             recovered: 'Some saved customers could not be read. A copy of the original data was kept.', downloadCopy: 'Download copy',
             saveFailed: 'Could not save to this browser. Export a backup to avoid losing changes.',
         },
-        shortcuts: { title: 'Keyboard shortcuts', palette: 'Search customers', newCustomer: 'New customer', search: 'Filter the customer list', goToday: 'Today', goManage: 'Management', goCalendar: 'Calendar', goDashboard: 'Dashboard', logFocus: 'Log interaction', help: 'Show shortcuts', close: 'Close dialog' },
+        shortcuts: { title: 'Keyboard shortcuts', palette: 'Search customers', newCustomer: 'New customer', goToday: 'Today', goManage: 'Management', goCalendar: 'Calendar', goDashboard: 'Dashboard', logFocus: 'Log interaction', help: 'Show shortcuts', close: 'Close dialog' },
         undo: 'Undo', deleted: 'Customer deleted.', deleteCustomer: 'Delete customer', confirmDeleteOne: 'Delete {name}? This cannot be undone.',
         lastContactAgo: '{n}d ago',
         dash: {
@@ -353,7 +353,7 @@ export const translations = {
     zh: {
         management: '客戶管理',
         dashboard: '儀表板',
-        searchCustomer: '搜尋客戶...',
+        listWidth: '客戶清單寬度', listWidthHint: '拖曳可調整寬度，按兩下恢復預設',
         allCustomers: '所有客戶',
         buttons: {
             toggleLanguage: '切換語言',
@@ -640,7 +640,7 @@ export const translations = {
             recovered: '有部分客戶資料無法讀取，原始資料已另外保留一份。', downloadCopy: '下載原始資料',
             saveFailed: '無法儲存到此瀏覽器，請先匯出備份以免遺失資料。',
         },
-        shortcuts: { title: '鍵盤快捷鍵', palette: '搜尋客戶', newCustomer: '新增客戶', search: '篩選客戶列表', goToday: '今日工作', goManage: '客戶管理', goCalendar: '行事曆', goDashboard: '儀表板', logFocus: '記錄互動', help: '顯示快捷鍵', close: '關閉視窗' },
+        shortcuts: { title: '鍵盤快捷鍵', palette: '搜尋客戶', newCustomer: '新增客戶', goToday: '今日工作', goManage: '客戶管理', goCalendar: '行事曆', goDashboard: '儀表板', logFocus: '記錄互動', help: '顯示快捷鍵', close: '關閉視窗' },
         undo: '復原', deleted: '已刪除客戶。', deleteCustomer: '刪除客戶', confirmDeleteOne: '確定刪除 {name}？此動作無法復原。',
         lastContactAgo: '{n} 天前',
         dash: {

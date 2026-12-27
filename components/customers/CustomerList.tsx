@@ -11,9 +11,10 @@ import { DealAmount, useCurrency } from '../Currency';
 import AIAssistant from '../AIAssistant';
 import { useConfirm } from '../ConfirmDialog';
 import { StatusBadge } from '../ui';
-import { PlusIcon, SearchIcon, FilterIcon, CloseIcon } from '../icons';
+import { PlusIcon, FilterIcon, CloseIcon } from '../icons';
 import { CustomerDetails } from './CustomerDetails';
 import { BulkBar } from './BulkBar';
+import { ListResizer, useListWidth } from './ListResizer';
 
 export interface CustomerDashboardProps {
   viewMode: 'list' | 'kanban';
@@ -91,7 +92,6 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, [isAIAssistantOpen, aiMode, onCloseAIAssistant]);
-    const [searchQuery, setSearchQuery] = useState('');
     const [sortBy, setSortBy] = useState<SortKey>(() => {
         try { const v = localStorage.getItem(SORT_KEY); return (SORT_KEYS as readonly string[]).includes(v ?? '') ? v as SortKey : 'default'; } catch { return 'default'; }
     });
@@ -106,8 +106,10 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
     const [dealValueMin, setDealValueMin] = useState('');
     const [dealValueMax, setDealValueMax] = useState('');
 
+    const [listWidth, setListWidth] = useListWidth();
+    const filtering = statusFilter !== 'all' || !!(currencyFilter.length || lastContactStart || lastContactEnd || dealValueMin || dealValueMax);
+
     const handleClearFilters = () => {
-        setSearchQuery('');
         setStatusFilter('all');
         setCurrencyFilter([]);
         setLastContactStart('');
@@ -117,16 +119,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
     };
 
     const filteredCustomers = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
         return customers
-            .filter(customer =>
-                // Search across name, company, email and contacts
-                !q ||
-                customer.name.toLowerCase().includes(q) ||
-                customer.company.toLowerCase().includes(q) ||
-                customer.email.toLowerCase().includes(q) ||
-                (customer.keyContacts ?? []).some(k => k.name.toLowerCase().includes(q))
-            )
             .filter(customer => {
                 // Status Filter
                 if (statusFilter === 'all') return true;
@@ -158,7 +151,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                 const maxMatch = max === null || value <= max;
                 return minMatch && maxMatch;
             });
-    }, [customers, searchQuery, statusFilter, currencyFilter, lastContactStart, lastContactEnd, dealValueMin, dealValueMax, fx.currency, fx.rates]);
+    }, [customers, statusFilter, currencyFilter, lastContactStart, lastContactEnd, dealValueMin, dealValueMax, fx.currency, fx.rates]);
 
     const sortedCustomers = useMemo(() => {
         if (sortBy === 'default') return filteredCustomers;
@@ -178,47 +171,35 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
     return (
          <div className="flex h-full overflow-hidden">
             {/* Customer List Panel (Sidebar on desktop, full view on mobile) */}
-            <div className={`
+            <div
+                style={listWidth ? { '--list-width': `${listWidth}px` } as React.CSSProperties : undefined}
+                className={`
                 ${selectedCustomer ? 'hidden lg:flex' : 'flex'}
-                w-full lg:w-80 xl:w-[21rem] flex-shrink-0
-                flex-col lg:border-r border-border
+                w-full lg:w-[var(--list-width,20rem)] xl:w-[var(--list-width,21rem)] flex-shrink-0
+                ${isAIAssistantOpen && aiMode === 'column' ? 'lg:max-w-[33%]' : 'lg:max-w-[45%]'}
+                flex-col relative lg:border-r border-border
             `}>
-                <div className="px-4 pt-3 pb-2 border-b border-border">
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-grow">
-                      <input
-                        id="customer-search"
-                        type="search"
-                        aria-label={t('searchCustomer', language)}
-                        placeholder={`${t('searchCustomer', language)}  /`}
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="input pl-8"
-                      />
-                      <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
-                        <SearchIcon className="w-4 h-4 text-text-secondary" />
-                      </div>
-                    </div>
+                <ListResizer width={listWidth} onChange={setListWidth} language={language} />
+                <div className="px-4 py-2 border-b border-border">
+                  <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
+                    <span aria-live="polite" className="flex-shrink-0">{tf('sort.count', language, { n: sortedCustomers.length })}</span>
+                    <span className="flex-grow" />
+                    <button type="button" onClick={() => { setSelecting(!selecting); setSelectedIds(new Set()); }} aria-pressed={selecting} className="coarse-only flex-shrink-0 px-2 py-2 text-primary font-medium">{t(selecting ? 'bulk.done' : 'bulk.select', language)}</button>
+                    <label className="flex items-center min-w-0">
+                      <span className="sr-only">{t('sort.label', language)}</span>
+                      <select value={sortBy} onChange={e => setSortBy(e.target.value as SortKey)} className="min-w-0 max-w-full bg-transparent text-text-primary font-medium rounded-md px-1 py-1 cursor-pointer">
+                        {SORT_KEYS.map(k => <option key={k} value={k}>{t(`sort.${k}`, language)}</option>)}
+                      </select>
+                    </label>
                     <button 
                         onClick={() => setShowAdvancedFilters(prev => !prev)}
-                        className={`btn btn-icon ${showAdvancedFilters ? 'btn-secondary text-primary' : 'btn-ghost'}`}
+                        className={`btn btn-icon ${showAdvancedFilters || filtering ? 'btn-secondary text-primary' : 'btn-ghost'}`}
                         title={t('filters.advancedFilters', language)}
                         aria-label={t('filters.advancedFilters', language)}
                         aria-expanded={showAdvancedFilters}
                     >
                         <FilterIcon className="w-4 h-4" />
                     </button>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 mt-2 text-xs text-text-secondary">
-                    <span aria-live="polite">{tf('sort.count', language, { n: sortedCustomers.length })}</span>
-                    <span className="flex-grow" />
-                    <button type="button" onClick={() => { setSelecting(!selecting); setSelectedIds(new Set()); }} aria-pressed={selecting} className="coarse-only px-2 py-2 text-primary font-medium">{t(selecting ? 'bulk.done' : 'bulk.select', language)}</button>
-                    <label className="flex items-center gap-1">
-                      <span className="sr-only">{t('sort.label', language)}</span>
-                      <select value={sortBy} onChange={e => setSortBy(e.target.value as SortKey)} className="bg-transparent text-text-primary font-medium rounded-md px-1 py-1 cursor-pointer">
-                        {SORT_KEYS.map(k => <option key={k} value={k}>{t(`sort.${k}`, language)}</option>)}
-                      </select>
-                    </label>
                   </div>
                   {showAdvancedFilters && (
                     <div className="p-3 mt-3 space-y-3 rounded-md bg-secondary">
