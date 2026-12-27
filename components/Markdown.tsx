@@ -6,7 +6,8 @@ const renderInline = (text: string) =>
     part.startsWith('**') && part.endsWith('**') && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
   );
 
-export const MarkdownRenderer: React.FC<{ content: string }> = ({ content }) => (
+/** Kept as it is while its text stays the same, so that a long conversation does not slow down typing and speaking. */
+export const MarkdownRenderer: React.FC<{ content: string }> = React.memo(({ content }) => (
   <div className="text-sm space-y-1.5">
     {content.split('\n').map((line, index) => {
       const heading = line.match(/^#{1,6}\s+(.*)/);
@@ -19,4 +20,4 @@ export const MarkdownRenderer: React.FC<{ content: string }> = ({ content }) => 
       return <p key={index}>{renderInline(line)}</p>;
     })}
   </div>
-);
+));

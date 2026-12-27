@@ -65,6 +65,7 @@ test('a year and month can be chosen directly', async ({ page }) => {
   const box = (await panel.boundingBox())!;
   expect(box.height).toBeLessThan(260); // the years scroll inside, however many there are
   await expect(panel.getByRole('button', { name: '2026' })).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole('group', { name: '年' }).getByRole('button').first()).toHaveText('2026');
   await panel.getByRole('button', { name: '2029' }).click();
   await panel.getByRole('button', { name: '2月', exact: true }).click();
   await expect(panel).toHaveCount(0);

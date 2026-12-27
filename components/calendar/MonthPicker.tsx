@@ -4,11 +4,14 @@ import { Popover } from 'radix-ui';
 import { t } from '../../localization';
 import { scrollToMiddle } from '../../lib/scroll';
 
-/** The calendar's heading, which opens a small panel to go to any month, ten years each way. */
+/** Nobody has planned anything here before this year. */
+const FIRST_YEAR = 2026;
+
+/** The calendar's heading, which opens a small panel to go to any month up to ten years from now. */
 export const MonthPicker: React.FC<{ year: number; month: number; thisYear: number; language: 'en' | 'zh'; onPick: (year: number, month: number) => void }> = ({ year, month, thisYear, language, onPick }) => {
   const [open, setOpen] = useState(false);
   const locale = language === 'zh' ? 'zh-TW' : 'en-US';
-  const first = Math.min(thisYear - 10, year);
+  const first = Math.min(FIRST_YEAR, year);
   const years = Array.from({ length: Math.max(thisYear + 10, year) - first + 1 }, (_, i) => first + i);
   const cell = (chosen: boolean) => `btn px-2 tabular-nums ${chosen ? 'btn-primary' : 'text-text-primary hover:bg-secondary'}`;
   return (
