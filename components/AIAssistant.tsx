@@ -95,13 +95,24 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
     return () => abortRef.current?.abort();
   }, [customer.id, language]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useLayoutEffect(() => {
+  /** One line sits beside the button. Longer text takes the whole width, with the button below it. */
+  const fitField = () => {
     const el = textareaRef.current;
-    if (el) {
-      el.style.height = 'auto';
-      el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
-    }
-  }, [input]);
+    if (!el?.form) return;
+    el.style.height = 'auto';
+    el.form.classList.remove('tall'); // always judged beside the button, so that the layout cannot flip back and forth
+    el.form.classList.toggle('tall', el.scrollHeight > el.clientHeight + 4);
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  };
+  useLayoutEffect(fitField, [input]);
+  useEffect(() => {
+    const form = textareaRef.current?.form;
+    if (!form) return;
+    let width = 0;
+    const observer = new ResizeObserver(() => { if (form.clientWidth !== width) { width = form.clientWidth; fitField(); } });
+    observer.observe(form);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -292,7 +303,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
           ))}
         </div>
         {dictation.error && <p role="alert" className="mb-2 text-sm text-rose-600 dark:text-rose-400">{dictation.error}</p>}
-        <form onSubmit={handleSubmit} className="composer">
+        <form onSubmit={handleSubmit} onClick={e => { if (e.target === e.currentTarget) textareaRef.current?.focus(); }} className="composer">
           <textarea
             ref={textareaRef}
             value={input}

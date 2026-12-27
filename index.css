@@ -110,6 +110,8 @@ body { margin: 0; background: rgb(var(--color-background)); }
   .composer { @apply flex items-end gap-1 rounded-xl border border-border bg-surface p-1 transition-colors focus-within:border-primary; }
   .composer textarea { @apply block min-w-0 flex-grow resize-none bg-transparent px-2.5 text-sm text-text-primary placeholder:text-text-secondary/90; line-height: 1.25rem; padding-block: .5rem; }
   .composer .btn-icon { @apply flex-shrink-0 rounded-lg; }
+  .composer.tall { @apply flex-wrap justify-end cursor-text; }
+  .composer.tall textarea { flex: 0 0 100%; padding-bottom: 0; }
   .suggestions { @apply grid grid-cols-2 gap-1.5; }
 
   /* A customer on the board; also the copy that follows the pointer while dragging. */
@@ -209,6 +211,7 @@ body { margin: 0; background: rgb(var(--color-background)); }
   /* iPhones zoom the page when a field with smaller text gets the focus. */
   input, select, textarea { font-size: 16px !important; }
   .composer textarea { line-height: 1.5rem; padding-block: .625rem; }
+  .composer.tall textarea { padding-bottom: 0; }
   /* One row to swipe through, so that the conversation keeps the space. It runs to the edges of the screen. */
   .suggestions { display: flex; overflow-x: auto; margin-inline: -.75rem; padding-inline: .75rem; scrollbar-width: none; }
   .suggestions::-webkit-scrollbar { display: none; }

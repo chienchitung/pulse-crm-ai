@@ -112,6 +112,15 @@ test.describe('on a phone', () => {
     await page.waitForTimeout(300);
     expect((await new AxeBuilder({ page }).include('aside').analyze()).violations.map(v => v.id)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    // Longer text takes the whole width; the button moves below it.
+    const field = panel.getByRole('textbox');
+    const beside = (await field.boundingBox())!.width;
+    await field.fill('上次談到哪裡？對方對價格有什麼意見，還有哪些主管需要一起參與決定？');
+    const text = (await field.boundingBox())!;
+    expect(text.width).toBeGreaterThan(beside + 40);
+    expect((await send.boundingBox())!.y).toBeGreaterThanOrEqual(text.y + text.height);
+    await field.fill('上次談到哪裡');
+    expect((await field.boundingBox())!.width).toBe(beside);
     await send.tap();
     await expect.poll(() => asked).toBe(1);
     await expect(mic).toBeVisible();
