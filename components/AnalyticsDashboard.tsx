@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { Customer, CustomerStatus, InteractionType } from '../types';
 import { StatusBadge, StageMeter } from './ui';
 import { t, translateStatus, translateInteractionType } from '../localization';
+import { ForecastHelp } from './ForecastHelp';
 import { computeMetrics } from '../lib/insights';
 import { todayISO } from '../lib/dates';
 import { analyzeClosedDeals } from '../services/geminiService';
@@ -20,12 +21,13 @@ const sum = (counts: Record<InteractionType, number>) => Object.values(Interacti
 const pct = (r: number | null) => (r === null ? '—' : `${Math.round(r * 100)}%`);
 
 // Headline values use proportional figures; tabular-nums is kept for aligned columns only.
-const StatCard: React.FC<{ title: string; value: string | number; fullValue?: string; second?: string; description?: string }> = ({ title, value, fullValue, second, description }) => (
+const StatCard: React.FC<{ title: string; value: string | number; fullValue?: string; second?: string; description?: string; help?: React.ReactNode }> = ({ title, value, fullValue, second, description, help }) => (
     <div className="metric-card min-w-0 lg:border-l lg:border-border lg:pl-6 lg:first:border-l-0 lg:first:pl-0">
         <h2 className="text-[13px] text-text-secondary">{title}</h2>
         <p className="text-2xl lg:text-[28px] lg:leading-9 font-semibold mt-0.5 truncate" title={fullValue}>{value}</p>
         {second && <p className="text-sm text-text-secondary tabular-nums truncate">{second}</p>}
         {description && <p className="hidden sm:block text-[13px] text-text-secondary mt-2">{description}</p>}
+        {help && <p className="mt-2">{help}</p>}
     </div>
 );
 
@@ -86,7 +88,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
           <div className="max-w-6xl mx-auto"><div className="mb-4"><CurrencyControls language={language} />{missing && <p role="alert" className="text-sm text-rose-600">{language === 'zh' ? '部分幣別缺少匯率，暫不顯示金額總計。' : 'Some rates are unavailable. Monetary totals are hidden.'}</p>}</div>
             <div className="grid grid-cols-1 min-[320px]:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-5 lg:gap-6 pt-1">
                 <StatCard title={t('pipelineValue', language)} value={moneyShort(m.pipelineValue)} fullValue={money(m.pipelineValue)} second={secondShort(m.pipelineValue)} description={t('pipelineValueDesc', language)} />
-                <StatCard title={t('dash.weightedForecast', language)} value={moneyShort(m.weightedForecast)} fullValue={money(m.weightedForecast)} second={secondShort(m.weightedForecast)} description={t('dash.weightedForecastDesc', language)} />
+                <StatCard title={t('dash.weightedForecast', language)} value={moneyShort(m.weightedForecast)} fullValue={money(m.weightedForecast)} second={secondShort(m.weightedForecast)} help={!missing && <ForecastHelp metrics={m} money={n => money(Math.round(n))} language={language} />} />
                 <StatCard title={t('dash.winRate', language)} value={pct(m.winRate)} description={t('dash.winRateDesc', language)} />
                 <StatCard title={t('dash.wonValue', language)} value={moneyShort(m.wonValue)} fullValue={money(m.wonValue)} second={secondShort(m.wonValue)} description={t('dash.wonValueDesc', language)} />
             </div>
@@ -245,7 +247,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
                     {insight && <div className="mt-4 p-3 rounded-md bg-secondary/60 border border-border"><MarkdownRenderer content={insight} /></div>}
                 </Panel>
             </div>
-            <details className="group mt-9 border-t border-border text-[13px] text-text-secondary"><summary className="cursor-pointer select-none list-none flex items-center gap-2 py-3 text-sm font-medium text-text-primary"><span className="transition-transform group-open:rotate-90 text-text-secondary" aria-hidden="true">▸</span>{language === 'zh' ? '統計範圍與計算方式' : 'Reporting scope and methodology'}</summary><p className="pb-3 leading-relaxed max-w-3xl">{language === 'zh' ? '管線為目前未結案商機；成交率與成交金額涵蓋所有已結案資料，活動趨勢為最近 8 週。金額依選定幣別，以最新參考匯率換算（包括已成交金額，非固定歷史帳務）。加權預測 = 商機金額 × 預設機率（銷售線索 10%、潛在客戶 30%、談判中 60%），是估算而非保證收入。' : 'Pipeline is a current snapshot of open deals. Win rate and won value cover all closed records; activity trends cover the last 8 weeks. Amounts use the selected currency and latest reference rates, including closed deals (not fixed historical accounting). Forecast uses deal value × default probability (Lead 10%, Prospect 30%, Negotiation 60%); it is an estimate, not guaranteed revenue.'}</p></details>
+            <details className="group mt-9 border-t border-border text-[13px] text-text-secondary"><summary className="cursor-pointer select-none list-none flex items-center gap-2 py-3 text-sm font-medium text-text-primary"><span className="transition-transform group-open:rotate-90 text-text-secondary" aria-hidden="true">▸</span>{language === 'zh' ? '統計範圍與計算方式' : 'Reporting scope and methodology'}</summary><p className="pb-3 leading-relaxed max-w-3xl">{language === 'zh' ? '進行中的總金額是目前未結案的客戶；成交率與成交金額涵蓋所有已結案資料，活動趨勢為最近 8 週。金額依選定幣別，以最新參考匯率換算（包括已成交金額，非固定歷史帳務）。預估成交金額 = 進行中金額 × 預設機率（銷售線索 10%、潛在客戶 30%、談判中 60%），是估算而非保證收入。' : 'The value of open deals is a current snapshot. Win rate and won value cover all closed records; activity trends cover the last 8 weeks. Amounts use the selected currency and latest reference rates, including closed deals (not fixed historical accounting). Expected sales use deal value × default probability (Lead 10%, Prospect 30%, Negotiation 60%); it is an estimate, not guaranteed revenue.'}</p></details>
           </div>
         </div>
     );
