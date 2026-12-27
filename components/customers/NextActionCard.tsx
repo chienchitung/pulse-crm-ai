@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Customer, NextAction } from '../../types';
 import { t, tf } from '../../localization';
-import { googleCalendarUrl, icsFile } from '../../lib/calendar';
-import { downloadFile } from '../../lib/storage';
+import { googleCalendarUrl } from '../../lib/calendar';
 import { friendlyDate } from '../../lib/format';
 import { daysBetween, todayISO, addDays } from '../../lib/dates';
 import { CalendarIcon, PencilIcon, CheckIcon } from '../icons';
@@ -86,10 +85,6 @@ export const NextActionCard: React.FC<{
                                 <a href={googleCalendarUrl(event)} target="_blank" rel="noopener noreferrer" className={`${smallBtn} btn-ghost`} title={t('calendar.google', language)}>
                                     <CalendarIcon className="w-3.5 h-3.5" />{t('calendar.google', language)}
                                 </a>
-                                <button type="button" className={`${smallBtn} btn-ghost`} title={t('calendar.icsTitle', language)}
-                                    onClick={() => downloadFile(`${customer.name}-${action.dueDate}.ics`, icsFile(event, `${customer.id}-${action.dueDate}`), 'text/calendar;charset=utf-8')}>
-                                    .ics
-                                </button>
                             </span>
                         );
                     })()}

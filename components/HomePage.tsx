@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useState } from 'react';
-import { GitHubMark, ISSUES_URL, Wordmark } from './ui';
+import { GitHubMark, REPO_URL, Wordmark } from './ui';
 import { t } from '../localization';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { privacyUrl, signedInBefore, termsUrl, type DriveActions } from './DriveAccount';
@@ -109,7 +109,8 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
             <ul>
               <li><a href={privacy}>{t('home.privacy', language)}</a></li>
               <li><a href={termsUrl(language)}>{t('home.terms', language)}</a></li>
-              <li><a href={ISSUES_URL} target="_blank" rel="noopener noreferrer"><GitHubMark />{t('home.report', language)}</a></li>
+              <li><a href="#feedback">{t('home.report', language)}</a></li>
+              <li><a href={REPO_URL} target="_blank" rel="noopener noreferrer"><GitHubMark />GitHub</a></li>
             </ul>
           </div>
         </div>

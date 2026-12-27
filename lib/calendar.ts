@@ -1,7 +1,6 @@
 import { addDays } from './dates';
 
-// Calendar hand-off for a next action: a Google Calendar template link and an
-// .ics file (Outlook / Apple Calendar). Neither needs extra OAuth permissions.
+// Calendar hand-off for a next action or meeting: a Google Calendar template link, which needs no extra OAuth permissions.
 
 export interface CalendarEvent {
   title: string;
@@ -27,28 +26,4 @@ export const googleCalendarUrl = (e: CalendarEvent) => {
     ...(e.guest ? { add: e.guest } : {}),
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
-};
-
-/** RFC 5545 text escaping. */
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-
-export const icsFile = (e: CalendarEvent, uid: string, now = new Date()) => {
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//PulseCRM AI//Next action//EN',
-    'CALSCALE:GREGORIAN',
-    'BEGIN:VEVENT',
-    `UID:${uid}@pulse-crm`,
-    `DTSTAMP:${utc(now)}`,
-    ...(e.start && e.end
-      ? [`DTSTART:${utc(e.start)}`, `DTEND:${utc(e.end)}`]
-      : [`DTSTART;VALUE=DATE:${compact(e.date)}`, `DTEND;VALUE=DATE:${compact(addDays(e.date, 1))}`]),
-    ...(e.location ? [`LOCATION:${esc(e.location)}`] : []),
-    `SUMMARY:${esc(e.title)}`,
-    `DESCRIPTION:${esc(e.details)}`,
-    'END:VEVENT',
-    'END:VCALENDAR',
-    '',
-  ].join('\r\n');
 };

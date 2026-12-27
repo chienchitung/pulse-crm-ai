@@ -11,7 +11,7 @@ export const RENEW_URL = 'http://localhost:4313';
 const server = (url: string, env: Record<string, string>) => ({
   command: `npx vite --port ${new URL(url).port} --strictPort`,
   url,
-  env: { GEMINI_API_KEY: '', VITE_GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', ...env },
+  env: { GEMINI_API_KEY: '', VITE_GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', RESEND_API_KEY: 'fake', FEEDBACK_EMAIL: 'developer@example.com', ...env },
   reuseExistingServer: false,
 });
 

@@ -5,6 +5,9 @@ export interface ServerConfig {
   supabaseServiceRoleKey?: string;
   googleClientId?: string;
   googleClientSecret?: string;
+  /** For the report form: the Resend key, and the developer's address that reports go to. */
+  resendApiKey?: string;
+  feedbackEmail?: string;
   /** Shared code that unlocks the API when Supabase login is not set up (e.g. a public demo). */
   appAccessCode?: string;
   /** Uses per day: of each user with Supabase, otherwise of everyone together. */
@@ -26,6 +29,8 @@ export const configFromEnv = (env: Record<string, string | undefined>): ServerCo
   supabaseServiceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY || undefined,
   googleClientId: cleanKey(env.GOOGLE_CLIENT_ID) ?? cleanKey(env.VITE_GOOGLE_CLIENT_ID),
   googleClientSecret: cleanKey(env.GOOGLE_CLIENT_SECRET),
+  resendApiKey: cleanKey(env.RESEND_API_KEY),
+  feedbackEmail: cleanKey(env.FEEDBACK_EMAIL),
   appAccessCode: cleanKey(env.APP_ACCESS_CODE),
   aiDailyLimit: Number(env.AI_DAILY_LIMIT) > 0 ? Number(env.AI_DAILY_LIMIT) : 300,
   aiUserDailyLimit: Number(env.AI_USER_DAILY_LIMIT) > 0 ? Number(env.AI_USER_DAILY_LIMIT) : 30,

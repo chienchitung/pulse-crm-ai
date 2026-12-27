@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Customer, CustomerStatus, Meeting } from '../types';
 import { addMinutes, calendarItems, conflictingMeetings, isValidMeeting, meetingsToLog, monthGrid, shiftMonth, upcomingMeetings, weekStart } from '../lib/meetings';
-import { googleCalendarUrl, icsFile } from '../lib/calendar';
+import { googleCalendarUrl } from '../lib/calendar';
 import { buildWorkList } from '../lib/insights';
 
 const TODAY = '2026-12-16'; // a Wednesday
@@ -67,6 +67,5 @@ describe('calendar', () => {
     const url = new URL(googleCalendarUrl(e));
     expect(url.searchParams.get('dates')).toBe('20261216T020000Z/20261216T030000Z');
     expect(url.searchParams.get('add')).toBe('a@x.com');
-    expect(icsFile(e, 'u')).toContain('DTSTART:20261216T020000Z\r\nDTEND:20261216T030000Z\r\nLOCATION:Taipei');
   });
 });
