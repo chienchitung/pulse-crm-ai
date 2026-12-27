@@ -5,11 +5,10 @@ import { aiErrorMessage } from '../Dialogs';
 import { CalendarIcon, TrashIcon } from '../icons';
 import { Customer, Meeting } from '../../types';
 import { t, tf } from '../../localization';
-import { googleCalendarUrl, icsFile } from '../../lib/calendar';
+import { googleCalendarUrl } from '../../lib/calendar';
 import { todayISO } from '../../lib/dates';
 import { generateId } from '../../lib/ids';
 import { addMinutes, conflictingMeetings, isValidMeeting, meetingDate } from '../../lib/meetings';
-import { downloadFile } from '../../lib/storage';
 import { MEETING_BRIEF_PROMPT, salesSystemInstruction, streamText } from '../../services/geminiService';
 
 /** What the dialog opens with: an existing meeting, or a customer and day to start from. */
@@ -125,8 +124,6 @@ export const MeetingModal: React.FC<{
             {!saved.logged && <button type="button" disabled={form !== initial} onClick={() => onLog(customer.id, saved)} className="btn btn-secondary btn-sm">{t('meetings.log', language)}</button>}
             <button type="button" onClick={loadBrief} disabled={brief?.loading} className="btn btn-secondary btn-sm">{t(brief?.loading ? 'generating' : 'meetings.brief', language)}</button>
             <a href={googleCalendarUrl(calendarEvent(customer, saved))} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm"><CalendarIcon className="w-4 h-4" />{t('calendar.google', language)}</a>
-            <button type="button" className="btn btn-ghost btn-sm" title={t('calendar.icsTitle', language)}
-              onClick={() => downloadFile(`${customer.name}-${saved.date}.ics`, icsFile(calendarEvent(customer, saved), saved.id), 'text/calendar;charset=utf-8')}>.ics</button>
           </div>
         )}
         {brief && (brief.text || brief.error) && (

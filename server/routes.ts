@@ -4,6 +4,7 @@ import { ServerConfig, configFromEnv } from './config.js';
 import { ACCESS_CODE_USER, ANONYMOUS_USER, LOCAL_USER, createAdmin, requireUser } from './supabase.js';
 import { GMAIL_SCOPES, getMessageText, getProfileEmail, listMessagesWith, listRecentInbox, refreshAccessToken, revokeToken, sendEmail } from './google.js';
 import { createGoogleSession } from './googleSession.js';
+import { createFeedback } from './feedback.js';
 import { createUsage } from './usage.js';
 import { findCompanies } from './companies.js';
 
@@ -211,6 +212,7 @@ export const createRoutes = (config: ServerConfig, fetchImpl: typeof fetch = fet
   return {
     '/api/ai': route({ POST: aiHandler, GET: aiUsage }),
     '/api/company': company,
+    '/api/feedback': createFeedback(config, fetchImpl),
     '/api/google/session': createGoogleSession(config, fetchImpl),
     '/api/google/connect': googleConnect,
     '/api/gmail/messages': gmailMessages,

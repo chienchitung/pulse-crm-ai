@@ -42,6 +42,7 @@
 ```
 
 - 網站自己的金鑰（Gemini、Google client secret、Supabase service role）只存在伺服器端。
+- **回報問題**：`/#feedback` 的表單經 `/api/feedback` 以 [Resend](https://resend.com) 寄到開發者信箱，伺服器不保存。需要 `RESEND_API_KEY` 和 `FEEDBACK_EMAIL`（兩者設定後要重新部署）；沒有設定時改為連到 GitHub Issues。
 - **使用者自己的 Gemini 金鑰**：存在瀏覽器，並可存到使用者 Drive 的應用程式專用資料夾（權限 `drive.appdata`，使用者按「存到 Drive」時才詢問）。設定後，瀏覽器直接呼叫 Gemini，金鑰與內容不經過伺服器；失敗時不會改用網站的金鑰。Google Cloud 的 Data Access 要加入 `drive.file` 與 `drive.appdata` 兩個 scope。
 - Google refresh token 存在 `google_tokens` 表，瀏覽器端無任何讀取權限。
 - **Google Drive 模式**：未設定 Supabase、但設定了 `VITE_GOOGLE_CLIENT_ID` 時，**必須用 Google 登入**才能使用。瀏覽器直接呼叫 Drive API（權限 `drive.file`，只能存取本網站建立的檔案），客戶資料不經過也不儲存於伺服器。存取權杖約一小時失效，由 `/api/google/session` 自動更新：Google 的更新權杖以 AES-256-GCM 加密後放在使用者自己瀏覽器的 HttpOnly Cookie，伺服器不保存（`server/googleSession.ts`）；更換 `GOOGLE_CLIENT_SECRET` 會讓所有人重新登入。兩台裝置同時修改會逐欄合併（`lib/driveSync.ts`）。AI 與文件讀取仍會將相關內容送到 Gemini。

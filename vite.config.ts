@@ -46,9 +46,12 @@ const pdfAssets = (): Plugin => {
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     // Whether the server can renew Google sign-ins; the secret itself never reaches the browser.
-    const keepSignedIn = !!(process.env.GOOGLE_CLIENT_SECRET ?? env.GOOGLE_CLIENT_SECRET);
+    const has = (name: string) => !!(process.env[name] ?? env[name]);
+    const keepSignedIn = has('GOOGLE_CLIENT_SECRET');
+    // Without an email service, the report form points to GitHub.
+    const feedbackForm = has('RESEND_API_KEY') && has('FEEDBACK_EMAIL');
     return {
-      define: { 'import.meta.env.KEEP_SIGNED_IN': JSON.stringify(keepSignedIn) },
+      define: { 'import.meta.env.KEEP_SIGNED_IN': JSON.stringify(keepSignedIn), 'import.meta.env.FEEDBACK_FORM': JSON.stringify(feedbackForm) },
       server: {
         port: 3000,
         host: '0.0.0.0',

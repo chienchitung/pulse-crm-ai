@@ -220,6 +220,7 @@ test('the public page explains the app and links to a privacy policy that needs 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   }
   await page.getByRole('contentinfo').getByRole('link', { name: '服務條款' }).click();
+  await page.waitForURL('**/terms/**'); // loaded: the stylesheet hides the other language
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('PulseCRM AI 服務條款');
   await page.goto('/privacy/#en');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Your data' }).click();

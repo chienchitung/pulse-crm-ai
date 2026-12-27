@@ -8,6 +8,7 @@ import { isCloud } from './lib/supabase';
 import { t } from './localization';
 import { Prefs, loadPrefs, savePrefs } from './lib/storage';
 import { CurrencyProvider } from './components/Currency';
+import { FeedbackDialog } from './components/FeedbackDialog';
 import { Workspace } from './components/Workspace';
 
 /**
@@ -42,6 +43,7 @@ const App: React.FC = () => {
   return (
     <ConfirmProvider language={language}>
       <GmailProvider value={gmail}><CurrencyProvider>{content}</CurrencyProvider></GmailProvider>
+      <FeedbackDialog language={language} />
     </ConfirmProvider>
   );
 };

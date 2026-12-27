@@ -187,6 +187,13 @@ export const translations = {
             noteSignOut: 'Signing out removes the key from this browser. A key saved to Google Drive comes back when you sign in.',
         },
         tier: { label: 'Tier', set: 'Tier', none: 'No tier', all: 'All tiers', name: 'Tier {tier}', option: 'Tier {tier}: in touch every {n} days', hint: 'Sets how often to be in touch' },
+        feedback: {
+            title: 'Report a problem', message: 'What went wrong, or what is missing?', hint: 'For example: what you did, and what happened then.',
+            email: 'Your email (optional, if you would like a reply)', note: 'Goes to the developer by email, with your browser version. Please leave out customer data.',
+            send: 'Send', sending: 'Sending…', sent: 'Sent. Thank you!', empty: 'Please write what happened first.',
+            limit: 'Too many reports today. Please try again tomorrow, or', failed: 'The report was not sent. Check your email address and try again, or', github: 'report it on GitHub',
+            onlyGithub: 'Problems can be reported on GitHub. An account is needed, and reports are public.', discard: 'Discard this report?',
+        },
         signInDialog: {
             title: 'Sign in to PulseCRM AI', why: 'Your customers are kept on your own Google Drive, not with us. That is why you sign in with a Google account.',
             button: 'Sign in with Google', waiting: 'Continue in the Google window...', tick: 'Google will ask about access to Drive: please tick that box. PulseCRM AI can only open the files it creates.',
@@ -225,7 +232,7 @@ export const translations = {
         home: {
             privacy: 'Privacy policy', terms: 'Terms of service', report: 'Report a problem', readPrivacy: 'Read the full privacy policy', signIn: 'Sign in',
             nav: { product: 'Product', data: 'Your data' },
-            footerAbout: 'A CRM for solo salespeople. Data is saved to your own Google Drive.', rights: '© 2026 PulseCRM AI. All rights reserved.',
+            footerAbout: 'A CRM for solo salespeople. Data is saved to your own Google Drive.', rights: '© 2026 PulseCRM AI. Open source under the MIT License.',
             title1: 'A CRM for', title2: '', title3: 'solo salespeople',
             lead: 'PulseCRM AI keeps your customers, deals, meetings and contract end dates. The AI can read call notes, emails, contracts and business cards and fill in customer details and to-dos. Nothing is saved until you confirm it.',
             scene: { label: 'Example: the AI reads notes, emails, contracts and a business card, and lists the to-dos', list: 'Next steps' },
@@ -345,7 +352,7 @@ export const translations = {
         },
         interactionEdit: { confirmDelete: 'Delete this interaction?', edit: 'Edit interaction', delete: 'Delete interaction', deleted: 'Interaction deleted.', actions: 'Actions' },
         followUp: { title: 'Logged. What is the next step?', tomorrow: 'Tomorrow', in3: 'In 3 days', nextWeek: 'Next week', in2w: 'In 2 weeks', skip: 'Skip' },
-        calendar: { google: 'Add to Google Calendar', icsTitle: 'Download calendar file (Outlook / Apple Calendar)' },
+        calendar: { google: 'Add to Google Calendar' },
         // Statuses
         statuses: {
             [CustomerStatus.LEAD]: 'Lead',
@@ -541,6 +548,13 @@ export const translations = {
             noteSignOut: '登出會移除這個瀏覽器裡的金鑰。存到 Google Drive 的金鑰，下次登入會自動帶入。',
         },
         tier: { label: '客戶分級', set: '分級', none: '未分級', all: '所有分級', name: '{tier} 級', option: '{tier} 級：每 {n} 天聯絡一次', hint: '設定多久要聯絡一次' },
+        feedback: {
+            title: '回報問題', message: '遇到什麼問題，或缺少什麼功能？', hint: '例如：按了哪裡、結果出現什麼。',
+            email: '你的電子郵件（選填，想收到回覆再填）', note: '內容會以電子郵件寄給開發者，並附上瀏覽器版本。請不要填寫客戶資料。',
+            send: '送出', sending: '送出中…', sent: '已送出，謝謝你！', empty: '請先寫下遇到的問題。',
+            limit: '今天的回報次數已達上限，請明天再試，或', failed: '沒有送出。請檢查電子郵件是否正確再試一次，或', github: '到 GitHub 回報',
+            onlyGithub: '目前請到 GitHub 回報問題。需要 GitHub 帳號，內容會公開。', discard: '要放棄這份回報嗎？',
+        },
         signInDialog: {
             title: '登入 PulseCRM AI', why: '客戶資料會存在你自己的 Google Drive，我們不會保存，所以需要用 Google 帳號登入。',
             button: '使用 Google 帳號登入', waiting: '請在 Google 視窗繼續...', tick: 'Google 會詢問是否允許存取 Drive，請勾選。PulseCRM AI 只能存取它自己建立的檔案。',
@@ -579,7 +593,7 @@ export const translations = {
         home: {
             privacy: '隱私權政策', terms: '服務條款', report: '回報問題', readPrivacy: '閱讀完整的隱私權政策', signIn: '登入',
             nav: { product: '功能', data: '資料存放' },
-            footerAbout: '獨立業務用的客戶管理工具，資料存在你自己的 Google Drive。', rights: '© 2026 PulseCRM AI 版權所有',
+            footerAbout: '獨立業務用的客戶管理工具，資料存在你自己的 Google Drive。', rights: '© 2026 PulseCRM AI，以 MIT 授權開源',
             title1: '獨立業務用的', title2: '', title3: '客戶管理工具',
             lead: 'PulseCRM AI 可以記錄客戶、交易、會議和合約到期日。AI 讀取通話筆記、郵件、合約和名片，填入客戶資料和待辦，你確認後才會儲存。',
             scene: { label: '示範：AI 讀取筆記、郵件、合約和名片，列出待辦事項', list: '下一步' },
@@ -699,7 +713,7 @@ export const translations = {
         },
         interactionEdit: { confirmDelete: '確定刪除這筆互動記錄？', edit: '編輯互動', delete: '刪除互動', deleted: '已刪除互動記錄。', actions: '操作' },
         followUp: { title: '已記錄。下一步要做什麼？', tomorrow: '明天', in3: '3 天後', nextWeek: '下週', in2w: '2 週後', skip: '略過' },
-        calendar: { google: '加入 Google 日曆', icsTitle: '下載行事曆檔（Outlook / Apple 行事曆）' },
+        calendar: { google: '加入 Google 日曆' },
         // Statuses
         statuses: {
             [CustomerStatus.LEAD]: '銷售線索',
