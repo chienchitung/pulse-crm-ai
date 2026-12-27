@@ -123,15 +123,17 @@ export const CustomerDetails: React.FC<{
                         {TIERS.map(x => <option key={x} value={x}>{tf('tier.option', language, { tier: x, n: TIER_DAYS[x] })}</option>)}
                     </select>
                 </label>
-                <button onClick={onReadDocument} className="btn btn-ghost px-2.5" title={t('docAgent.button', language)} aria-label={t('docAgent.button', language)}>
-                    <DocumentIcon className="w-4 h-4" /><span className="hidden sm:inline">{t('docAgent.button', language)}</span>
-                </button>
-                <button onClick={onEditCustomer} className="btn btn-ghost px-2.5" title={t('editCustomer', language)} aria-label={t('editCustomer', language)}>
-                    <PencilIcon className="w-4 h-4" /><span className="hidden sm:inline">{t('editCustomer', language)}</span>
-                </button>
-                <button onClick={onDelete} className="btn btn-ghost btn-icon hover:text-rose-600" title={t('deleteCustomer', language)} aria-label={t('deleteCustomer', language)}>
-                    <TrashIcon className="w-4 h-4" />
-                </button>
+                <div className="flex flex-shrink-0 items-center gap-1.5">
+                    <button onClick={onReadDocument} className="btn btn-ghost px-2.5" title={t('docAgent.button', language)} aria-label={t('docAgent.button', language)}>
+                        <DocumentIcon className="w-4 h-4" /><span className="hidden sm:inline">{t('docAgent.button', language)}</span>
+                    </button>
+                    <button onClick={onEditCustomer} className="btn btn-ghost px-2.5" title={t('editCustomer', language)} aria-label={t('editCustomer', language)}>
+                        <PencilIcon className="w-4 h-4" /><span className="hidden sm:inline">{t('editCustomer', language)}</span>
+                    </button>
+                    <button onClick={onDelete} className="btn btn-ghost btn-icon hover:text-rose-600" title={t('deleteCustomer', language)} aria-label={t('deleteCustomer', language)}>
+                        <TrashIcon className="w-4 h-4" />
+                    </button>
+                </div>
             </div>
             {/* On a phone: the things done right after a call, within reach of a thumb. */}
             <div className="lg:hidden grid grid-flow-col auto-cols-fr gap-2 mt-3">
