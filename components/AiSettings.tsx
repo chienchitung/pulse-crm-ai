@@ -117,7 +117,6 @@ export const AiSettings: React.FC<{ owner: KeyOwner | null; language: 'en' | 'zh
       <ul className="mt-2 list-disc pl-5 space-y-1.5 text-sm text-text-secondary leading-relaxed">
         <li>{text('noteDirect')}</li>
         <li>{text('notePlan')} <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="text-text-primary underline underline-offset-4">{text('terms')}</a></li>
-        <li>{text('noteDocuments')}</li>
         <li>{text('noteSignOut')}</li>
       </ul>
     </div>

@@ -68,7 +68,7 @@ const emptyEnums = (node: unknown, path = ''): string[] => {
 
 describe('document agent request', () => {
   it('sends a schema Gemini accepts, the customer list, the document and the signature rule', async () => {
-    await analyzeDocument('# Purchase Order PO-1', 'po.pdf', [customer], 'zh');
+    await analyzeDocument({ text: '# Purchase Order PO-1', images: [] }, 'po.pdf', [customer], 'zh');
     expect(emptyEnums(calls[0].responseSchema)).toEqual([]);
     expect(calls[0].contents[0].text).toContain(`${customer.id} | Sarah Miller | Greenfield Design`);
     expect(calls[0].contents[0].text).toContain('# Purchase Order PO-1');

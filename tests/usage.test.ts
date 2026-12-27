@@ -37,7 +37,6 @@ describe('free AI uses with Google sign-in', () => {
     const routes = setup();
     for (const token of [undefined, 'bad.a', 'other.a']) expect((await call(routes, token)).body.error).toBe('google_sign_in_required');
     expect((await call(routes, undefined, { method: 'GET', url: '/api/company?q=大樹' })).status).toBe(401);
-    expect((await call(routes, undefined, { url: '/api/documents/parse', body: {} })).status).toBe(401);
   });
 
   it('counts per account, across sign-ins, and stops at the limit of each and of the site', async () => {
@@ -66,13 +65,16 @@ describe('free AI uses with Google sign-in', () => {
     expect((await call(routes, 't.e')).usage).toBe('1/2');
   });
 
-  it('accepts one picture, of a known type', async () => {
+  it('accepts up to 15 pictures of a known type, and long documents in full', async () => {
     const routes = setup({ AI_USER_DAILY_LIMIT: '9', AI_DAILY_LIMIT: '9' });
-    const ask = (...images: object[]) => call(routes, 't.f', { body: { contents: images.map(image => ({ role: 'user', text: 'x', image })) } });
+    const ask = (...images: object[]) => call(routes, 't.f', { body: { contents: [{ role: 'user', text: 'x'.repeat(65_000), images }] } });
     const jpeg = { mimeType: 'image/jpeg', data: 'AAAA' };
     expect((await ask(jpeg)).status).toBe(200);
+    expect((await ask(...Array(15).fill(jpeg))).status).toBe(200);
+    expect(answer.asked.contents[0].parts).toHaveLength(16);
+    expect(answer.asked.contents[0].parts[15].text).toHaveLength(65_000);
     expect(answer.asked.config.thinkingConfig).toEqual({ thinkingLevel: 'LOW' });
-    for (const bad of [[jpeg, jpeg], [{ mimeType: 'text/html', data: 'AAAA' }], [{ mimeType: 'image/png', data: '<x>' }]]) expect((await ask(...bad)).status).toBe(400);
+    for (const bad of [Array(16).fill(jpeg), [{ mimeType: 'text/html', data: 'AAAA' }], [{ mimeType: 'image/png', data: '<x>' }]]) expect((await ask(...bad)).status).toBe(400);
   });
 
   it('knows when the day starts over here', () => {

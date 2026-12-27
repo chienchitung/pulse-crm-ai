@@ -9,8 +9,8 @@
   - 客戶頁顯示與該客戶的往來郵件（收到 / 寄出），可一鍵記錄或「AI 摘要並記錄」（同時建議下一步）
   - AI 草擬的郵件可檢視、修改後直接用 Gmail 寄出，並自動記錄
   - 新增客戶的「貼上文字」可直接從最近的 Gmail 收件匣挑選郵件建立客戶
-- **文件代理（ComPDF）**：上傳詢價單、報價單、採購單、合約或發票（20 MB 以內的 PDF，或照片）。
-  - 有文字的 PDF 直接在瀏覽器讀取（pdf.js，`lib/pdf.ts`），檔案不上傳到伺服器。掃描檔和照片先在瀏覽器縮小，再由 ComPDF 做 OCR（掃描檔最多前 15 頁）。
+- **文件代理**：上傳詢價單、報價單、採購單、合約或發票（20 MB 以內的 PDF，或照片）。
+  - 有文字的 PDF 直接在瀏覽器讀取（pdf.js，`lib/pdf.ts`），檔案不上傳到伺服器。掃描檔和照片在瀏覽器轉成縮小的頁面圖片，由 Gemini 直接看圖讀取（掃描檔最多前 15 頁）。
   - 使用 Google Drive 時，套用後原始檔案會存到「PulseCRM AI／文件」，並連結到那筆互動記錄；刪除客戶或記錄時會先確認，再一起移到 Drive 垃圾桶，按「復原」會一起還原。
   - AI 判斷文件類型、對應到哪位客戶（Email 完全相符 → AI 判斷 → 公司名稱），整理金額、重要日期與要注意的條款。
   - 列出建議更新（交易金額、階段只往前、下一步、新痛點與競爭者），逐項勾選後才套用，並記成一筆互動；可復原。
@@ -37,18 +37,16 @@
  └─ /api/*  → Vercel Functions（server/）
        ├─ /api/ai              Gemini 代理（驗證登入、每日用量上限）
        ├─ /api/company         查詢公司登記（經濟部公開資料）
-       ├─ /api/documents/parse ComPDF 文件轉文字（金鑰只在伺服器端）
        ├─ /api/google/connect  儲存 / 查詢 / 中斷 Gmail 授權
        └─ /api/gmail/*         讀取往來郵件、寄信
 ```
 
-- 網站自己的金鑰（Gemini、ComPDF、Google client secret、Supabase service role）只存在伺服器端。
+- 網站自己的金鑰（Gemini、Google client secret、Supabase service role）只存在伺服器端。
 - **使用者自己的 Gemini 金鑰**：存在瀏覽器，並可存到使用者 Drive 的應用程式專用資料夾（權限 `drive.appdata`，使用者按「存到 Drive」時才詢問）。設定後，瀏覽器直接呼叫 Gemini，金鑰與內容不經過伺服器；失敗時不會改用網站的金鑰。Google Cloud 的 Data Access 要加入 `drive.file` 與 `drive.appdata` 兩個 scope。
-- ComPDF 直接呼叫 ComPDF v2 API（與官方 [ComPDF MCP](https://github.com/ComPDFKit/compdf-mcp) 包裝的是同一組端點），不需另外架設 MCP 服務；設定 `COMPDF_API_KEY` 即可啟用。
 - Google refresh token 存在 `google_tokens` 表，瀏覽器端無任何讀取權限。
-- **Google Drive 模式**：未設定 Supabase、但設定了 `VITE_GOOGLE_CLIENT_ID` 時，**必須用 Google 登入**才能使用。瀏覽器直接呼叫 Drive API（權限 `drive.file`，只能存取本網站建立的檔案），客戶資料不經過也不儲存於伺服器。存取權杖約一小時失效，由 `/api/google/session` 自動更新：Google 的更新權杖以 AES-256-GCM 加密後放在使用者自己瀏覽器的 HttpOnly Cookie，伺服器不保存（`server/googleSession.ts`）；更換 `GOOGLE_CLIENT_SECRET` 會讓所有人重新登入。兩台裝置同時修改會逐欄合併（`lib/driveSync.ts`）。AI 與文件讀取仍會將相關內容送到 Gemini／ComPDF。
+- **Google Drive 模式**：未設定 Supabase、但設定了 `VITE_GOOGLE_CLIENT_ID` 時，**必須用 Google 登入**才能使用。瀏覽器直接呼叫 Drive API（權限 `drive.file`，只能存取本網站建立的檔案），客戶資料不經過也不儲存於伺服器。存取權杖約一小時失效，由 `/api/google/session` 自動更新：Google 的更新權杖以 AES-256-GCM 加密後放在使用者自己瀏覽器的 HttpOnly Cookie，伺服器不保存（`server/googleSession.ts`）；更換 `GOOGLE_CLIENT_SECRET` 會讓所有人重新登入。兩台裝置同時修改會逐欄合併（`lib/driveSync.ts`）。AI 與文件讀取仍會將相關內容送到 Gemini。
 - Supabase 與 Google 用戶端 ID 都沒設定時（開發、試用）：不需登入、資料存於瀏覽器，適合試用與開發。
-- 正式環境（Vercel）未設定 Supabase 時，但有設定 `VITE_GOOGLE_CLIENT_ID` 時，AI、文件讀取與公司登記查詢都**必須用 Google 登入**：伺服器向 Google 確認登入（`server/googleUser.ts`），每個帳號每天有 `AI_USER_DAILY_LIMIT` 次免費額度（預設 30），全站另有 `AI_DAILY_LIMIT` 上限（預設 300）。次數記在伺服器記憶體，沒有資料庫，所以是近似值；使用者加入自己的 Gemini 金鑰後，AI 不受此限。兩者都沒設定時，任何人都能使用，只受全站上限限制；要限制使用者時，設定 `APP_ACCESS_CODE`：第一次使用 AI 時輸入存取碼，瀏覽器會記住，沒有存取碼的人無法使用你的 Gemini／ComPDF 額度。Gmail 整合仍需 Supabase 登入。
+- 正式環境（Vercel）未設定 Supabase 時，但有設定 `VITE_GOOGLE_CLIENT_ID` 時，AI、文件讀取與公司登記查詢都**必須用 Google 登入**：伺服器向 Google 確認登入（`server/googleUser.ts`），每個帳號每天有 `AI_USER_DAILY_LIMIT` 次免費額度（預設 30），全站另有 `AI_DAILY_LIMIT` 上限（預設 300）。次數記在伺服器記憶體，沒有資料庫，所以是近似值；使用者加入自己的 Gemini 金鑰後，AI 不受此限。兩者都沒設定時，任何人都能使用，只受全站上限限制；要限制使用者時，設定 `APP_ACCESS_CODE`：第一次使用 AI 時輸入存取碼，瀏覽器會記住，沒有存取碼的人無法使用你的 Gemini 額度。Gmail 整合仍需 Supabase 登入。
 
 ## 部署步驟
 
@@ -89,7 +87,7 @@ npm run dev                  # http://localhost:3000（/api 由 Vite 伺服器�
 |---|---|
 | `npm run check` | lint + 型別檢查 + 測試 + 建置（CI 同樣執行） |
 | `npm test` | 單元測試（含以 PGlite 驗證資料庫 RLS） |
-| `npm run test:e2e` | 瀏覽器測試（AI、ComPDF、Supabase 皆為模擬，不需金鑰）；第一次先執行 `npx playwright install chromium` |
+| `npm run test:e2e` | 瀏覽器測試（AI、Supabase 皆為模擬，不需金鑰）；第一次先執行 `npx playwright install chromium` |
 
 ## 授權
 

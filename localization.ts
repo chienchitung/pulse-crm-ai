@@ -152,7 +152,7 @@ export const translations = {
         },
         aiUsage: {
             today: 'Used today', count: '{used} of {limit}', resets: 'The count starts over {reset}.', todayAt: 'today at {time}', tomorrowAt: 'tomorrow at {time}',
-            left: '{n} free AI uses left today', usedUp: 'Today\'s {limit} free AI uses are used up. They start over {reset}. To go on now, add your own Gemini key.', addKey: 'Add my Gemini key',
+            left: '{n} of {limit} free AI uses left today', usedUp: 'Today\'s {limit} free AI uses are used up. They start over {reset}. To go on now, add your own Gemini key.', addKey: 'Add my Gemini key',
         },
         card: {
             button: 'Business card', title: 'Photograph a business card', choose: 'Take or choose a photo',
@@ -172,7 +172,7 @@ export const translations = {
             errors: { registry_unavailable: 'The company register is not answering. Try again later, or fill it in yourself.', google_sign_in_required: 'Your Google sign-in has expired. Reconnect first.', network: 'Network error. Check your connection and retry.', bad_request: 'Enter at least two characters of the name, or the 8-digit tax ID.' },
         },
         aiKey: {
-            introFree: 'You can use the AI on this site for free, up to a daily limit. Reading a scan or photo of a document counts as 2 uses. With your own Google Gemini API key there is no such limit, and the AI uses your own quota.',
+            introFree: 'You can use the AI on this site for free, up to a daily limit. With your own Google Gemini API key there is no such limit, and the AI uses your own quota.',
             introShared: 'The AI on this site is shared by everyone and has a daily limit. With your own Google Gemini API key, the AI uses your own quota.',
             introOwn: 'The AI uses your own Google Gemini API key and your own quota.',
             label: 'Gemini API key', save: 'Test and save', testing: 'Testing...', getKey: 'Get a key from Google AI Studio',
@@ -184,7 +184,6 @@ export const translations = {
             driveFailed: 'Google Drive could not be used for the key. Try again and allow the permission Google asks for.', removeFailed: 'The key could not be removed from Google Drive, so it was kept. Please try again.',
             notesTitle: 'How your key is used', noteDirect: 'Your browser sends AI requests straight to Google. The key and the content do not pass through this site\'s server.',
             notePlan: 'On Gemini\'s free plan, Google may use what you send to improve its products, and people may read it. On a paid plan it is not used that way.', terms: 'Gemini API terms',
-            noteDocuments: 'A scan or photo of a document still goes through this site\'s server to ComPDF, and the daily limit still applies to it. The text it finds is then sent to Gemini with your key.',
             noteSignOut: 'Signing out removes the key from this browser. A key saved to Google Drive comes back when you sign in.',
         },
         tier: { label: 'Tier', set: 'Tier', none: 'No tier', all: 'All tiers', name: 'Tier {tier}', option: 'Tier {tier}: in touch every {n} days', hint: 'Sets how often to be in touch' },
@@ -241,7 +240,7 @@ export const translations = {
             data: {
                 where: { q: 'Where is the data?', a: 'In a file on your Google Drive, with a copy in the browser you use. Each day you make changes adds a backup.' },
                 who: { q: 'Who can see it?', a: 'This site\'s developer has no database and does not keep your account or customers. PulseCRM AI can only reach files it created or files you pick for it, not the rest of your Drive.' },
-                ai: { q: 'What does the AI see?', a: 'When you use an AI feature or read a document, the content needed for it is sent to Google Gemini or ComPDF through this site\'s server. With your own Gemini key, AI requests go straight from your browser to Google.' },
+                ai: { q: 'What does the AI see?', a: 'When you use an AI feature or read a document, the content needed for it is sent to Google Gemini through this site\'s server. With your own Gemini key, AI requests go straight from your browser to Google.' },
             },
         },
         drive: {
@@ -250,7 +249,7 @@ export const translations = {
             confirmRemoveLocal: 'Sign in without these {n} customers? They will be removed from this browser, and a backup file is downloaded first.', syncNow: 'Sync now', open: 'Open on Drive', discard: 'Sign out and discard',
             unavailable: 'Google sign-in is not set up on this site yet. Customers are saved only in this browser; export a backup before changing devices.',
             saved: 'Saved to Google Drive', syncing: 'Saving to Google Drive...', expired: 'Your Google sign-in has run out. Changes are kept in this browser until you reconnect.',
-            details: 'The customers are in the "PulseCRM AI" folder on your Drive, with a backup for each day you made changes (the latest 14). To restore one, download it and use Settings > Data > import. AI features and document reading still send what they need to Gemini or ComPDF.',
+            details: 'The customers are in the "PulseCRM AI" folder on your Drive, with a backup for each day you made changes (the latest 14). To restore one, download it and use Settings > Data > import. AI features and document reading still send what they need to Gemini.',
             confirmUpload: 'This browser has {n} customers. Save them to the Google Drive of {email}?', confirmSignOut: 'Your customers stay on Google Drive and are removed from this browser. Sign out?',
             confirmDiscard: 'The latest changes could not be saved to Google Drive. Signing out now discards them for good.', signedOut: 'Signed out. Your customers are on Google Drive.',
             problems: {
@@ -265,7 +264,7 @@ export const translations = {
             help: 'Upload a quote request, quote, purchase order, contract or invoice (PDF or photo). AI reads it, matches it to a customer and proposes updates for you to confirm.',
             choose: 'Choose a file', drop: 'or drop it here', pick: 'Choose another file',
             stepRead: 'Reading the document', stepAnalyze: 'AI is checking it against your customers', stepDone: 'Done',
-            seconds: '{n}s', longHint: 'Long scans take 30 to 60 seconds. You can keep this open or cancel.',
+            seconds: '{n}s', longHint: 'A scan with many pages takes a while. You can keep this open or cancel.',
             pages: '{n} pages', truncated: 'Only the first part of a long document was read.',
             type: { quote_request: 'Quote request', quote: 'Quote', purchase_order: 'Purchase order', contract: 'Contract', invoice: 'Invoice', other: 'Document' },
             customer: 'Customer', newCustomer: 'New customer from this document', noCounterparty: 'The document names no customer. Pick the customer to log it under.', match: { email: 'matched by email', ai: 'matched by AI', company: 'matched by company name', none: 'no match found' },
@@ -275,12 +274,6 @@ export const translations = {
             change: { dealValue: 'Deal value', status: 'Stage', nextAction: 'Next action', products: 'Add products', painPoints: 'Add pain points', competitors: 'Add competitors' },
             keepsFile: 'The file is kept on your Google Drive when you save.', showText: 'Show the text that was read', apply: 'Apply and log', createCustomer: 'Create customer', applied: 'Document logged for {name}.',
             errors: {
-                compdf_not_configured: 'Document reading is not set up on this server yet (COMPDF_API_KEY is missing).',
-                compdf_unauthorized: 'ComPDF rejected the API key. Check COMPDF_API_KEY on the server.',
-                quota: 'Today\'s document reads are used up. They start over {reset}.',
-                compdf_unreadable: 'ComPDF could not read this file. Try a clearer scan or another format.',
-                compdf_failed: 'ComPDF is not responding. Please try again.',
-                compdf_timeout: 'ComPDF took more than 3 minutes. Try a shorter file or only the pages you need.',
                 unsupported_document: 'Only PDF, PNG, JPG and BMP files are supported.',
                 payload_too_large: 'The PDF is larger than 20 MB, or the scan cannot be made small enough. Try only the pages you need.',
                 pdf_password: 'This PDF is protected by a password. Remove the password and try again.',
@@ -513,7 +506,7 @@ export const translations = {
         },
         aiUsage: {
             today: '今天已使用', count: '{used}／{limit} 次', resets: '{reset} 重新計算。', todayAt: '今天 {time}', tomorrowAt: '明天 {time}',
-            left: 'AI 免費額度今天還剩 {n} 次', usedUp: '今天的 {limit} 次 AI 免費額度已用完，{reset} 重新計算。要現在繼續使用，可以加入自己的 Gemini 金鑰。', addKey: '加入自己的金鑰',
+            left: '今天還剩 {n} 次 AI 免費額度（每天 {limit} 次）', usedUp: '今天的 {limit} 次 AI 免費額度已用完，{reset} 重新計算。要現在繼續使用，可以加入自己的 Gemini 金鑰。', addKey: '加入自己的金鑰',
         },
         card: {
             button: '拍名片', title: '拍名片', choose: '拍照或選擇照片',
@@ -533,7 +526,7 @@ export const translations = {
             errors: { registry_unavailable: '經濟部的查詢服務沒有回應，請稍後再試，或自行填寫。', google_sign_in_required: 'Google 登入已過期，請先重新連線。', network: '網路錯誤，請檢查連線後重試。', bad_request: '請輸入至少兩個字的公司名稱，或 8 碼統一編號。' },
         },
         aiKey: {
-            introFree: '你可以免費使用網站提供的 AI，每天有次數上限，讀取掃描檔或照片類的文件一次算 2 次。加入自己的 Google Gemini API 金鑰後，會改用你自己的額度，不受這個上限限制。',
+            introFree: '你可以免費使用網站提供的 AI，每天有次數上限。加入自己的 Google Gemini API 金鑰後，會改用你自己的額度，不受這個上限限制。',
             introShared: '目前使用網站提供的 AI，由所有使用者共用，每天有次數上限。加入自己的 Google Gemini API 金鑰後，會改用你自己的額度。',
             introOwn: 'AI 目前使用你自己的 Google Gemini API 金鑰和額度。',
             label: 'Gemini API 金鑰', save: '測試並儲存', testing: '測試中...', getKey: '到 Google AI Studio 取得金鑰',
@@ -545,7 +538,6 @@ export const translations = {
             driveFailed: '無法用 Google Drive 存取金鑰，請再試一次，並同意 Google 詢問的權限。', removeFailed: '無法從 Google Drive 移除金鑰，所以先保留，請再試一次。',
             notesTitle: '金鑰的使用方式', noteDirect: 'AI 的內容由瀏覽器直接傳給 Google，金鑰和內容都不會經過本網站的伺服器。',
             notePlan: '使用 Gemini 免費方案時，Google 可能會用你送出的內容改善產品，也可能由人員審閱；付費方案不會。', terms: 'Gemini API 條款',
-            noteDocuments: '讀取掃描檔或照片類的文件時，檔案仍會經過本網站的伺服器傳給 ComPDF，每天仍有次數上限。讀出的文字再用你的金鑰交給 Gemini。',
             noteSignOut: '登出會移除這個瀏覽器裡的金鑰。存到 Google Drive 的金鑰，下次登入會自動帶入。',
         },
         tier: { label: '客戶分級', set: '分級', none: '未分級', all: '所有分級', name: '{tier} 級', option: '{tier} 級：每 {n} 天聯絡一次', hint: '設定多久要聯絡一次' },
@@ -602,7 +594,7 @@ export const translations = {
             data: {
                 where: { q: '資料放在哪裡？', a: '放在你 Google Drive 的檔案裡，你使用的瀏覽器會留一份副本。有變更的日子會自動備份。' },
                 who: { q: '誰看得到？', a: '本網站的開發者沒有資料庫，不會保存你的帳號或客戶資料。PulseCRM AI 只能存取自己建立的檔案，或你主動選給它的檔案，看不到 Drive 裡的其他內容。' },
-                ai: { q: 'AI 會看到什麼？', a: '使用 AI 功能或讀取文件時，需要的內容會經過本網站的伺服器，傳給 Google Gemini 或 ComPDF。加入自己的 Gemini 金鑰後，AI 的內容會由瀏覽器直接傳給 Google。' },
+                ai: { q: 'AI 會看到什麼？', a: '使用 AI 功能或讀取文件時，需要的內容會經過本網站的伺服器，傳給 Google Gemini。加入自己的 Gemini 金鑰後，AI 的內容會由瀏覽器直接傳給 Google。' },
             },
         },
         drive: {
@@ -611,7 +603,7 @@ export const translations = {
             confirmRemoveLocal: '不帶入這 {n} 位客戶，直接登入嗎？他們會從這個瀏覽器移除，並先下載一份備份檔。', syncNow: '立即同步', open: '在 Drive 開啟', discard: '放棄變更並登出',
             unavailable: '此網站尚未設定 Google 登入。客戶資料只儲存在目前瀏覽器，更換裝置前請先匯出備份。',
             saved: '已存到 Google Drive', syncing: '正在存到 Google Drive...', expired: 'Google 登入已過期，變更會先存在這個瀏覽器，重新連線後再同步。',
-            details: '資料在 Drive 的「PulseCRM AI」資料夾，有變更的日子會自動備份一份（保留最近 14 份）。要還原時，下載備份檔，再到「設定 > 資料」匯入。使用 AI 或讀取文件時，相關內容仍會傳給 Gemini 或 ComPDF 處理。',
+            details: '資料在 Drive 的「PulseCRM AI」資料夾，有變更的日子會自動備份一份（保留最近 14 份）。要還原時，下載備份檔，再到「設定 > 資料」匯入。使用 AI 或讀取文件時，相關內容仍會傳給 Gemini 處理。',
             confirmUpload: '這個瀏覽器有 {n} 位客戶，要存到 {email} 的 Google Drive 嗎？', confirmSignOut: '客戶資料會保留在 Google Drive，並從這個瀏覽器移除。確定要登出嗎？',
             confirmDiscard: '最近的變更無法存到 Google Drive。現在登出，這些變更會永久遺失。', signedOut: '已登出，客戶資料保留在 Google Drive。',
             problems: {
@@ -626,7 +618,7 @@ export const translations = {
             help: '上傳詢價單、報價單、採購單、合約或發票（PDF 或照片）。AI 會讀出內容、對應到客戶並列出建議更新，由你確認後才會套用。',
             choose: '選擇檔案', drop: '或拖曳到這裡', pick: '換一個檔案',
             stepRead: '讀取文件中', stepAnalyze: 'AI 比對客戶資料中', stepDone: '完成',
-            seconds: '{n} 秒', longHint: '較長的掃描檔約需 30 到 60 秒，可以留在這裡等，也可以取消。',
+            seconds: '{n} 秒', longHint: '頁數多的掃描檔需要較久，可以留在這裡等，也可以取消。',
             pages: '共 {n} 頁', truncated: '文件較長，只讀取了前面的部分。',
             type: { quote_request: '詢價單', quote: '報價單', purchase_order: '採購單', contract: '合約', invoice: '發票', other: '文件' },
             customer: '客戶', newCustomer: '用這份文件新增客戶', noCounterparty: '文件裡沒有客戶資料，請選擇要記到哪位客戶。', match: { email: '依 Email 對應', ai: 'AI 判斷對應', company: '依公司名稱對應', none: '找不到對應客戶' },
@@ -636,12 +628,6 @@ export const translations = {
             change: { dealValue: '交易金額', status: '階段', nextAction: '下一步', products: '新增產品', painPoints: '新增痛點', competitors: '新增競爭者' },
             keepsFile: '儲存後，原始檔案會存到你的 Google Drive。', showText: '查看讀到的內容', apply: '套用並記錄', createCustomer: '建立客戶', applied: '已將文件記到 {name}。',
             errors: {
-                compdf_not_configured: '伺服器尚未設定文件讀取（缺少 COMPDF_API_KEY）。',
-                compdf_unauthorized: 'ComPDF 不接受這組 API key，請檢查伺服器上的 COMPDF_API_KEY。',
-                quota: '今天讀取文件的次數已用完，{reset} 重新計算。',
-                compdf_unreadable: 'ComPDF 讀不出這個檔案，請換清楚一點的掃描檔或其他格式。',
-                compdf_failed: 'ComPDF 沒有回應，請再試一次。',
-                compdf_timeout: 'ComPDF 處理超過 3 分鐘，請換短一點的檔案，或只上傳需要的頁面。',
                 unsupported_document: '只支援 PDF、PNG、JPG、BMP 檔案。',
                 payload_too_large: 'PDF 超過 20 MB，或掃描檔無法縮到夠小。請只保留需要的頁面。',
                 pdf_password: '這份 PDF 有密碼保護，請先移除密碼再試一次。',

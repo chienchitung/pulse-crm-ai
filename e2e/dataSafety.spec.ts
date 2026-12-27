@@ -1,5 +1,5 @@
 import { Page } from '@playwright/test';
-import { customer, expect, mockComPDF, openView, seed, stored, test } from './helpers';
+import { customer, expect, mockAI, openView, seed, stored, test } from './helpers';
 
 const add = async (page: Page, name: string) => {
   await page.keyboard.press('n');
@@ -85,18 +85,18 @@ test('shrinks a large photo to fit the upload limit; a large PDF is explained', 
   });
   const photo = Buffer.from(base64, 'base64');
   expect(photo.length).toBeGreaterThan(3 * 1024 * 1024);
-  await mockComPDF(page, 'x');
+  await mockAI(page, { documentType: 'other', title: 'x', summary: 'x', counterpartyName: '', counterpartyCompany: '', counterpartyEmail: '', matchedCustomerId: '' });
   await page.getByRole('button', { name: '讀取文件' }).click();
   const input = page.locator('[role=dialog] input[type=file]');
 
   await input.setInputFiles({ name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(20 * 1024 * 1024 + 1) });
   await expect(page.getByRole('alert')).toContainText('PDF 超過 20 MB');
 
-  const upload = page.waitForRequest(r => r.url().includes('/api/documents/parse') && r.method() === 'POST');
+  const upload = page.waitForRequest(r => r.url().includes('/api/ai') && r.method() === 'POST');
   await input.setInputFiles({ name: 'IMG_1.jpg', mimeType: 'image/jpeg', buffer: photo });
-  const sent = (await upload).postDataJSON();
-  expect(sent).toMatchObject({ fileName: 'IMG_1.jpg', contentType: 'image/jpeg' });
-  const bytes = Buffer.from(sent.dataBase64, 'base64');
+  const [sent] = (await upload).postDataJSON().contents[0].images;
+  expect(sent.mimeType).toBe('image/jpeg');
+  const bytes = Buffer.from(sent.data, 'base64');
   expect(bytes.length).toBeLessThanOrEqual(3 * 1024 * 1024);
   expect([...bytes.subarray(0, 2)]).toEqual([0xff, 0xd8]); // still a JPEG
 });

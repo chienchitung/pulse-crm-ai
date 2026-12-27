@@ -1,6 +1,7 @@
 // Schema type names (mirrors @google/genai's Type enum without bundling the SDK in the browser).
 const Type = { OBJECT: 'OBJECT', STRING: 'STRING', NUMBER: 'NUMBER', ARRAY: 'ARRAY' } as const;
 import { Customer, CustomerStatus, InteractionType, NextAction } from '../types';
+import type { Picture } from '../lib/documents';
 import { todayISO, addDays } from '../lib/dates';
 import { apiFetch, ApiError } from '../lib/api';
 import { readAiKey } from '../lib/aiKey';
@@ -16,7 +17,7 @@ export type Language = 'en' | 'zh';
 export interface ChatTurn {
   role: 'user' | 'model';
   text: string;
-  image?: { mimeType: string; data: string };
+  images?: Picture[];
 }
 
 export type AIErrorCode = 'rate_limited' | 'quota_exceeded' | 'site_quota_exceeded' | 'google_sign_in_required' | 'google_error' | 'unauthorized' | 'missing_api_key' | 'ai_key_invalid' | 'server_misconfigured' | 'access_code_required' | 'access_code_invalid' | 'network' | 'upstream_error' | 'bad_response' | 'own_key_invalid' | 'own_key_quota';
@@ -54,8 +55,8 @@ const generateText = async (contents: ChatTurn[], systemInstruction: string): Pr
   return data.text as string;
 };
 
-const generateJson = async <T>(prompt: string, systemInstruction: string, responseSchema: object, image?: ChatTurn['image']): Promise<T> => {
-  const contents: ChatTurn[] = [{ role: 'user', text: prompt, ...(image ? { image } : {}) }];
+const generateJson = async <T>(prompt: string, systemInstruction: string, responseSchema: object, images?: ChatTurn['images']): Promise<T> => {
+  const contents: ChatTurn[] = [{ role: 'user', text: prompt, ...(images?.length ? { images } : {}) }];
   const key = readAiKey()?.key;
   const text = key
     ? await own(() => askGemini(key, { contents, systemInstruction, responseSchema }))
@@ -300,12 +301,12 @@ ${text}
   ).then(cleanExtracted);
 
 /** Reads a photo of a business card. */
-export const extractCustomerFromCard = (image: { mimeType: string; data: string }, language: Language): Promise<ExtractedCustomer> =>
+export const extractCustomerFromCard = (image: Picture, language: Language): Promise<ExtractedCustomer> =>
   generateJson<ExtractedCustomer>(
     `Read this business card. Fill in only what is printed on it, exactly as printed; use empty strings for what is not there. If the card is in two languages, use the ${language === 'zh' ? 'Chinese' : 'English'} text for the name, company, title and address. If the picture is not a business card, leave everything empty.`,
     'You read business cards for a CRM. Check every digit and letter of phone numbers, emails and company numbers. Never guess what you cannot read.',
     CARD_SCHEMA,
-    image,
+    [image],
   ).then(cleanExtracted);
 
 export interface OrganizedNotes {
@@ -368,7 +369,7 @@ export const analyzeClosedDeals = (customers: Customer[], language: Language): P
 
 const MAX_PROMPT_DOC_CHARS = 60_000; // everything the reader returns
 
-export const DOCUMENT_AGENT_INSTRUCTION = (language: Language) => `You are a document agent inside a sales CRM. A sales rep uploaded a business document (quote request, quote, purchase order, contract, invoice or similar). It has already been converted to text. Today is ${todayISO()}.
+export const DOCUMENT_AGENT_INSTRUCTION = (language: Language) => `You are a document agent inside a sales CRM. A sales rep uploaded a business document (quote request, quote, purchase order, contract, invoice or similar). You get its text, or pictures of its pages when it is a scan or a photo. Check every digit of amounts, dates and numbers in a picture, and leave out what you cannot read. Convert ROC (民國) years to AD by adding 1911 in date fields. Today is ${todayISO()}.
 Your job:
 1. Classify the document and give it a short title.
 2. Identify the counterparty (the customer side, not the rep's own company) and match it to one customer from the list by id. Leave matchedCustomerId empty if no customer clearly matches; do not guess.
@@ -380,7 +381,7 @@ Write title, summary, next action and watch items in ${languageName(language)}. 
 ${WRITING_RULES}`;
 
 export const analyzeDocument = (
-  text: string,
+  { text, images }: { text: string; images: Picture[] },
   fileName: string,
   customers: Customer[],
   language: Language,
@@ -390,7 +391,7 @@ export const analyzeDocument = (
     .join('\n');
   const body = text.length > MAX_PROMPT_DOC_CHARS ? `${text.slice(0, MAX_PROMPT_DOC_CHARS)}\n[... document truncated ...]` : text;
   return generateJson<DocumentAnalysis>(
-    `Customers (id | name | company | email | stage | deal):\n${list || '(none yet)'}\n\nDocument "${fileName}":\n---\n${body}\n---`,
+    `Customers (id | name | company | email | stage | deal):\n${list || '(none yet)'}\n\nDocument "${fileName}":\n${images.length ? `see the ${images.length} page picture(s), in order` : `---\n${body}\n---`}`,
     DOCUMENT_AGENT_INSTRUCTION(language),
     {
       type: Type.OBJECT,
@@ -422,5 +423,6 @@ export const analyzeDocument = (
       },
       required: ['documentType', 'title', 'summary', 'counterpartyName', 'counterpartyCompany', 'counterpartyEmail', 'matchedCustomerId'],
     },
+    images,
   ).then(a => cleanAnalysis({ ...a, documentType: DOCUMENT_KINDS.includes(a.documentType) ? a.documentType : 'other' }));
 };

@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 // Four dev servers: nothing configured (browser storage), a fake Supabase URL, and Google sign-in
 // without and with a client secret, which lets sign-ins renew themselves.
-// AI, ComPDF and Supabase are always mocked in the tests, so no keys are needed or spent.
+// AI and Supabase are always mocked in the tests, so no keys are needed or spent.
 export const LOCAL_URL = 'http://localhost:4310';
 export const CLOUD_URL = 'http://localhost:4311';
 export const DRIVE_URL = 'http://localhost:4312';
@@ -11,7 +11,7 @@ export const RENEW_URL = 'http://localhost:4313';
 const server = (url: string, env: Record<string, string>) => ({
   command: `npx vite --port ${new URL(url).port} --strictPort`,
   url,
-  env: { GEMINI_API_KEY: '', COMPDF_API_KEY: '', VITE_GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', ...env },
+  env: { GEMINI_API_KEY: '', VITE_GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', ...env },
   reuseExistingServer: false,
 });
 

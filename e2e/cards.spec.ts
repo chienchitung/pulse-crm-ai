@@ -35,7 +35,7 @@ test.describe('signed in', () => {
     await expect(page.locator('#customer-name')).toHaveValue('王怡君');
     await expect(page.locator('#customer-jobTitle')).toHaveValue('採購經理');
     expect(auth).toBe('Bearer t');
-    expect(sent.contents[0].image.mimeType).toBe('image/jpeg');
+    expect(sent.contents[0].images[0].mimeType).toBe('image/jpeg');
     expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations.map(v => v.id)).toEqual([]);
 
     await form.getByRole('button', { name: '查詢公司登記' }).click();
@@ -103,9 +103,9 @@ test.describe('free AI uses', () => {
     await openView(page, 'customers');
     await page.getByRole('button', { name: 'AI 助理' }).click();
     const ask = () => page.getByRole('button', { name: '總結客戶關係' }).click();
-    await expect(page.getByText(/免費額度/)).toHaveCount(0);
+    await expect(page.getByText('今天還剩 18 次 AI 免費額度')).toBeVisible();
     await ask();
-    await expect(page.getByText('AI 免費額度今天還剩 4 次')).toBeVisible();
+    await expect(page.getByText('今天還剩 4 次 AI 免費額度')).toBeVisible();
     await ask();
     await expect(page.getByText('今天的 30 次 AI 免費額度已用完')).toBeVisible();
     await ask();

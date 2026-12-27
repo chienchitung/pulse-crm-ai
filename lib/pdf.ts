@@ -1,5 +1,5 @@
 import { ApiError } from './api';
-import { MAX_SCAN_PAGES, type ParsedDocument } from './documents';
+import { MAX_SCAN_PAGES, toBase64, type ParsedDocument, type Picture } from './documents';
 
 // Reads a PDF in the browser, so the file itself is not uploaded and its size hardly matters.
 // The PDF library is large; it is only downloaded when a PDF is opened.
@@ -49,41 +49,15 @@ const readText = async (pdf: Pdf, signal?: AbortSignal): Promise<ParsedDocument 
   // A scan has no text, at most a stamp or a page number here and there.
   if (pages.filter(isReadable).length < pages.length / 2) return null;
   const text = pages.join('\n\n');
-  return { text: text.slice(0, MAX_TEXT), truncated: text.length > MAX_TEXT || pages.length < pdf.numPages, pages: pdf.numPages, taskId: null };
+  return { text: text.slice(0, MAX_TEXT), truncated: text.length > MAX_TEXT || pages.length < pdf.numPages, images: [], pages: pdf.numPages };
 };
 
-/** A PDF with one JPEG per page. */
-export const pdfOfPictures = (pages: { jpeg: Uint8Array; width: number; height: number; pxWidth: number; pxHeight: number }[]): Blob => {
-  const parts: BlobPart[] = [];
-  const offsets: number[] = [];
-  let size = 0;
-  const add = (part: string | Uint8Array) => {
-    const bytes = typeof part === 'string' ? new TextEncoder().encode(part) : part;
-    parts.push(bytes as BlobPart);
-    size += bytes.length;
-  };
-  const object = (n: number, ...content: (string | Uint8Array)[]) => { offsets[n] = size; add(`${n} 0 obj\n`); content.forEach(add); add('\nendobj\n'); };
-  add('%PDF-1.4\n');
-  object(1, '<< /Type /Catalog /Pages 2 0 R >>');
-  object(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`);
-  pages.forEach((p, i) => {
-    const n = 3 + i * 3;
-    const draw = `q ${p.width.toFixed(2)} 0 0 ${p.height.toFixed(2)} 0 0 cm /I Do Q`;
-    object(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.width.toFixed(2)} ${p.height.toFixed(2)}] /Contents ${n + 1} 0 R /Resources << /XObject << /I ${n + 2} 0 R >> >> >>`);
-    object(n + 1, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
-    object(n + 2, `<< /Type /XObject /Subtype /Image /Width ${p.pxWidth} /Height ${p.pxHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.length} >>\nstream\n`, p.jpeg, '\nendstream');
-  });
-  const xref = size;
-  add(`xref\n0 ${offsets.length}\n0000000000 65535 f \n${offsets.slice(1).map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
-  return new Blob(parts, { type: 'application/pdf' });
-};
-
-/** The first pages of a scan as smaller pictures that together stay within `maxBytes`. */
-const shrinkScan = async (pdf: Pdf, name: string, maxBytes: number, signal?: AbortSignal): Promise<File> => {
+/** The first pages of a scan as pictures that together stay within `maxBytes`. */
+const takePictures = async (pdf: Pdf, maxBytes: number, signal?: AbortSignal): Promise<Picture[]> => {
   const count = Math.min(pdf.numPages, MAX_SCAN_PAGES);
-  const budget = (maxBytes - 20_000) / count;
+  const budget = maxBytes / count;
   const canvas = document.createElement('canvas');
-  const pages: Parameters<typeof pdfOfPictures>[0] = [];
+  const pages: Picture[] = [];
   for (let n = 1; n <= count; n++) {
     signal?.throwIfAborted();
     const page = await pdf.getPage(n);
@@ -103,18 +77,17 @@ const shrinkScan = async (pdf: Pdf, name: string, maxBytes: number, signal?: Abo
     }
     page.cleanup();
     if (!blob || blob.size > budget) throw new ApiError('payload_too_large', 413);
-    pages.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), width, height, pxWidth: canvas.width, pxHeight: canvas.height });
+    pages.push({ mimeType: 'image/jpeg', data: await toBase64(blob) });
   }
-  return new File([pdfOfPictures(pages)], name, { type: 'application/pdf' });
+  return pages;
 };
 
-/** The text of a PDF; or, for a scan, a file small enough to send to ComPDF. */
-export const readPdf = async (file: File, maxUpload: number, signal?: AbortSignal): Promise<{ parsed: ParsedDocument } | { scan: File; pages: number }> => {
+/** The text of a PDF; or, for a scan, pictures of its first pages. */
+export const readPdf = async (file: File, maxBytes: number, signal?: AbortSignal): Promise<ParsedDocument> => {
   const { pdf, close } = await open(file);
   try {
-    const parsed = await readText(pdf, signal);
-    if (parsed) return { parsed };
-    return { scan: file.size <= maxUpload ? file : await shrinkScan(pdf, file.name, maxUpload, signal), pages: pdf.numPages };
+    return await readText(pdf, signal)
+      ?? { text: '', images: await takePictures(pdf, maxBytes, signal), truncated: pdf.numPages > MAX_SCAN_PAGES, pages: pdf.numPages };
   } finally {
     void close();
   }

@@ -8,8 +8,7 @@ import { ChangeKey, DocumentAnalysis, hasCounterparty, applyDocument, documentLo
 import { readAmount } from '../lib/currency';
 import { analyzeDocument } from '../services/geminiService';
 import { aiErrorMessage } from './Dialogs';
-import { AiUsageHint, resetText } from './AiUsage';
-import { readAiKey } from '../lib/aiKey';
+import { AiUsageHint } from './AiUsage';
 import { todayISO } from '../lib/dates';
 import { CheckIcon } from './icons';
 
@@ -17,17 +16,9 @@ type Language = 'en' | 'zh';
 type Step = 'pick' | 'reading' | 'analyzing' | 'review';
 const NEW = '__new__';
 
-const DOC_ERRORS = ['compdf_not_configured', 'compdf_unauthorized', 'compdf_unreadable', 'compdf_failed', 'compdf_timeout', 'unsupported_document', 'payload_too_large', 'pdf_password', 'pdf_damaged'];
-const SHARED_ERRORS = ['quota_exceeded', 'site_quota_exceeded', 'google_sign_in_required', 'google_error', 'unauthorized', 'network', 'rate_limited', 'server_misconfigured', 'access_code_required', 'access_code_invalid'];
-
-/** During the reading step an unknown server error (e.g. a gateway timeout) is a ComPDF problem, not an AI one. */
-const errorText = (e: unknown, language: Language, reading: boolean) => {
-  if (e instanceof ApiError && DOC_ERRORS.includes(e.code)) return t(`docAgent.errors.${e.code}`, language);
-  // Reading the file always uses this site's quota, also with the user's own Gemini key.
-  if (reading && readAiKey() && e instanceof ApiError && /quota_exceeded$/.test(e.code)) return tf('docAgent.errors.quota', language, { reset: resetText(language) });
-  if (reading && !(e instanceof ApiError && SHARED_ERRORS.includes(e.code))) return t('docAgent.errors.compdf_failed', language);
-  return aiErrorMessage(e, language);
-};
+const DOC_ERRORS = ['unsupported_document', 'payload_too_large', 'pdf_password', 'pdf_damaged'];
+const errorText = (e: unknown, language: Language) =>
+  e instanceof ApiError && DOC_ERRORS.includes(e.code) ? t(`docAgent.errors.${e.code}`, language) : aiErrorMessage(e, language);
 
 const StepRow: React.FC<{ label: string; state: 'todo' | 'active' | 'done' }> = ({ label, state }) => (
   <li className={`flex items-center gap-2 text-sm ${state === 'todo' ? 'text-text-secondary' : 'text-text-primary'}`}>
@@ -64,7 +55,7 @@ export const DocumentAgentModal: React.FC<{
   const [elapsed, setElapsed] = useState(0);
   const today = todayISO();
 
-  // Closing the dialog stops polling ComPDF.
+  // Closing the dialog stops the reading, and drops an answer that is still on its way.
   useEffect(() => () => abortRef.current?.abort(), []);
   useEffect(() => {
     if (!isOpen) { abortRef.current?.abort(); return; }
@@ -86,20 +77,19 @@ export const DocumentAgentModal: React.FC<{
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    let reading = true;
     try {
-      const doc = await readDocument(file, { signal: controller.signal, onTick: setElapsed });
-      reading = false;
+      const doc = await readDocument(file, controller.signal);
       setParsed(doc);
       setStep('analyzing');
-      const a = await analyzeDocument(doc.text, file.name, customers, language);
+      const a = await analyzeDocument(doc, file.name, customers, language);
+      if (controller.signal.aborted) return;
       setAnalysis(a);
       const m = matchCustomer(a, customers);
       setTarget(customerId && customers.some(c => c.id === customerId) && !m ? customerId : m?.customerId ?? (customerId || NEW));
       setStep('review');
     } catch (e) {
-      if ((e as Error).name === 'AbortError') return;
-      setError(errorText(e, language, reading));
+      if (controller.signal.aborted) return;
+      setError(errorText(e, language));
       setStep('pick');
     }
   };
@@ -120,6 +110,12 @@ export const DocumentAgentModal: React.FC<{
 
   const changeValue = (key: ChangeKey, value: string) => (key === 'status' && value ? translateStatus(value as CustomerStatus, language) : value);
   const busy = step === 'reading' || step === 'analyzing';
+  useEffect(() => {
+    if (!busy) return;
+    const started = Date.now();
+    const id = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [busy]);
 
   return (
     <Modal size="md" isOpen={isOpen} onClose={onClose} confirmClose={step !== 'pick' ? t('docAgent.discard', language) : undefined} title={t('docAgent.title', language)}>
@@ -146,10 +142,10 @@ export const DocumentAgentModal: React.FC<{
           <div className="space-y-3" aria-live="polite">
             <p className="text-sm font-medium truncate">{fileName}</p>
             <ol className="space-y-2">
-              <StepRow label={step === 'reading' && elapsed > 0 ? `${t('docAgent.stepRead', language)} · ${tf('docAgent.seconds', language, { n: elapsed })}` : t('docAgent.stepRead', language)} state={step === 'reading' ? 'active' : 'done'} />
-              <StepRow label={t('docAgent.stepAnalyze', language)} state={step === 'analyzing' ? 'active' : 'todo'} />
+              <StepRow label={t('docAgent.stepRead', language)} state={step === 'reading' ? 'active' : 'done'} />
+              <StepRow label={step === 'analyzing' && elapsed > 2 ? `${t('docAgent.stepAnalyze', language)} · ${tf('docAgent.seconds', language, { n: elapsed })}` : t('docAgent.stepAnalyze', language)} state={step === 'analyzing' ? 'active' : 'todo'} />
             </ol>
-            {step === 'reading' && elapsed >= 10 && <p className="text-xs text-text-secondary">{t('docAgent.longHint', language)}</p>}
+            {elapsed >= 10 && <p className="text-xs text-text-secondary">{t('docAgent.longHint', language)}</p>}
           </div>
         )}
 
@@ -226,10 +222,10 @@ export const DocumentAgentModal: React.FC<{
               </fieldset>
             )}
 
-            <details className="text-sm">
+            {parsed.text && <details className="text-sm">
               <summary className="cursor-pointer text-text-secondary hover:text-text-primary">{t('docAgent.showText', language)}</summary>
               <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-secondary/40 p-3 text-xs">{parsed.text}</pre>
-            </details>
+            </details>}
           </>
         )}
 

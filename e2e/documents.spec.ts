@@ -1,6 +1,6 @@
 import { DRIVE_URL } from '../playwright.config';
 import { MockGoogle, signIn } from './google';
-import { customer, expect, makePdf, mockAI, mockComPDF, seed, stored, test } from './helpers';
+import { customer, expect, makePdf, mockAI, seed, stored, test } from './helpers';
 
 const analysis = { documentType: 'contract', title: '年度合約', summary: '一年期授權。', counterpartyName: 'Name a', counterpartyCompany: 'Company a', counterpartyEmail: 'a@example.com', matchedCustomerId: 'a' };
 
@@ -12,7 +12,6 @@ test.describe('signed in', () => {
     await seed(page, [customer('a')]);
     let prompt = '';
     await page.route('**/api/ai', r => { prompt = JSON.stringify(r.request().postDataJSON() ?? prompt); return r.fulfill({ json: { text: JSON.stringify(analysis) } }); });
-    await page.route('**/api/documents/parse*', r => r.abort());
     const buffer = await makePdf(page, { text: '年度授權合約。甲方：順路物流股份有限公司。乙方：立晴電子有限公司。總金額新台幣五萬元整。' });
 
     await signIn(page);
@@ -83,11 +82,10 @@ test.describe('signed in', () => {
   });
 });
 
-test('a PDF of more than 10 MB is read without uploading it; a large scan is made smaller first', async ({ page }) => {
+test('a PDF of more than 10 MB sends only its text; a scan sends small pictures of its pages', async ({ page }) => {
   await seed(page, [customer('a')]);
   await mockAI(page, analysis);
-  let uploads = 0;
-  page.on('request', r => { if (r.url().includes('/api/documents/parse') && r.method() === 'POST') uploads++; });
+  const asked = () => page.waitForRequest(r => r.url().includes('/api/ai') && r.method() === 'POST');
   await page.goto('/');
   const text = '年度授權合約。甲方：順路物流股份有限公司。乙方：立晴電子有限公司。總金額新台幣五萬元整。';
   await page.getByRole('button', { name: '讀取文件' }).click();
@@ -96,20 +94,22 @@ test('a PDF of more than 10 MB is read without uploading it; a large scan is mad
   // One page of text and several pictures would look like a scan, so the text is on most pages here.
   const large = await makePdf(page, { text, pages: 5, noise: 4 });
   expect(large.length).toBeGreaterThan(10 * 1024 * 1024);
+  let request = asked();
   await input.setInputFiles({ name: 'large.pdf', mimeType: 'application/pdf', buffer: large });
-  await expect(page.locator('#doc-customer')).toBeVisible();
+  expect((await request).postDataJSON().contents[0]).toEqual({ role: 'user', text: expect.stringContaining('順路物流') });
   await expect(page.getByText('共 9 頁')).toBeVisible();
-  expect(uploads).toBe(0);
+  await expect(page.getByText('查看讀到的內容')).toBeVisible();
   expect((await stored(page))[0].interactions).toHaveLength(0);
 
-  await mockComPDF(page, '# 掃描合約');
   await page.getByRole('button', { name: '換一個檔案' }).click();
   const scan = await makePdf(page, { noise: 3 });
   expect(scan.length).toBeGreaterThan(3 * 1024 * 1024);
-  const upload = page.waitForRequest(r => r.url().includes('/api/documents/parse') && r.method() === 'POST');
+  request = asked();
   await input.setInputFiles({ name: 'scan.pdf', mimeType: 'application/pdf', buffer: scan });
-  const sent = Buffer.from((await upload).postDataJSON().dataBase64, 'base64');
-  expect(sent.subarray(0, 5).toString()).toBe('%PDF-');
-  expect(sent.length).toBeLessThanOrEqual(3 * 1024 * 1024);
+  const { images } = (await request).postDataJSON().contents[0];
+  expect(images).toHaveLength(3);
+  expect((await request).postData()!.length).toBeLessThan(4_400_000);
+  for (const i of images) expect([...Buffer.from(i.data, 'base64').subarray(0, 2)]).toEqual([0xff, 0xd8]);
   await expect(page.getByText('共 3 頁')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('查看讀到的內容')).toHaveCount(0);
 });

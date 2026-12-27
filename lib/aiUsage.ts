@@ -3,8 +3,6 @@ import { useSyncExternalStore } from 'react';
 // Today's use of the AI this site provides, as last told by the server. The days are UTC days.
 
 const KEY = 'aicms.ai.usage.v1';
-/** From this many left on, the number shows next to the AI features. */
-export const NEARLY_USED_UP = 5;
 
 export interface AiUsage { day: string; used: number; limit: number }
 

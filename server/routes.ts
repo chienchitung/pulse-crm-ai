@@ -2,7 +2,6 @@ import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { Handler, HttpError, Req, Res, readJson, route, sendJson, queryParams } from './http.js';
 import { ServerConfig, configFromEnv } from './config.js';
 import { ACCESS_CODE_USER, ANONYMOUS_USER, LOCAL_USER, createAdmin, requireUser } from './supabase.js';
-import { MAX_DOCUMENT_BYTES, DOCUMENT_TYPES, checkComPDFTask, signTask, startComPDFTask, verifyTask } from './compdf.js';
 import { GMAIL_SCOPES, getMessageText, getProfileEmail, listMessagesWith, listRecentInbox, refreshAccessToken, revokeToken, sendEmail } from './google.js';
 import { createGoogleSession } from './googleSession.js';
 import { createUsage } from './usage.js';
@@ -11,8 +10,8 @@ import { findCompanies } from './companies.js';
 // All API routes, shared by Vercel functions (api/) and the Vite dev server.
 
 interface AIRequestBody {
-  /** One picture at most, as base64: a business card. */
-  contents: { role: 'user' | 'model'; text: string; image?: { mimeType: string; data: string } }[];
+  /** Pictures as base64: a business card, or the pages of a scanned document. */
+  contents: { role: 'user' | 'model'; text: string; images?: { mimeType: string; data: string }[] }[];
   systemInstruction?: string;
   responseSchema?: unknown;
   stream?: boolean;
@@ -20,7 +19,9 @@ interface AIRequestBody {
 
 const MODEL = 'gemini-3.8-flash';
 const MAX_RETRIES = 3;
-const MAX_AI_BODY_BYTES = 2_500_000;
+const MAX_AI_BODY_BYTES = 4_400_000; // Vercel stops at 4.5 MB
+const MAX_IMAGES = 15;
+const MAX_TEXT = 100_000; // a document of 60,000 characters, with the customer list
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
@@ -69,15 +70,15 @@ export const createRoutes = (config: ServerConfig, fetchImpl: typeof fetch = fet
     if (!Array.isArray(body?.contents) || body.contents.length === 0 || body.contents.length > 60) {
       throw new HttpError(400, 'bad_request');
     }
-    const images = body.contents.flatMap(c => c.image ?? []);
-    if (images.length > 1 || images.some(i => !IMAGE_TYPES.includes(i.mimeType) || typeof i.data !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(i.data))) {
+    const images = body.contents.flatMap(c => c.images ?? []);
+    if (images.length > MAX_IMAGES || images.some(i => !IMAGE_TYPES.includes(i.mimeType) || typeof i.data !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(i.data))) {
       throw new HttpError(400, 'bad_request');
     }
     await takeQuota(req, res, userId);
 
     const request = {
       model: MODEL,
-      contents: body.contents.map(c => ({ role: c.role === 'model' ? 'model' : 'user', parts: [...(c.image ? [{ inlineData: { mimeType: c.image.mimeType, data: c.image.data } }] : []), { text: String(c.text).slice(0, 20000) }] })),
+      contents: body.contents.map(c => ({ role: c.role === 'model' ? 'model' : 'user', parts: [...(c.images ?? []).map(i => ({ inlineData: { mimeType: i.mimeType, data: i.data } })), { text: String(c.text).slice(0, MAX_TEXT) }] })),
       config: {
         ...(body.systemInstruction ? { systemInstruction: String(body.systemInstruction).slice(0, 30000) } : {}),
         ...(body.responseSchema ? { responseMimeType: 'application/json', responseSchema: body.responseSchema as any } : {}),
@@ -194,34 +195,6 @@ export const createRoutes = (config: ServerConfig, fetchImpl: typeof fetch = fet
     },
   });
 
-  const documentParse = route({
-    // Starts turning an uploaded PDF or image into text with ComPDF and returns a signed task
-    // token; GET polls it. The AI analysis runs afterwards through /api/ai.
-    POST: async (req, res) => {
-      const userId = await requireUser(req, config, fetchImpl);
-      if (!config.compdfApiKey) throw new HttpError(501, 'compdf_not_configured');
-      const body = await readJson<{ fileName?: string; contentType?: string; dataBase64?: string }>(req, Math.ceil(MAX_DOCUMENT_BYTES * 1.4) + 2000);
-      const { fileName, contentType, dataBase64 } = body ?? {};
-      if (!fileName || typeof fileName !== 'string' || !contentType || !dataBase64 || typeof dataBase64 !== 'string') {
-        throw new HttpError(400, 'bad_request');
-      }
-      if (!DOCUMENT_TYPES[contentType]) throw new HttpError(415, 'unsupported_document');
-      const bytes = Buffer.from(dataBase64, 'base64');
-      if (bytes.length === 0) throw new HttpError(400, 'bad_request');
-      if (bytes.length > MAX_DOCUMENT_BYTES) throw new HttpError(413, 'payload_too_large');
-      await takeQuota(req, res, userId);
-      const taskId = await startComPDFTask(config, { fileName, contentType, bytes }, fetchImpl).catch(e => { giveBack(res, userId); throw e; });
-      sendJson(res, 200, { task: signTask(config, userId, taskId) });
-    },
-    GET: async (req, res) => {
-      const userId = await requireUser(req, config, fetchImpl);
-      if (!config.compdfApiKey) throw new HttpError(501, 'compdf_not_configured');
-      const taskId = verifyTask(config, userId, queryParams(req).get('task') ?? '');
-      const result = await checkComPDFTask(config, taskId, fetchImpl);
-      sendJson(res, 200, result ? { status: 'done', ...result } : { status: 'processing' });
-    },
-  });
-
   const company = route({
     GET: async (req, res) => {
       await requireUser(req, config, fetchImpl);
@@ -238,7 +211,6 @@ export const createRoutes = (config: ServerConfig, fetchImpl: typeof fetch = fet
   return {
     '/api/ai': route({ POST: aiHandler, GET: aiUsage }),
     '/api/company': company,
-    '/api/documents/parse': documentParse,
     '/api/google/session': createGoogleSession(config, fetchImpl),
     '/api/google/connect': googleConnect,
     '/api/gmail/messages': gmailMessages,

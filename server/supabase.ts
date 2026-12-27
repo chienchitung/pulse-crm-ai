@@ -23,7 +23,7 @@ const userCache = new Map<string, { id: string; expires: number }>();
 export const requireUser = async (req: Req, config: ServerConfig, fetchImpl: typeof fetch = fetch): Promise<string> => {
   if (!config.supabaseUrl || !config.supabaseAnonKey) {
     if (config.allowLocalMode) return LOCAL_USER;
-    // APP_ACCESS_CODE or Google sign-in keeps strangers from spending the Gemini and ComPDF keys
+    // APP_ACCESS_CODE or Google sign-in keeps strangers from spending the Gemini key
     // behind this public URL. With neither, the API is open, limited only by AI_DAILY_LIMIT.
     if (config.appAccessCode) {
       const given = String(req.headers['x-access-code'] ?? '').trim();

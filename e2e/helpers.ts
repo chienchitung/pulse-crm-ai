@@ -53,16 +53,6 @@ export const makePdf = async (page: Page, { text = '', pages = 1, noise = 0 }: {
   }
 };
 
-/** ComPDF answers "processing" once, then returns the text. */
-export const mockComPDF = async (page: Page, text: string) => {
-  let polls = 0;
-  await page.route('**/api/documents/parse*', r => r.fulfill({
-    json: r.request().method() === 'POST' ? { task: 'signed' }
-      : polls++ === 0 ? { status: 'processing' }
-      : { status: 'done', text, truncated: false, pages: null, taskId: 't' },
-  }));
-};
-
 /** Fails any test in which the page throws, and keeps tests off the network (exchange rates). */
 export const test = base.extend<{ guard: void }>({
   guard: [async ({ page }, use) => {
