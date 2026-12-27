@@ -89,3 +89,7 @@ npm run dev                  # http://localhost:3000（/api 由 Vite 伺服器�
 | `npm run check` | lint + 型別檢查 + 測試 + 建置（CI 同樣執行） |
 | `npm test` | 單元測試（含以 PGlite 驗證資料庫 RLS） |
 | `npm run test:e2e` | 瀏覽器測試（AI、ComPDF、Supabase 皆為模擬，不需金鑰）；第一次先執行 `npx playwright install chromium` |
+
+## 授權
+
+程式碼採用 [MIT 授權](LICENSE)：任何人都可以使用、修改和商用，只需保留版權與授權聲明。服務條款頁的文字改寫自 Basecamp，另依 CC BY 4.0 授權。

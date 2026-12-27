@@ -230,11 +230,13 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                             </select>
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-text-secondary">{t('filters.lastContact', language)}</label>
-                            <div className="flex items-center gap-2 mt-1">
-                                <input type="date" value={lastContactStart} onChange={e => setLastContactStart(e.target.value)} className="input" />
-                                <span className="text-text-secondary text-sm">-</span>
-                                <input type="date" value={lastContactEnd} onChange={e => setLastContactEnd(e.target.value)} min={lastContactStart} className="input" />
+                            <span className="text-xs font-medium text-text-secondary">{t('filters.lastContact', language)}</span>
+                            {/* Two date fields side by side are wider than the list. */}
+                            <div className="grid grid-cols-[auto,minmax(0,1fr)] items-center gap-x-3 gap-y-2 mt-1 text-xs text-text-secondary">
+                                <label htmlFor="contact-from">{t('filters.from', language)}</label>
+                                <input id="contact-from" type="date" value={lastContactStart} onChange={e => setLastContactStart(e.target.value)} className="input text-text-primary" />
+                                <label htmlFor="contact-to">{t('filters.to', language)}</label>
+                                <input id="contact-to" type="date" value={lastContactEnd} onChange={e => setLastContactEnd(e.target.value)} min={lastContactStart} className="input text-text-primary" />
                             </div>
                         </div>
                         <div>

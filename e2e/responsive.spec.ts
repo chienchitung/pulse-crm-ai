@@ -39,6 +39,9 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       await expect(page.getByRole('main').getByRole('button').first()).toBeVisible();
       expect(await problems(page)).toEqual([]);
     }
+    await page.getByRole('button', { name: '進階篩選' }).click();
+    expect(await problems(page)).toEqual([]);
+    await page.getByRole('button', { name: '進階篩選' }).click();
     await page.getByRole('button', { name: /張家豪/ }).click();
     await page.getByRole('button', { name: '編輯客戶' }).click();
     await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 0.99 });
