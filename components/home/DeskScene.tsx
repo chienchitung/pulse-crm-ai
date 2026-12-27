@@ -26,28 +26,20 @@ const HOLD_MS = 3000;
 /** Two steps for each slip: read it, then file what was found. */
 const LAST = 8;
 
-/** Slips from a messy desk are read one by one, and what needs doing moves into one list. Repeats while it is on screen. */
+/** Slips from a messy desk are read one by one, and what needs doing moves into one list. Plays by itself, over and over. */
 export const DeskScene: React.FC<{ language: Language; still: boolean }> = ({ language, still }) => {
   const slips = SLIPS[language];
   const [step, setStep] = useState(0);
-  const [visible, setVisible] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const flyer = useRef<HTMLSpanElement>(null);
   const at = still ? LAST : step;
   const reading = at % 2 ? (at - 1) / 2 : -1;
-  const running = visible && !still;
 
   useEffect(() => {
-    const seen = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.2 });
-    if (stage.current) seen.observe(stage.current);
-    return () => seen.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!running) return;
-    const timer = setTimeout(() => setStep(s => (s < LAST ? s + 1 : 0)), step === LAST ? HOLD_MS : step === 0 ? 1900 : step % 2 ? READ_MS : FILE_MS);
+    if (still) return;
+    const timer = setTimeout(() => setStep(s => (s < LAST ? s + 1 : 0)), step === LAST ? HOLD_MS : step === 0 ? 1650 : step % 2 ? READ_MS : FILE_MS);
     return () => clearTimeout(timer);
-  }, [running, step]);
+  }, [still, step]);
 
   // The highlighted words travel from the slip to their line in the list.
   useLayoutEffect(() => {
