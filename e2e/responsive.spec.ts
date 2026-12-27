@@ -1,4 +1,5 @@
 import { devices, Page } from '@playwright/test';
+import { exampleCustomers } from './examples';
 import { customer, expect, fakeSpeech, openView, say, seed, test } from './helpers';
 
 // Real phone behaviour: touch, and the layout width of the device.
@@ -28,6 +29,7 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
   test(`every page fits a ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seed(page, exampleCustomers());
     await page.goto('/');
     const tab = (label: RegExp) => page.locator('nav').getByRole('button', { name: label }).filter({ visible: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('今日工作台');
@@ -54,6 +56,7 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
 
 test('on a phone the assistant covers the screen, and Back returns to the list', async ({ page }) => {
   await page.setViewportSize(devices['iPhone 13'].viewport);
+  await seed(page, exampleCustomers());
   await page.goto('/');
   await page.locator('nav').getByRole('button', { name: '客戶' }).filter({ visible: true }).click();
   await page.getByRole('button', { name: /張家豪/ }).click();

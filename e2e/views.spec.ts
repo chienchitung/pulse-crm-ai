@@ -1,12 +1,14 @@
 import { CustomerStatus } from '../types';
 import AxeBuilder from '@axe-core/playwright';
-import { customer, expect, openView, seed, test } from './helpers';
+import { exampleCustomers } from './examples';
+import { customer, expect, openView, seed, stored, test } from './helpers';
 
-// Every main view with the demo data: accessibility rules, and nothing wider than the screen.
+// Every main view with example customers: accessibility rules, and nothing wider than the screen.
 for (const [device, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
   for (const view of ['today', 'customers', 'calendar', 'dashboard'] as const) {
     test(`${view} on ${device} is accessible and fits the screen`, async ({ page }) => {
       await page.setViewportSize(viewport);
+      await seed(page, exampleCustomers());
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await openView(page, view);
       await expect(page.locator('#main-content')).toBeVisible();
@@ -20,6 +22,7 @@ for (const [device, viewport] of [['desktop', { width: 1440, height: 900 }], ['p
 
 test('the AI assistant opens as a drawer on laptop widths and closes with Esc', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
+  await seed(page, exampleCustomers());
   await openView(page, 'customers');
   await page.getByRole('button', { name: 'AI 助理' }).click();
   const drawer = page.getByRole('complementary', { name: 'AI 助理' });
@@ -30,6 +33,7 @@ test('the AI assistant opens as a drawer on laptop widths and closes with Esc', 
 
 test('offers a reload when a view can no longer be downloaded', async ({ page }) => {
   await page.route('**/components/AnalyticsDashboard.tsx*', r => r.abort());
+  await seed(page, exampleCustomers());
   await openView(page, 'dashboard');
   await expect(page.getByRole('alert')).toContainText('重新載入');
   await page.keyboard.press('1');
@@ -38,6 +42,7 @@ test('offers a reload when a view can no longer be downloaded', async ({ page })
 
 test('a phone can reach the new-customer form and document reading from the + button', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, exampleCustomers());
   await page.goto('/');
   for (const name of ['新增客戶', '讀取文件']) {
     await page.getByRole('button', { name: '新增', exact: true }).click();
@@ -60,4 +65,16 @@ test('the expected sales explain themselves with the user\'s own numbers', async
     await expect(help).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Escape');
   }
+});
+
+test('starts empty, and examples from an earlier version can be cleared without touching other customers', async ({ page, context }) => {
+  await openView(page, 'today');
+  await expect(page.getByRole('main').getByRole('button')).toHaveText(['新增您的第一位客戶']);
+  expect(await stored(page)).toEqual([]);
+  const later = await context.newPage();
+  await seed(later, [customer('demo-1'), customer('mine')]);
+  await openView(later, 'today');
+  await later.getByRole('status').getByRole('button', { name: '清除' }).click();
+  await expect.poll(async () => (await stored(later)).map(c => c.id)).toEqual(['mine']);
+  await expect(later.getByText('位示範客戶。').first()).toContainText('已移除');
 });

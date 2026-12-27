@@ -22,7 +22,6 @@ const make = (id: string, over: Partial<Customer> = {}): Customer => ({
 const doc = (over: Partial<DocumentAnalysis>): DocumentAnalysis => ({
   documentType: 'quote', title: 'Q', summary: 'S', counterpartyName: 'K', counterpartyCompany: 'K', counterpartyEmail: '', matchedCustomerId: '', ...over,
 });
-const demo = [make('demo')];
 
 describe('currencies read by AI', () => {
   it('maps common names, and refuses unsupported or ambiguous ones', () => {
@@ -40,7 +39,7 @@ describe('currencies read by AI', () => {
     expect([saved.dealValue, saved.dealCurrency]).toEqual([100, 'TWD']);
     expect(prefillFromDocument(cny, '2026-12-25').dealValue).toBeUndefined();
     store.set(KEY, JSON.stringify([saved, make('b')]));
-    expect(loadCustomers(demo).map(x => x.id)).toEqual(['a', 'b']);
+    expect(loadCustomers().map(x => x.id)).toEqual(['a', 'b']);
   });
 
   it('notices a currency change even when the number is the same', () => {
@@ -51,7 +50,7 @@ describe('currencies read by AI', () => {
 describe('loading saved customers', () => {
   it('repairs a record an older version saved with an unsupported currency, keeping the amount as a note', () => {
     store.set(KEY, JSON.stringify([make('a', { dealCurrency: 'BRL', dealValue: 38000 }), make('b')]));
-    const [a, b] = loadCustomers(demo);
+    const [a, b] = loadCustomers();
     expect(a.dealValue).toBeUndefined();
     expect(a.interactions[0].summary).toBe('BRL 38000');
     expect(b.id).toBe('b');
@@ -61,14 +60,14 @@ describe('loading saved customers', () => {
   it('keeps the good records and a copy of the original when one cannot be read', () => {
     const raw = JSON.stringify([make('a'), { id: 'broken' }, null]);
     store.set(KEY, raw);
-    expect(loadCustomers(demo).map(c => c.id)).toEqual(['a']);
+    expect(loadCustomers().map(c => c.id)).toEqual(['a']);
     expect(takeUnreadableData()).toBe(raw);
     expect(store.get('aicms.customers.unreadable.v1')).toBe(raw);
   });
 
   it('keeps a copy when the stored text is not JSON at all', () => {
     store.set(KEY, '[{"id":');
-    expect(loadCustomers(demo)).toBe(demo);
+    expect(loadCustomers()).toEqual([]);
     expect(store.get('aicms.customers.unreadable.v1')).toBe('[{"id":');
   });
 

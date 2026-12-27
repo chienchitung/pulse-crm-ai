@@ -16,8 +16,8 @@ const SAVE_DEBOUNCE_MS = 600;
  * - Cloud mode: loaded from Supabase for the signed-in user; edits are diffed
  *   and written back (debounced), with a per-user cache for instant startup.
  */
-export const useCustomerStore = (userId: string | null, localFallback: () => Customer[]) => {
-  const [customers, setCustomers] = useState<Customer[]>(() => (isCloud ? [] : loadCustomers(localFallback())));
+export const useCustomerStore = (userId: string | null) => {
+  const [customers, setCustomers] = useState<Customer[]>(() => (isCloud ? [] : loadCustomers()));
   const [status, setStatus] = useState<SyncStatus>(isCloud ? 'loading' : 'local');
   const [loaded, setLoaded] = useState(!isCloud);
   const synced = useRef<Snapshot>(new Map());

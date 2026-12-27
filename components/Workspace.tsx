@@ -31,7 +31,7 @@ import { t, tf } from '../localization';
 import { generateId } from '../lib/ids';
 import { todayISO } from '../lib/dates';
 import { buildWorkList } from '../lib/insights';
-import { createDemoCustomers, isDemoCustomer } from '../data/demo';
+import { isDemoCustomer } from '../lib/demo';
 import { Prefs, exportJSON, exportCSV, downloadFile, parseCustomers, takeUnreadableData } from '../lib/storage';
 import { CurrencyMenu } from './Currency';
 import { MeetingDraft, MeetingModal, MeetingOutcomeModal } from './calendar/MeetingModal';
@@ -44,7 +44,6 @@ const CalendarPage = lazy(() => import('./calendar/CalendarPage'));
 const SettingsPage = lazy(() => import('./SettingsPage'));
 const ImportCsvModal = lazy(() => import('./ImportCsvModal'));
 
-const DEMO_BANNER_KEY = 'aicms.demoBannerHidden';
 
 const ViewSkeleton = () => (
   <div className="space-y-3 max-w-5xl mx-auto" aria-busy="true">
@@ -78,7 +77,7 @@ interface WorkspaceProps {
 /** Owns the customer data. With Google sign-in set up, nothing but the sign-in page shows until the user is signed in. */
 export const Workspace: React.FC<WorkspaceProps> = props => {
   const { prefs: { language }, updatePrefs, userId } = props;
-  const store = useCustomerStore(userId, () => createDemoCustomers(language));
+  const store = useCustomerStore(userId);
   const drive = useDriveSync(store.customers, store.setCustomers); // after the store: it relies on the store's effects running first
   const driveActions = useDriveActions(drive, language);
   // Signing out leads to the home page, at its own address.
@@ -306,23 +305,10 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   const openFromBoard = (id: string) => { setBoardCustomerId(id); openCustomer(id); };
   const backToBoard = () => { setBoardCustomerId(null); updatePrefs({ viewMode: 'kanban' }); };
 
-  const loadDemo = () => { dismissDemoBanner(false); setCustomers(prev => [...createDemoCustomers(language), ...prev]); };
-
-  // Demo customers are clearly marked and can be removed in one step, keeping the user's own data.
+  // Examples from an earlier version can be removed in one step, keeping the user's own data.
   const demoCount = customers.filter(isDemoCustomer).length;
-  const [demoBannerHidden, setDemoBannerHidden] = useState(() => { try { return localStorage.getItem(DEMO_BANNER_KEY) === '1'; } catch { return false; } });
-  const dismissDemoBanner = (hidden: boolean) => {
-    setDemoBannerHidden(hidden);
-    try { if (hidden) localStorage.setItem(DEMO_BANNER_KEY, '1'); else localStorage.removeItem(DEMO_BANNER_KEY); } catch { /* storage unavailable */ }
-  };
   const clearDemo = () => {
     changeWithUndo(customers.filter(c => !isDemoCustomer(c)), tf('demo.cleared', language, { n: demoCount }));
-    setSelectedCustomerId(null);
-  };
-
-  const resetDemo = async () => {
-    if (!(await confirm(t('data.confirmReset', language), { danger: true }))) return;
-    changeWithUndo(createDemoCustomers(language), t('data.resetDemo', language));
     setSelectedCustomerId(null);
   };
 
@@ -340,7 +326,6 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     { label: t('data.exportCsv', language), onClick: () => downloadFile(`customers-${stamp()}.csv`, exportCSV(customers), 'text/csv;charset=utf-8') },
     { label: t('data.importCsv', language), onClick: () => setIsImportCsvOpen(true) },
     { label: t('data.importJson', language), onClick: () => fileInput.current?.click() },
-    { label: t('data.resetDemo', language), onClick: resetDemo, danger: true },
   ];
 
   const anyModalOpen = isCustomerModalOpen || isCaptureOpen || isScanOpen || docAgentFor !== undefined || !!meetingDraft || !!outcomeFor || !!closePrompt || !!completeId || isShortcutsOpen || isSearchOpen || isImportCsvOpen;
@@ -486,11 +471,10 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         </header>
 
         <DriveBanner drive={drive} actions={driveActions} language={language} />
-        {demoCount > 0 && !demoBannerHidden && store.loaded && !settingsSection && mainView === 'today' && (
+        {demoCount > 0 && store.loaded && !settingsSection && mainView === 'today' && (
           <div className="border-b border-border bg-secondary px-4 md:px-8 py-1 flex items-center gap-x-1 text-[13px]" role="status">
             <span className="flex-grow min-w-0">{tf('demo.banner', language, { n: demoCount })}</span>
             <button onClick={clearDemo} className="btn btn-ghost btn-sm text-text-primary underline underline-offset-4">{t('demo.clear', language)}</button>
-            <button onClick={() => dismissDemoBanner(true)} className="btn btn-ghost btn-sm -mr-2">{t('demo.keep', language)}</button>
           </div>
         )}
         {legacy.length > 0 && store.loaded && (
@@ -507,7 +491,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
             {settingsSection ? <SettingsPage section={settingsSection} onSection={setSettingsSection} language={language} theme={theme} userEmail={userEmail} drive={drive} driveActions={driveActions} onLanguage={language => updatePrefs({ language })} onTheme={theme => updatePrefs({ theme })} dueReminders={prefs.dueReminders} onDueReminders={on => updatePrefs({ dueReminders: on })} dataItems={dataItems} onBack={() => setSettingsSection(null)} /> : !store.loaded ? (
               <ViewSkeleton />
             ) : customers.length === 0 ? (
-              <WelcomeScreen onOpenAddCustomerModal={openAddModal} onLoadDemo={loadDemo} language={language} />
+              <WelcomeScreen onOpenAddCustomerModal={openAddModal} language={language} />
             ) : (<>
             {mainView === 'today' && (
               <TodayView

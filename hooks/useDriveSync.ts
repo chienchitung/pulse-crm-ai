@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Customer } from '../types';
-import { isDemoCustomer } from '../data/demo';
+import { isDemoCustomer } from '../lib/demo';
 import { DriveError, DriveProblem, driveClient } from '../lib/drive';
 import { DriveBase, syncWithDrive } from '../lib/driveSync';
 import { mergeRemote, snapshotOf } from '../lib/sync';
