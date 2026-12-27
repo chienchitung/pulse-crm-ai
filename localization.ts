@@ -124,7 +124,7 @@ export const translations = {
         },
         todo: {
             title: 'To do', add: 'Add to-do', edit: 'To-do', none: 'Nothing to do yet.', needDescription: 'Say what is to be done.', undatedNote: 'Without a date it is listed on Today under “No date”, and not in the calendar.',
-            openCustomer: 'Open customer', delete: 'Delete to-do', deleted: 'To-do deleted.', snoozed: 'Moved to {date}.', setDate: 'Set date',
+            openCustomer: 'Open customer', delete: 'Delete to-do', deleted: 'To-do deleted.', snoozed: 'Moved to {date}.', setDate: 'Set date', more: '{n} more',
         },
         picker: { hint: 'Type a name or company', createNamed: 'Add “{name}” as a customer' },
         nextActionCard: { complete: 'Mark done', snooze: 'Snooze 1 day', snoozeWeek: 'Snooze 1 week', edit: 'Edit', overdueBy: 'Overdue by {n} days', dueTodayLabel: 'Due today' },
@@ -359,7 +359,8 @@ export const translations = {
             trashFailed: 'The files on Google Drive could not be moved.', saveFailed: 'The entry is saved, but the document could not be saved to Google Drive.',
         },
         interactionEdit: { confirmDelete: 'Delete this interaction?', edit: 'Edit interaction', delete: 'Delete interaction', deleted: 'Interaction deleted.', actions: 'Actions' },
-        followUp: { title: 'Logged. What is the next step?', already: 'Already to do: {list}. Picking a date adds another one.', tomorrow: 'Tomorrow', in3: 'In 3 days', nextWeek: 'Next week', in2w: 'In 2 weeks', skip: 'Skip' },
+        entry: { more: 'Show all', original: 'Show original', less: 'Show less' },
+        followUp: { title: 'Logged. What is the next step?', already: 'Already {n} to do: {first}', summarizing: 'Saved. Writing a summary…', noSummary: 'Kept in full, without a summary. {reason}', tomorrow: 'Tomorrow', in3: 'In 3 days', nextWeek: 'Next week', in2w: 'In 2 weeks', skip: 'Skip' },
         forecast: {
             how: 'How is this worked out?', explain: 'Not every open deal will be won, so each one counts only in part. The further along the deal is, the more of it counts.',
             amount: 'Open deals', chance: 'Chance', counted: 'Counts as', note: 'The chances are fixed estimates, not based on your own record. This is a guide, not guaranteed income.',
@@ -497,7 +498,7 @@ export const translations = {
         },
         todo: {
             title: '待辦事項', add: '新增待辦', edit: '待辦', none: '還沒有待辦。', needDescription: '請填寫要做什麼。', undatedNote: '沒有日期的待辦會列在今日工作台的「未排日期」，不會出現在行事曆。',
-            openCustomer: '開啟客戶頁', delete: '刪除待辦', deleted: '已刪除待辦。', snoozed: '已延後到 {date}。', setDate: '排日期',
+            openCustomer: '開啟客戶頁', delete: '刪除待辦', deleted: '已刪除待辦。', snoozed: '已延後到 {date}。', setDate: '排日期', more: '還有 {n} 件',
         },
         picker: { hint: '輸入姓名或公司', createNamed: '新增客戶「{name}」' },
         nextActionCard: { complete: '標記完成', snooze: '延後 1 天', snoozeWeek: '延後 1 週', edit: '編輯', overdueBy: '已逾期 {n} 天', dueTodayLabel: '今天到期' },
@@ -732,7 +733,8 @@ export const translations = {
             trashFailed: 'Google Drive 裡的檔案沒有移動成功。', saveFailed: '記錄已儲存，但文件無法存到 Google Drive。',
         },
         interactionEdit: { confirmDelete: '確定刪除這筆互動記錄？', edit: '編輯互動', delete: '刪除互動', deleted: '已刪除互動記錄。', actions: '操作' },
-        followUp: { title: '已記錄。下一步要做什麼？', already: '已有待辦：{list}。選日期會另外新增一件。', tomorrow: '明天', in3: '3 天後', nextWeek: '下週', in2w: '2 週後', skip: '略過' },
+        entry: { more: '顯示全文', original: '看原文', less: '收起' },
+        followUp: { title: '已記錄。下一步要做什麼？', already: '已有 {n} 件待辦：{first}', summarizing: '已存好，正在整理成摘要…', noSummary: '沒有做成摘要，已保留全文。{reason}', tomorrow: '明天', in3: '3 天後', nextWeek: '下週', in2w: '2 週後', skip: '略過' },
         forecast: {
             how: '怎麼算？', explain: '進行中的案子不會每一件都成交，所以金額只算一部分。談得越後面，算進來的比例越高。',
             amount: '進行中金額', chance: '成交機率', counted: '算進來', note: '成交機率是固定的估計值，不是依你過去的成績算的。這個數字只供參考，不是保證收入。',

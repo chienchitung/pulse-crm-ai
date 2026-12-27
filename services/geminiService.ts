@@ -321,7 +321,11 @@ export interface OrganizedNotes {
 
 export const organizeMeetingNotes = async (customer: Customer, notes: string, language: Language): Promise<OrganizedNotes> => {
   const result = await generateJson<OrganizedNotes>(
-    `Turn these rough notes from my latest interaction into a clean interaction log entry. Also suggest the next action (with a due date on or after today) if one is implied, and list any NEW pain points or competitors not already in the profile.
+    `Turn these rough notes from my latest interaction into a clean interaction log entry.
+The notes may be dictated: drop filler and repetition, and do not repeat obvious recognition errors.
+summary: at most 2 short sentences, about 60 Chinese characters or 35 English words in all. Say what was discussed or agreed first. Keep the names, amounts and dates that matter. Use only what the notes say; do not add advice.
+nextActionDescription: the first thing I have to do next, if one is implied, in a few words (under 20 Chinese characters or 10 English words) without the date. Put its date, on or after today, in nextActionDueDate.
+Also list any NEW pain points or competitors not already in the profile.
 
 Notes:
 ${notes}`,

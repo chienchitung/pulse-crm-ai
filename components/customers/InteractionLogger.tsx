@@ -2,7 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Customer, Interaction, InteractionType, NextAction } from '../../types';
 import { t, tf, translateInteractionType } from '../../localization';
 import { organizeMeetingNotes, OrganizedNotes } from '../../services/geminiService';
-import { todayISO, addDays } from '../../lib/dates';
+import { todayISO, addDays, daysBetween } from '../../lib/dates';
 import { isOpen } from '../../lib/insights';
 import { todosOf } from '../../lib/todos';
 import { friendlyDate } from '../../lib/format';
@@ -11,13 +11,17 @@ import { aiErrorMessage } from '../Dialogs';
 import { SpeechWave } from '../SpeechWave';
 import { CalendarIcon, MicrophoneIcon, PauseIcon, CheckIcon } from '../icons';
 
+/** Speech longer than this, about three lines on a phone, is logged as a summary. */
+const LONG_SPEECH = 60;
+
 export const InteractionLogger: React.FC<{ 
     customer: Customer; 
-    onAddInteraction: (customerId: string, interaction: Omit<Interaction, 'id'>) => void;
+    onAddInteraction: (customerId: string, interaction: Omit<Interaction, 'id'>) => string;
+    onSummarize: (customerId: string, interactionId: string, original: string, summary: string) => void;
     onUpdateCustomer: (customerId: string, updatedData: Partial<Omit<Customer, 'id'>>) => void;
     onAddTodo: (customerId: string, todo: NextAction) => void;
     language: 'en' | 'zh'; 
-}> = ({ customer, onAddInteraction, onUpdateCustomer, onAddTodo, language }) => {
+}> = ({ customer, onAddInteraction, onSummarize, onUpdateCustomer, onAddTodo, language }) => {
   const [summary, setSummary] = useState('');
   const [type, setType] = useState<InteractionType>(InteractionType.NOTE);
   const [organizing, setOrganizing] = useState(false);
@@ -31,6 +35,14 @@ export const InteractionLogger: React.FC<{
   // What the entry would be if it were logged now, including the words still being recognised.
   const draft = joinSpeech(summary, heard).trim();
   const [logged, setLogged] = useState('');
+  const [summarizing, setSummarizing] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  /** The due date that was mentioned in the entry. */
+  const [saidDate, setSaidDate] = useState<string | undefined>();
+  const spoken = useRef(false);
+  if (listening) spoken.current = true;
+  /** The entry the box asks about; a summary that comes later belongs to an earlier one. */
+  const asking = useRef('');
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   // The field grows with its text. While speaking, the newest words stay in view.
   useLayoutEffect(() => {
@@ -49,23 +61,55 @@ export const InteractionLogger: React.FC<{
     setAiResult(null);
     setAiError(null);
     setAskNext(false);
+    asking.current = '';
+    spoken.current = false;
     cancelDictation();
   }, [customer.id, cancelDictation]);
 
-  const log = (text: string, interactionType: InteractionType, promptNext = true) => {
-    onAddInteraction(customer.id, { type: interactionType, summary: text, date: todayISO() });
+  const defaultNext = tf('todayView.defaultAction', language, { name: customer.name });
+  const log = (text: string, interactionType: InteractionType, promptNext = true, original?: string) => {
+    const id = onAddInteraction(customer.id, { type: interactionType, summary: text, date: todayISO(), ...(original && original !== text ? { original } : {}) });
+    asking.current = id;
+    setSummarizing(false);
+    setSummaryError(null);
+    setSaidDate(undefined);
     if (promptNext && isOpen(customer)) {
       setLogged(text);
-      setNextDesc(tf('todayView.defaultAction', language, { name: customer.name }));
+      setNextDesc(defaultNext);
       setAskNext(true);
+    }
+    return id;
+  };
+
+  /** The entry is already saved as it was said, so nothing is lost if this fails. */
+  const summarize = async (id: string, original: string) => {
+    setSummarizing(true);
+    try {
+      const notes = await organizeMeetingNotes(customer, original, language);
+      const short = notes.summary?.trim();
+      if (short && short.length < original.length) onSummarize(customer.id, id, original, short);
+      if (asking.current !== id) return;
+      if (short && short.length < original.length) setLogged(short);
+      if (notes.nextActionDescription) {
+        const said = notes.nextActionDescription;
+        setNextDesc(now => (now === defaultNext ? said : now));
+        if (notes.nextActionDueDate && notes.nextActionDueDate >= todayISO()) setSaidDate(notes.nextActionDueDate);
+      }
+    } catch (err) {
+      if (asking.current === id) setSummaryError(aiErrorMessage(err, language));
+    } finally {
+      if (asking.current === id) setSummarizing(false);
     }
   };
 
   const waiting = todosOf(customer);
   const setFollowUp = (days: number) => {
-    onAddTodo(customer.id, { description: nextDesc.trim() || tf('todayView.defaultAction', language, { name: customer.name }), dueDate: addDays(todayISO(), days) });
+    onAddTodo(customer.id, { description: nextDesc.trim() || defaultNext, dueDate: addDays(todayISO(), days) });
     setAskNext(false);
   };
+  const saidDays = saidDate ? daysBetween(todayISO(), saidDate) : undefined;
+  const choices: { days: number; label: string }[] = ([[1, 'followUp.tomorrow'], [3, 'followUp.in3'], [7, 'followUp.nextWeek'], [14, 'followUp.in2w']] as const).map(([days, key]) => ({ days, label: t(key, language) }));
+  if (saidDate && saidDays !== undefined && !choices.some(c => c.days === saidDays)) choices.unshift({ days: saidDays, label: friendlyDate(saidDate, language) });
 
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -73,7 +117,9 @@ export const InteractionLogger: React.FC<{
     cancelDictation();
     // On a phone the keyboard would stay open over the entry that was just added.
     if (matchMedia('(pointer: coarse)').matches) fieldRef.current?.blur();
-    log(draft, type);
+    const id = log(draft, type);
+    if (spoken.current && draft.length > LONG_SPEECH) void summarize(id, draft);
+    spoken.current = false;
     setSummary('');
     setType(InteractionType.NOTE);
     setAiResult(null);
@@ -97,7 +143,8 @@ export const InteractionLogger: React.FC<{
 
   const applyAll = () => {
     if (!aiResult) return;
-    log(aiResult.summary, aiResult.type, !aiResult.nextActionDescription);
+    log(aiResult.summary, aiResult.type, !aiResult.nextActionDescription, summary.trim());
+    spoken.current = false;
     if (aiResult.nextActionDescription) {
       onAddTodo(customer.id, { description: aiResult.nextActionDescription, dueDate: aiResult.nextActionDueDate || addDays(todayISO(), 3) });
     }
@@ -137,12 +184,13 @@ export const InteractionLogger: React.FC<{
         <div role="group" aria-label={t('followUp.title', language)} className="mx-3 mb-3 p-3 rounded-md border border-primary/30 bg-primary/5 space-y-2 animate-fade-in"
           onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setAskNext(false); } }}>
           <p className="text-sm font-medium flex items-center gap-1.5"><CheckIcon className="w-4 h-4 text-primary" />{t('followUp.title', language)}</p>
-          <p className="text-[13px] text-text-secondary line-clamp-2 break-words">{logged}</p>
-          {waiting.length > 0 && <p className="text-[13px] text-text-secondary break-words">{tf('followUp.already', language, { list: waiting.map(a => `${a.description}${a.dueDate ? `（${friendlyDate(a.dueDate, language)}）` : ''}`).join('、') })}</p>}
+          <p role="status" className="text-[13px] text-text-secondary line-clamp-3 break-words">{summarizing ? t('followUp.summarizing', language) : logged}</p>
+          {summaryError && <p className="text-[13px] text-text-secondary">{tf('followUp.noSummary', language, { reason: summaryError })}</p>}
+          {waiting.length > 0 && <p className="text-[13px] text-text-secondary truncate">{tf('followUp.already', language, { n: waiting.length, first: `${waiting[0].dueDate ? `${friendlyDate(waiting[0].dueDate, language)} ` : ''}${waiting[0].description}` })}</p>}
           <input value={nextDesc} onChange={e => setNextDesc(e.target.value)} aria-label={t('nextAction', language)} className="input" />
           <div className="flex flex-wrap gap-1.5">
-            {([[1, 'followUp.tomorrow'], [3, 'followUp.in3'], [7, 'followUp.nextWeek'], [14, 'followUp.in2w']] as const).map(([days, key]) => (
-              <button key={days} type="button" onClick={() => setFollowUp(days)} className="btn btn-sm btn-secondary">{t(key, language)}</button>
+            {choices.map(({ days, label }) => (
+              <button key={days} type="button" onClick={() => setFollowUp(days)} className={`btn btn-sm ${days === saidDays ? 'btn-primary' : 'btn-secondary'}`}>{label}</button>
             ))}
             <button type="button" onClick={() => setAskNext(false)} className="btn btn-sm btn-ghost ml-auto">{t('followUp.skip', language)}</button>
           </div>
@@ -162,7 +210,7 @@ export const InteractionLogger: React.FC<{
           {!!aiResult.newCompetitors?.length && <p><span className="text-text-secondary">{t('knownCompetitors', language)}:</span> {aiResult.newCompetitors.join('、')}</p>}
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={applyAll} className="btn btn-sm btn-primary">{t('logger.saveAll', language)}</button>
-            <button type="button" onClick={() => { setSummary(aiResult.summary); setType(aiResult.type); setAiResult(null); }} className="btn btn-sm btn-secondary">{t('logger.applySummary', language)}</button>
+            <button type="button" onClick={() => { setSummary(aiResult.summary); spoken.current = false; setType(aiResult.type); setAiResult(null); }} className="btn btn-sm btn-secondary">{t('logger.applySummary', language)}</button>
             <button type="button" onClick={() => setAiResult(null)} className="btn btn-sm btn-ghost">{t('modal.cancel', language)}</button>
           </div>
         </div>

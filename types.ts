@@ -26,6 +26,7 @@ export interface Interaction {
   type: InteractionType;
   date: string; // Stored as 'YYYY-MM-DD'
   summary: string;
+  original?: string; // What was said or typed, when the summary was made from it
   source?: 'gmail';
   externalId?: string; // e.g. Gmail message id, used to avoid logging the same email twice
   file?: DriveLink; // The document this entry is about

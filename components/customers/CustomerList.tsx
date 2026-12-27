@@ -23,7 +23,7 @@ export interface CustomerDashboardProps {
   customers: Customer[];
   selectedCustomer: Customer | null;
   onSelectCustomer: (id: string | null) => void;
-  onAddInteraction: (customerId: string, interaction: Omit<Interaction, 'id'>) => void;
+  onAddInteraction: (customerId: string, interaction: Omit<Interaction, 'id'>) => string;
   onUpdateCustomer: (customerId: string, updatedData: Partial<Omit<Customer, 'id'>>) => void;
   onMoveCustomer: (draggedId: string, newStatus: CustomerStatus, newIndex: number) => void;
   onOpenAddCustomerModal: (status?: CustomerStatus) => void;
@@ -39,6 +39,7 @@ export interface CustomerDashboardProps {
   onDeleteCustomers: (ids: string[]) => void;
   onBulkUpdate: (ids: string[], patch: { status?: CustomerStatus; followUpDays?: number }) => void;
   onUpdateInteraction: (customerId: string, interactionId: string, patch: Partial<Omit<Interaction, 'id'>>) => void;
+  onSummarize: (customerId: string, interactionId: string, original: string, summary: string) => void;
   onDeleteInteraction: (customerId: string, interactionId: string) => void;
   onReadDocument: (customerId: string) => void;
   openRecord: OpenRecord | null;
@@ -70,6 +71,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
   onDeleteCustomers,
   onBulkUpdate,
   onUpdateInteraction,
+  onSummarize,
   onDeleteInteraction,
   openRecord, onRecordOpened, onReadDocument,
   onOpenMeeting,
@@ -353,6 +355,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                             onRecordOpened={onRecordOpened}
                             onAddInteraction={onAddInteraction}
                             onUpdateInteraction={onUpdateInteraction}
+                            onSummarize={onSummarize}
                             onDeleteInteraction={onDeleteInteraction}
                             onUpdateCustomer={onUpdateCustomer}
                             onEditCustomer={() => onEditCustomer(selectedCustomer)}

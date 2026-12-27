@@ -69,6 +69,8 @@ describe('customer search', () => {
   it('finds log entries, also together with the name, and marks the words as written', () => {
     expect(searchRecords(list, 'bob').map(h => [h.customer.id, h.found])).toEqual([['Amy', 'Knows Bob from the fair']]);
     expect(searchRecords(list, 'amy fair')).toHaveLength(1);
+    list[0].interactions[0].original = 'Bob also mentioned the harbour project';
+    expect(searchRecords(list, 'harbour')).toHaveLength(1); // left out of the summary
     expect(searchRecords(list, 'amy')).toEqual([]);
     expect(searchRecords(list, ' ')).toEqual([]);
     expect(splitByTerms('A (b) c B', ['b', '(b)'])).toEqual([{ text: 'A ', match: false }, { text: '(b)', match: true }, { text: ' c ', match: false }, { text: 'B', match: true }]);

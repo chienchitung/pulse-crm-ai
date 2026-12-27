@@ -184,7 +184,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   }, [language, toast]);
 
   const {
-    updateCustomer, handleAddInteraction, handleUpdateInteraction, handleDeleteInteraction, handleUpdateCustomer,
+    updateCustomer, handleAddInteraction, handleUpdateInteraction, handleSummarize, handleDeleteInteraction, handleUpdateCustomer,
     handleAddTodo, handleUpdateTodo, handleDeleteTodo, handleSnooze, completeTodo, handleDeleteCustomers, handleBulkUpdate, handleMoveCustomer, changeWithUndo,
     handleSaveMeeting, handleDeleteMeeting, handleLogMeeting,
   } = useCustomerActions(customers, setCustomers, language, setClosePrompt, trashFiles);
@@ -540,6 +540,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
                 onOpenFromBoard={openFromBoard}
                 onAddInteraction={handleAddInteraction}
                 onUpdateInteraction={handleUpdateInteraction}
+                onSummarize={handleSummarize}
                 onDeleteInteraction={handleDeleteInteraction}
                 onReadDocument={id => setDocAgentFor(id)}
                 onOpenMeeting={setMeetingDraft}
