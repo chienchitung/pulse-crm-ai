@@ -4,6 +4,7 @@ import { ServerConfig, configFromEnv } from './config.js';
 import { ACCESS_CODE_USER, ANONYMOUS_USER, LOCAL_USER, createAdmin, requireUser } from './supabase.js';
 import { MAX_DOCUMENT_BYTES, DOCUMENT_TYPES, checkComPDFTask, signTask, startComPDFTask, verifyTask } from './compdf.js';
 import { GMAIL_SCOPES, getMessageText, getProfileEmail, listMessagesWith, listRecentInbox, refreshAccessToken, revokeToken, sendEmail } from './google.js';
+import { createGoogleSession } from './googleSession.js';
 
 // All API routes, shared by Vercel functions (api/) and the Vite dev server.
 
@@ -214,6 +215,7 @@ export const createRoutes = (config: ServerConfig, fetchImpl: typeof fetch = fet
   return {
     '/api/ai': route({ POST: aiHandler }),
     '/api/documents/parse': documentParse,
+    '/api/google/session': createGoogleSession(config, fetchImpl),
     '/api/google/connect': googleConnect,
     '/api/gmail/messages': gmailMessages,
     '/api/gmail/message': gmailMessage,

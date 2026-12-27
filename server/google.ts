@@ -30,12 +30,12 @@ export const refreshAccessToken = async (config: ServerConfig, refreshToken: str
       grant_type: 'refresh_token',
     }),
   });
-  const data = (await res.json().catch(() => ({}))) as { access_token?: string; scope?: string; error?: string };
+  const data = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; scope?: string; error?: string };
   if (!res.ok || !data.access_token) {
     // invalid_grant: the user revoked access or the token expired -> must reconnect.
     throw new HttpError(data.error === 'invalid_grant' ? 409 : 502, data.error === 'invalid_grant' ? 'google_reauth_required' : 'google_error');
   }
-  return { accessToken: data.access_token, scope: data.scope ?? '' };
+  return { accessToken: data.access_token, scope: data.scope ?? '', expiresIn: data.expires_in };
 };
 
 export const revokeToken = (token: string, fetchImpl: typeof fetch = fetch) =>

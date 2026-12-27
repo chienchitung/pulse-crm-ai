@@ -4,7 +4,7 @@ import { isDemoCustomer } from '../data/demo';
 import { DriveError, DriveProblem, driveClient } from '../lib/drive';
 import { DriveBase, syncWithDrive } from '../lib/driveSync';
 import { mergeRemote, snapshotOf } from '../lib/sync';
-import { GOOGLE_CLIENT_ID, SignInError, SignInProblem, clearToken, isTokenKey, loadGoogleScript, readToken, requestToken, saveToken } from '../lib/googleAuth';
+import { GOOGLE_CLIENT_ID, SignInError, SignInProblem, canRenew, clearToken, endSession, isTokenKey, loadGoogleScript, readToken, renewToken, requestToken, saveToken } from '../lib/googleAuth';
 import { todayISO } from '../lib/dates';
 import { readCustomers, readStoredCustomers } from '../lib/storage';
 import { isCloud } from '../lib/supabase';
@@ -32,7 +32,7 @@ export const driveAvailable = !isCloud && !!GOOGLE_CLIENT_ID;
 
 /**
  * Keeps the customer list in a JSON file on the user's own Google Drive. The browser copy stays the
- * working copy, so nothing is lost offline or when the hour-long sign-in runs out.
+ * working copy, so nothing is lost offline or when the sign-in runs out.
  * Only one tab syncs at a time; the others pass their edits on through browser storage.
  */
 export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>) => {
@@ -43,7 +43,7 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
     if (!list || list.rejected) remove(BASE_KEY);
     return read<DriveAccount>(ACCOUNT_KEY);
   });
-  const [status, setStatusState] = useState<DriveStatus>(() => (readToken() ? 'saved' : 'expired'));
+  const [status, setStatusState] = useState<DriveStatus>(() => (readToken() || (account && canRenew(account.id)) ? 'saved' : 'expired'));
   const latest = useRef(customers);
   latest.current = customers;
   const isLeader = useRef(false);
@@ -55,11 +55,21 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
   const currentBase = useCallback(() => base.current ?? read<DriveBase>(BASE_KEY), []);
   const isSynced = useCallback(() => JSON.stringify(currentBase()?.customers) === JSON.stringify(latest.current), [currentBase]);
 
+  const running = useRef<Promise<void> | null>(null);
+  const again = useRef(false);
   const syncRef = useRef<() => Promise<void>>(async () => {});
   const syncOnce = useCallback(async () => {
     const acc = read<DriveAccount>(ACCOUNT_KEY);
     if (!acc) return;
-    const token = readToken();
+    let token = readToken();
+    let renewed = false;
+    if (!token && canRenew(acc.id)) {
+      const result = await renewToken(acc.id);
+      if (read<DriveAccount>(ACCOUNT_KEY)?.id !== acc.id) return; // signed out meanwhile
+      if (result === 'network') return setStatus('network');
+      renewed = result === 'renewed';
+      token = readToken();
+    }
     if (!token) return setStatus('expired');
     const known = currentBase();
     // Demo customers left over from before signing in are not the user's data.
@@ -89,14 +99,16 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
       setStatus('saved');
     } catch (err) {
       const problem = problemOf(err);
-      if (problem === 'auth') clearToken();
+      if (problem === 'auth') {
+        clearToken();
+        // Google ended this token early: one more round, with a new one.
+        if (!renewed && canRenew(acc.id)) { again.current = true; return; }
+      }
       else console.error('Drive sync failed:', err);
       setStatus(problem === 'auth' ? 'expired' : (problem as DriveStatus));
     }
   }, [saveAccount, setCustomers, setStatus, currentBase, isSynced]);
 
-  const running = useRef<Promise<void> | null>(null);
-  const again = useRef(false);
   const sync = useCallback(() => {
     if (running.current) { again.current = true; return running.current; }
     running.current = (async () => {
@@ -170,7 +182,7 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
   const connect = useCallback(async (askAboutLocal: (own: Customer[], email: string) => Promise<'upload' | 'discard' | 'cancel'>): Promise<ConnectProblem | null> => {
     const known = read<DriveAccount>(ACCOUNT_KEY);
     try {
-      const token = await requestToken(known?.email, !!known && !!readAiKey()?.onDrive);
+      const token = await requestToken(known?.email, !!known && !!readAiKey()?.onDrive, known?.id);
       const user = await driveClient(token.token).user();
       if (known) {
         // Another account's Drive must not receive this one's customers.
@@ -183,7 +195,7 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
       }
       const own = latest.current.filter(c => !isDemoCustomer(c));
       const choice = own.length ? await askAboutLocal(own, user.email) : 'discard';
-      if (choice === 'cancel') return 'cancelled';
+      if (choice === 'cancel') { await endSession(user.id); return 'cancelled'; }
       setCustomers(choice === 'upload' ? own : []);
       remove(BASE_KEY);
       base.current = null;
@@ -204,9 +216,10 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
     await running.current;
     if (!isSynced()) {
       try {
+        if (!readToken() && canRenew(acc.id)) await renewToken(acc.id);
         let token = readToken();
         if (!token) {
-          const fresh = await requestToken(acc.email);
+          const fresh = await requestToken(acc.email, false, acc.id);
           if ((await driveClient(fresh.token).user()).id !== acc.id) throw new DriveError('other', 'wrong account');
           token = fresh.token;
         }
@@ -218,6 +231,7 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
     }
     // The account goes first: from then on no tab takes the emptied list for deletions.
     remove(ACCOUNT_KEY, BASE_KEY, STATUS_KEY);
+    void endSession(acc.id);
     saveAiKey(null);
     clearToken();
     base.current = null;

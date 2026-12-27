@@ -24,7 +24,10 @@ const apiPlugin = (env: Record<string, string>): Plugin => {
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
+    // Whether the server can renew Google sign-ins; the secret itself never reaches the browser.
+    const keepSignedIn = !!(process.env.GOOGLE_CLIENT_SECRET ?? env.GOOGLE_CLIENT_SECRET);
     return {
+      define: { 'import.meta.env.KEEP_SIGNED_IN': JSON.stringify(keepSignedIn) },
       server: {
         port: 3000,
         host: '0.0.0.0',
