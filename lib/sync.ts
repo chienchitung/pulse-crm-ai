@@ -1,4 +1,5 @@
 import { Customer } from '../types';
+import { todoKey, todosOf, withTodos } from './todos';
 
 // Computes the minimal set of writes between the last synced state and the current state.
 
@@ -45,7 +46,11 @@ const mergeCustomer = (base: Customer | undefined, current: Customer, remote: Cu
   if (!base || (!same(b.lastContact, c.lastContact) && !same(b.lastContact, r.lastContact))) {
     out.lastContact = [current.lastContact, remote.lastContact].sort().at(-1);
   }
-  return out as unknown as Customer;
+  // To-dos are one list, whichever of them is the soonest on either side.
+  const [was, mine, theirs] = [base, current, remote].map(side => (side ? todosOf(side).map(a => ({ ...a, id: todoKey(a) })) : []));
+  const merged = { ...out, nextAction: remote.nextAction, otherActions: remote.otherActions } as unknown as Customer;
+  if (!remote.otherActions) delete merged.otherActions;
+  return same(mine, theirs) || same(mine, was) ? merged : withTodos(merged, mergeItems(was, mine, theirs) as typeof mine);
 };
 
 /**

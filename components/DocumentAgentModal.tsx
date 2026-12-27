@@ -5,7 +5,7 @@ import { Customer, CustomerStatus } from '../types';
 import { ApiError } from '../lib/api';
 import { ACCEPTED_DOCUMENTS, ParsedDocument, readDocument } from '../lib/documents';
 import { ChangeKey, DocumentAnalysis, hasCounterparty, applyDocument, documentLogText, matchCustomer, prefillFromDocument, proposeChanges } from '../lib/documentAgent';
-import { readAmount } from '../lib/currency';
+import { defaultDealCurrency, readAmount } from '../lib/currency';
 import { analyzeDocument } from '../services/geminiService';
 import { aiErrorMessage } from './Dialogs';
 import { AiUsageHint } from './AiUsage';
@@ -102,7 +102,7 @@ export const DocumentAgentModal: React.FC<{
   const apply = () => {
     if (!analysis || !file) return;
     if (!customer) {
-      onCreateCustomer(prefillFromDocument(analysis, today), logText, file);
+      onCreateCustomer(prefillFromDocument(analysis, today, defaultDealCurrency(language)), logText, file);
       return;
     }
     onApply(applyDocument(customer, analysis, [...selected], logText, today), file);

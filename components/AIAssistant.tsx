@@ -22,7 +22,7 @@ interface AIAssistantProps {
   customer: Customer;
   language: Language;
   onAddInteraction: (customerId: string, interaction: Omit<Interaction, 'id'>) => void;
-  onSetNextAction: (customerId: string, action: NextAction) => void;
+  onAddTodo: (customerId: string, todo: NextAction) => void;
 }
 
 // A message in the conversation. Structured results carry data so they can be turned into actions.
@@ -66,7 +66,7 @@ const CopyButton: React.FC<{ text: string; language: Language }> = ({ text, lang
 
 const actionBtn = 'btn btn-sm';
 
-const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInteraction, onSetNextAction }) => {
+const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInteraction, onAddTodo }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [input, setInput] = useState('');
@@ -228,7 +228,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
             <p className="text-text-secondary">{m.data.reasoning}</p>
             <button
               disabled={m.applied}
-              onClick={() => { onSetNextAction(customer.id, { description: m.data.description, dueDate: m.data.dueDate }); patchMessage(m.id, { applied: true } as Partial<ChatMessage>); }}
+              onClick={() => { onAddTodo(customer.id, { description: m.data.description, dueDate: m.data.dueDate }); patchMessage(m.id, { applied: true } as Partial<ChatMessage>); }}
               className={`${actionBtn} btn-primary`}
             >
               {m.applied && <CheckIcon className="w-3.5 h-3.5" />}{t(m.applied ? 'ai.saved' : 'ai.setNext', language)}

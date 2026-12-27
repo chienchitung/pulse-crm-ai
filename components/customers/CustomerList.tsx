@@ -1,6 +1,7 @@
 import { MeetingDraft } from '../calendar/MeetingModal';
 import React, { useState, useMemo, useEffect } from 'react';
 import { convertMoney } from '../../lib/currency';
+import { TodoDraft } from '../TodoModal';
 import { Customer, CustomerStatus, Interaction, NextAction, Meeting } from '../../types';
 import { t, tf, translateStatus } from '../../localization';
 import { isDemoCustomer } from '../../lib/demo';
@@ -31,9 +32,10 @@ export interface CustomerDashboardProps {
   isAIAssistantOpen: boolean;
   onOpenAIAssistant: () => void;
   onCloseAIAssistant: () => void;
-  onSetNextAction: (customerId: string, action: NextAction | undefined) => void;
-  onSnooze: (customerId: string, days: number) => void;
-  onCompleteAction: (customerId: string) => void;
+  onAddTodo: (customerId: string, todo: NextAction) => void;
+  onSnooze: (customerId: string, todo: string, days: number) => void;
+  onCompleteTodo: (customerId: string, todo: string) => void;
+  onOpenTodo: (draft: TodoDraft) => void;
   onDeleteCustomers: (ids: string[]) => void;
   onBulkUpdate: (ids: string[], patch: { status?: CustomerStatus; followUpDays?: number }) => void;
   onUpdateInteraction: (customerId: string, interactionId: string, patch: Partial<Omit<Interaction, 'id'>>) => void;
@@ -61,9 +63,10 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
   isAIAssistantOpen,
   onOpenAIAssistant,
   onCloseAIAssistant,
-  onSetNextAction,
+  onAddTodo,
   onSnooze,
-  onCompleteAction,
+  onCompleteTodo,
+  onOpenTodo,
   onDeleteCustomers,
   onBulkUpdate,
   onUpdateInteraction,
@@ -315,7 +318,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                                 <span className="flex-shrink-0 whitespace-nowrap text-[13px] text-text-secondary">
                                     {overdue ? <span className="text-rose-700 dark:text-rose-400 font-medium">{t('todayView.overdue', language)}</span>
                                     : dueToday ? <span className="marked font-medium">{t('todayView.dueToday', language)}</span>
-                                    : since !== null ? <span className={stale ? 'text-text-primary font-medium' : ''}>{tf('lastContactAgo', language, { n: since })}</span> : null}
+                                    : since !== null ? <span className={stale ? 'text-text-primary font-medium' : ''}>{since > 0 ? tf('lastContactAgo', language, { n: since }) : t('dates.today', language)}</span> : null}
                                 </span>
                             </span>
                             <span className="flex justify-between items-end gap-3 mt-0.5 text-[13px] text-text-secondary">
@@ -357,9 +360,10 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                             onReadDocument={() => onReadDocument(selectedCustomer.id)}
                             onOpenMeeting={onOpenMeeting}
                             onLogMeeting={onLogMeeting}
-                            onSetNextAction={onSetNextAction}
+                            onAddTodo={onAddTodo}
                             onSnooze={onSnooze}
-                            onCompleteAction={onCompleteAction}
+                            onCompleteTodo={onCompleteTodo}
+                            onOpenTodo={onOpenTodo}
                             onDelete={async () => {
                                 if (await confirm(withFiles(tf('confirmDeleteOne', language, { name: selectedCustomer.name }), [selectedCustomer]), { danger: true, confirmLabel: t('bulk.delete', language) })) onDeleteCustomers([selectedCustomer.id]);
                             }}
@@ -381,7 +385,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                             <CloseIcon className="w-4 h-4" />
                         </button>
                         <div className="h-full overflow-hidden">
-                            <AIAssistant customer={selectedCustomer} language={language} onAddInteraction={onAddInteraction} onSetNextAction={onSetNextAction} />
+                            <AIAssistant customer={selectedCustomer} language={language} onAddInteraction={onAddInteraction} onAddTodo={onAddTodo} />
                         </div>
                     </aside>
                     )}

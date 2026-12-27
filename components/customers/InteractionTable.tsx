@@ -11,12 +11,14 @@ export interface FoundRecord { id: string; query: string }
 
 export const InteractionTable: React.FC<{
     interactions: Interaction[];
+    /** Said when there is nothing to show. */
+    empty: string;
     language: 'en' | 'zh';
     onUpdate: (interactionId: string, patch: Partial<Omit<Interaction, 'id'>>) => void;
     onDelete: (interactionId: string) => void;
     /** The entry that was opened from the search: brought into view, with the words marked. */
     found?: FoundRecord | null;
-}> = ({ interactions, language, onUpdate, onDelete, found }) => {
+}> = ({ interactions, empty, language, onUpdate, onDelete, found }) => {
     useEffect(() => {
         const row = found && document.getElementById(`record-${found.id}`);
         if (row) scrollToMiddle(row);
@@ -34,7 +36,7 @@ export const InteractionTable: React.FC<{
         setEditingId(null);
     };
     return (
-    <div className="overflow-x-auto">
+    <div className="rows-stack-box overflow-x-auto">
         <table className="rows-stack w-full text-left text-sm">
             <thead className="text-xs text-text-secondary">
                 <tr className="border-b border-border">
@@ -82,7 +84,7 @@ export const InteractionTable: React.FC<{
                 </tr>
                 )) : (
                 <tr>
-                    <td colSpan={4} className="py-6 text-text-secondary">{t('noInteractions', language)}</td>
+                    <td colSpan={4} className="py-6 text-text-secondary">{empty}</td>
                 </tr>
                 )}
             </tbody>

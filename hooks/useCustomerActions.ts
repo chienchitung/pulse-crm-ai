@@ -7,13 +7,15 @@ import { addDays, todayISO } from '../lib/dates';
 import { withStatus } from '../lib/insights';
 import { undoChange } from '../lib/undo';
 import { filesOf } from '../lib/driveFiles';
+import { addTodo, removeTodo, snoozedTo, todoKey, todosOf, updateTodo } from '../lib/todos';
 
 const isClosed = (s: CustomerStatus) => s === CustomerStatus.CLOSED_WON || s === CustomerStatus.CLOSED_LOST;
 
 // Keeps interactions newest-first and lastContact in step with the latest one.
 const withInteractions = (c: Customer, interactions: Interaction[]): Customer => {
   const sorted = [...interactions].sort((a, b) => b.date.localeCompare(a.date));
-  return { ...c, interactions: sorted, lastContact: sorted[0]?.date ?? c.createdAt ?? c.lastContact };
+  const today = todayISO();
+  return { ...c, interactions: sorted, lastContact: sorted.find(i => i.date <= today)?.date ?? c.createdAt ?? c.lastContact };
 };
 
 /**
@@ -69,19 +71,21 @@ export const useCustomerActions = (
     }
   }, [updateCustomer, customers, onClosed]);
 
-  const handleSetNextAction = useCallback((customerId: string, nextAction: NextAction | undefined) => {
-    updateCustomer(customerId, c => ({ ...c, nextAction }));
+  const handleAddTodo = useCallback((customerId: string, todo: NextAction) => {
+    updateCustomer(customerId, c => addTodo(c, todo));
   }, [updateCustomer]);
 
-  const handleSnooze = useCallback((customerId: string, days: number) => {
-    updateCustomer(customerId, c => c.nextAction
-      ? { ...c, nextAction: { ...c.nextAction, dueDate: addDays(c.nextAction.dueDate && c.nextAction.dueDate > todayISO() ? c.nextAction.dueDate : todayISO(), days) } }
-      : c);
+  const handleUpdateTodo = useCallback((customerId: string, key: string, patch: Omit<NextAction, 'id'>) => {
+    updateCustomer(customerId, c => updateTodo(c, key, patch));
   }, [updateCustomer]);
 
-  const completeAction = (customerId: string, log: { type: InteractionType; summary: string } | null, next: NextAction | null) => {
+  const handleSnooze = useCallback((customerId: string, key: string, days: number) => {
+    updateCustomer(customerId, c => updateTodo(c, key, { dueDate: snoozedTo(todosOf(c).find(a => todoKey(a) === key)?.dueDate, days) }));
+  }, [updateCustomer]);
+
+  const completeTodo = (customerId: string, key: string, log: { type: InteractionType; summary: string } | null, next: NextAction | null) => {
     if (log) handleAddInteraction(customerId, { ...log, date: todayISO() });
-    handleSetNextAction(customerId, next ?? undefined);
+    updateCustomer(customerId, c => (next ? addTodo(removeTodo(c, key), next) : removeTodo(c, key)));
   };
 
   /** Replaces the list and offers to undo just this change; edits made before pressing Undo stay. */
@@ -102,7 +106,7 @@ export const useCustomerActions = (
       let next = c;
       if (patch.status) next = withStatus(next, patch.status, todayISO());
       if (patch.followUpDays !== undefined) {
-        next = { ...next, nextAction: { description: next.nextAction?.description || tf('todayView.defaultAction', language, { name: next.name }), dueDate: addDays(todayISO(), patch.followUpDays) } };
+        next = addTodo(next, { description: next.nextAction?.description || tf('todayView.defaultAction', language, { name: next.name }), dueDate: addDays(todayISO(), patch.followUpDays) });
       }
       return next;
     }));
@@ -120,12 +124,16 @@ export const useCustomerActions = (
     changeWithUndo(customers.map(c => (c.meetings?.some(m => m.id === meetingId) ? { ...c, meetings: c.meetings.filter(m => m.id !== meetingId) } : c)), t('meetings.deleted', language));
   }, [customers, language, changeWithUndo]);
 
-  /** Records the outcome as an interaction on the meeting's day; an empty next step keeps the current one. */
+  /** Deletes a to-do without logging anything. */
+  const handleDeleteTodo = useCallback((customerId: string, key: string) => {
+    changeWithUndo(customers.map(c => (c.id === customerId ? removeTodo(c, key) : c)), t('todo.deleted', language));
+  }, [customers, language, changeWithUndo]);
+
+  /** Records the outcome as an interaction on the meeting's day, and what to do next as a to-do. */
   const handleLogMeeting = useCallback((customerId: string, meeting: Meeting, summary: string, next: NextAction | null) => {
     updateCustomer(customerId, c => withInteractions({
-      ...c,
+      ...(next ? addTodo(c, next) : c),
       meetings: (c.meetings ?? []).map(m => (m.id === meeting.id ? { ...m, logged: true } : m)),
-      ...(next ? { nextAction: next } : {}),
     }, [{ id: generateId(), type: InteractionType.MEETING, date: meeting.date, summary: `${meeting.title}: ${summary}` }, ...c.interactions]));
     toast(t('meetings.outcomeSaved', language));
   }, [updateCustomer, toast, language]);
@@ -154,7 +162,7 @@ export const useCustomerActions = (
 
   return {
     updateCustomer, handleAddInteraction, handleUpdateInteraction, handleDeleteInteraction, handleUpdateCustomer,
-    handleSetNextAction, handleSnooze, completeAction, handleDeleteCustomers, handleBulkUpdate, handleMoveCustomer, changeWithUndo,
+    handleAddTodo, handleUpdateTodo, handleDeleteTodo, handleSnooze, completeTodo, handleDeleteCustomers, handleBulkUpdate, handleMoveCustomer, changeWithUndo,
     handleSaveMeeting, handleDeleteMeeting, handleLogMeeting,
   };
 };

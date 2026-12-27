@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import { Customer } from '../types';
+import { defaultDealCurrency } from '../lib/currency';
 import { buildImport, csvTemplate, ImportPreview, RowIssue } from '../lib/csvImport';
 import { downloadFile } from '../lib/storage';
 
@@ -48,7 +49,7 @@ const ImportCsvModal: React.FC<{
       setError(zh ? 'Excel 檔請先「另存新檔」為 CSV（UTF-8）再匯入。' : 'Save the Excel file as CSV (UTF-8) first, then import it.');
       return;
     }
-    const p = buildImport(await file.text(), existing);
+    const p = buildImport(await file.text(), existing, undefined, defaultDealCurrency(language));
     if (!p.mapping.includes('name') || !p.mapping.includes('company')) {
       setPreview(null);
       setError(zh ? '找不到「姓名」與「公司」欄位，請確認第一列是欄位名稱，或下載範本參考。' : 'Could not find "Name" and "Company" columns. Make sure the first row has headers, or use the template.');
@@ -94,6 +95,7 @@ const ImportCsvModal: React.FC<{
               {zh ? '辨識到的欄位：' : 'Recognised columns: '}{recognised.map(f => L(FIELD_LABELS[f])).join('、') || '—'}
               {ignored > 0 && (zh ? `（略過 ${ignored} 個無法辨識的欄位）` : ` (${ignored} unrecognised column(s) ignored)`)}
             </p>
+            {preview.assumedCurrency && <p className="text-sm">{zh ? `沒有寫幣別的金額會存成 ${preview.assumedCurrency}。要用其他幣別，請在檔案加上「幣別」欄位。` : `Amounts without a currency are saved in ${preview.assumedCurrency}. For another one, add a Currency column to the file.`}</p>}
             {preview.issues.length > 0 && (
               <ul className="max-h-40 overflow-y-auto rounded-md border border-border divide-y divide-border text-xs">
                 {preview.issues.map((i, k) => (

@@ -25,7 +25,7 @@ test('adds a product with an expiry date, then plans its renewal from Today', as
   const section = page.getByRole('region', { name: '產品到期提醒' });
   await expect(section).toContainText('授權');
   await section.getByRole('button', { name: '安排續約' }).click();
-  await expect(section).toContainText('已有下一步');
+  await expect(section).toContainText('已安排續約');
   await expect(page.getByRole('region', { name: '今天到期' })).toContainText('聯絡 Name a 續約 授權');
 });
 

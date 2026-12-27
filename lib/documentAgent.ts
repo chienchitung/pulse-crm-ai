@@ -2,6 +2,7 @@ import { Customer, CustomerStatus, InteractionType } from '../types';
 import { withStatus } from './insights';
 import { generateId } from './ids';
 import { normalizeCurrency, readAmount } from './currency';
+import { addTodo } from './todos';
 import { ReadProduct, newProducts, productsLabel } from './products';
 
 // The document agent: the model reads the file, and these pure
@@ -114,7 +115,7 @@ export const proposeChanges = (customer: Customer, a: DocumentAnalysis, today: s
   }
   if (a.nextActionDescription?.trim()) {
     const due = isISODate(a.nextActionDueDate) && a.nextActionDueDate! >= today ? a.nextActionDueDate! : today;
-    changes.push({ key: 'nextAction', from: customer.nextAction?.description ?? '', to: `${a.nextActionDescription.trim()} (${due})` });
+    changes.push({ key: 'nextAction', from: '', to: `${a.nextActionDescription.trim()} (${due})` });
   }
   const products = newProducts(customer.products, a.products);
   if (products.length) changes.push({ key: 'products', from: '', to: productsLabel(products) });
@@ -161,7 +162,7 @@ export const applyDocument = (
   }
   if (pick.has('nextAction') && a.nextActionDescription?.trim()) {
     const due = isISODate(a.nextActionDueDate) && a.nextActionDueDate! >= today ? a.nextActionDueDate! : today;
-    c.nextAction = { description: a.nextActionDescription.trim(), dueDate: due };
+    c = addTodo(c, { description: a.nextActionDescription.trim(), dueDate: due });
   }
   if (pick.has('products')) c.products = [...(c.products ?? []), ...newProducts(c.products, pricedIn(a, c.dealCurrency || 'USD'))];
   if (pick.has('painPoints')) c.customerPainPoints = [...(c.customerPainPoints ?? []), ...newItems(c.customerPainPoints, a.newPainPoints)];
@@ -172,13 +173,13 @@ export const applyDocument = (
 };
 
 /** Prefill for the new-customer form when the document is from someone not in the CRM yet. */
-export const prefillFromDocument = (a: DocumentAnalysis, today: string): Partial<Customer> => ({
+export const prefillFromDocument = (a: DocumentAnalysis, today: string, currency = 'USD'): Partial<Customer> => ({
   name: a.counterpartyName || a.counterpartyCompany,
   company: a.counterpartyCompany || a.counterpartyName,
   email: a.counterpartyEmail,
-  dealValue: readAmount(a.amount, a.currency).value,
-  dealCurrency: readAmount(a.amount, a.currency).currency,
-  products: newProducts([], pricedIn(a, readAmount(a.amount, a.currency).currency ?? 'USD')),
+  dealValue: readAmount(a.amount, a.currency, currency).value,
+  dealCurrency: readAmount(a.amount, a.currency, currency).currency,
+  products: newProducts([], pricedIn(a, readAmount(a.amount, a.currency, currency).currency ?? currency)),
   customerPainPoints: a.newPainPoints ?? [],
   competitors: a.newCompetitors ?? [],
   nextAction: a.nextActionDescription?.trim()

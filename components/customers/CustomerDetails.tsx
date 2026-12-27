@@ -3,6 +3,7 @@ import { MeetingsCard } from '../calendar/MeetingsCard';
 import { ChevronDown } from 'lucide-react';
 import React, { useState, useMemo, useEffect } from 'react';
 import { ArrowRight, CalendarPlus, Mail, MessageSquareText, NotebookPen, Phone } from 'lucide-react';
+import { TodoDraft } from '../TodoModal';
 import { Customer, CustomerStatus, Interaction, InteractionType, NextAction, Meeting, Tier } from '../../types';
 import { t, tf, translateStatus, translateInteractionType } from '../../localization';
 import { useGmail } from '../../hooks/useGmail';
@@ -37,9 +38,10 @@ export const CustomerDetails: React.FC<{
   onOpenAssistant: () => void;
   onOpenMeeting: (draft: MeetingDraft) => void;
   onLogMeeting: (customerId: string, meeting: Meeting) => void;
-  onSetNextAction: (customerId: string, action: NextAction | undefined) => void;
-  onSnooze: (customerId: string, days: number) => void;
-  onCompleteAction: (customerId: string) => void;
+  onAddTodo: (customerId: string, todo: NextAction) => void;
+  onSnooze: (customerId: string, todo: string, days: number) => void;
+  onCompleteTodo: (customerId: string, todo: string) => void;
+  onOpenTodo: (draft: TodoDraft) => void;
   onDelete: () => void;
   onUpdateInteraction: (customerId: string, interactionId: string, patch: Partial<Omit<Interaction, 'id'>>) => void;
   onDeleteInteraction: (customerId: string, interactionId: string) => void;
@@ -47,7 +49,7 @@ export const CustomerDetails: React.FC<{
   openRecord?: OpenRecord | null;
   onRecordOpened: () => void;
   language: 'en' | 'zh';
-}> = ({ customer, openRecord, onRecordOpened, onAddInteraction, onUpdateCustomer, onEditCustomer, onReadDocument, onOpenAssistant, onOpenMeeting, onLogMeeting, onSetNextAction, onSnooze, onCompleteAction, onDelete, onUpdateInteraction, onDeleteInteraction, language }) => {
+}> = ({ customer, openRecord, onRecordOpened, onAddInteraction, onUpdateCustomer, onEditCustomer, onReadDocument, onOpenAssistant, onOpenMeeting, onLogMeeting, onAddTodo, onSnooze, onCompleteTodo, onOpenTodo, onDelete, onUpdateInteraction, onDeleteInteraction, language }) => {
     const [typeFilter, setTypeFilter] = useState<string>('all');
     const [startDateFilter, setStartDateFilter] = useState<string>('');
     const [endDateFilter, setEndDateFilter] = useState<string>('');
@@ -169,11 +171,11 @@ export const CustomerDetails: React.FC<{
                     <NextActionCard
                         customer={customer}
                         language={language}
-                        onComplete={() => onCompleteAction(customer.id)}
-                        onSnooze={days => onSnooze(customer.id, days)}
-                        onSet={action => onSetNextAction(customer.id, action)}
+                        onComplete={key => onCompleteTodo(customer.id, key)}
+                        onSnooze={(key, days) => onSnooze(customer.id, key, days)}
+                        onOpenTodo={onOpenTodo}
                     />
-                    <InteractionLogger customer={customer} onAddInteraction={onAddInteraction} onUpdateCustomer={onUpdateCustomer} onSetNextAction={onSetNextAction} language={language} />
+                    <InteractionLogger customer={customer} onAddInteraction={onAddInteraction} onUpdateCustomer={onUpdateCustomer} onAddTodo={onAddTodo} language={language} />
                     <section className="part">
                         <div className="flex items-center justify-between mb-1">
                             <h3 className="card-title">{t('shell.recent', language)}</h3>
@@ -181,7 +183,7 @@ export const CustomerDetails: React.FC<{
                                 <button onClick={() => setTab('activity')} className="btn btn-ghost btn-sm">{t('shell.viewAll', language)} <ArrowRight className="w-4 h-4" /></button>
                             )}
                         </div>
-                        <InteractionTable interactions={customer.interactions.slice(0, 3)} language={language} onUpdate={(id, patch) => onUpdateInteraction(customer.id, id, patch)} onDelete={id => onDeleteInteraction(customer.id, id)} />
+                        <InteractionTable empty={t('noInteractionsYet', language)} interactions={customer.interactions.slice(0, 3)} language={language} onUpdate={(id, patch) => onUpdateInteraction(customer.id, id, patch)} onDelete={id => onDeleteInteraction(customer.id, id)} />
                     </section>
                 </div>
                 <div className="space-y-6 min-w-0">
@@ -196,7 +198,7 @@ export const CustomerDetails: React.FC<{
 
         {tab === 'activity' && (
             <div className="space-y-3">
-                <InteractionLogger customer={customer} onAddInteraction={onAddInteraction} onUpdateCustomer={onUpdateCustomer} onSetNextAction={onSetNextAction} language={language} />
+                <InteractionLogger customer={customer} onAddInteraction={onAddInteraction} onUpdateCustomer={onUpdateCustomer} onAddTodo={onAddTodo} language={language} />
                 <div className="grid grid-cols-2 sm:flex items-center gap-2">
                     <select
                         value={typeFilter}
@@ -212,13 +214,13 @@ export const CustomerDetails: React.FC<{
                     <input type="date" value={endDateFilter} onChange={e => setEndDateFilter(e.target.value)} min={startDateFilter} className="input sm:w-auto min-w-0" aria-label={t('filters.to', language)} />
                 </div>
                 <div>
-                    <InteractionTable found={found} interactions={filteredInteractions} language={language} onUpdate={(id, patch) => onUpdateInteraction(customer.id, id, patch)} onDelete={id => onDeleteInteraction(customer.id, id)} />
+                    <InteractionTable found={found} empty={t(customer.interactions.length ? 'noInteractions' : 'noInteractionsYet', language)} interactions={filteredInteractions} language={language} onUpdate={(id, patch) => onUpdateInteraction(customer.id, id, patch)} onDelete={id => onDeleteInteraction(customer.id, id)} />
                 </div>
             </div>
         )}
 
         {tab === 'gmail' && (
-            <GmailPanel customer={customer} language={language} onAddInteraction={onAddInteraction} onSetNextAction={(id, a) => onSetNextAction(id, a)} />
+            <GmailPanel customer={customer} language={language} onAddInteraction={onAddInteraction} onAddTodo={onAddTodo} />
         )}
     </>
     );

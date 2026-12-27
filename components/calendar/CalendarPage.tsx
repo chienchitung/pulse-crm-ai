@@ -9,6 +9,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useNow } from '../../hooks/useNow';
 import { PlusIcon } from '../icons';
 import { MeetingDraft } from './MeetingModal';
+import { TodoDraft } from '../TodoModal';
 import { MonthPicker } from './MonthPicker';
 
 const KINDS: CalendarKind[] = ['meeting', 'action', 'expiry'];
@@ -26,7 +27,8 @@ const CalendarPage: React.FC<{
   language: 'en' | 'zh';
   onOpenCustomer: (id: string) => void;
   onOpenMeeting: (draft: MeetingDraft) => void;
-}> = ({ customers, language, onOpenCustomer, onOpenMeeting }) => {
+  onOpenTodo: (draft: TodoDraft) => void;
+}> = ({ customers, language, onOpenCustomer, onOpenMeeting, onOpenTodo }) => {
   const { today } = useNow();
   const isPhone = useMediaQuery('(max-width: 767px)');
   const [view, setView] = useState<'month' | 'week'>('month');
@@ -46,7 +48,22 @@ const CalendarPage: React.FC<{
     : `${formatDate(days[0], language)} – ${formatDate(days[6], language)}`;
   const move = (by: number) => setSelected(s => (mode === 'month' ? shiftMonth(s, by) : addDays(s, by * 7)));
 
-  const open = (i: CalendarItem) => (i.meeting ? onOpenMeeting({ customerId: i.customer.id, meeting: i.meeting }) : onOpenCustomer(i.customer.id));
+  const open = (i: CalendarItem) => {
+    if (i.meeting) onOpenMeeting({ customerId: i.customer.id, meeting: i.meeting });
+    else if (i.todo) onOpenTodo({ customerId: i.customer.id, todo: i.todo });
+    else onOpenCustomer(i.customer.id);
+  };
+  const addTo = (date: string, style: string) => (
+    <span className="flex flex-shrink-0">
+      <button onClick={() => onOpenTodo({ date })} aria-label={t('todo.add', language)} title={t('todo.add', language)} className={`btn btn-sm ${style}`}><PlusIcon className="w-4 h-4" />{t('meetings.kinds.action', language)}</button>
+      <button onClick={() => onOpenMeeting({ date })} aria-label={t('meetings.schedule', language)} title={t('meetings.schedule', language)} className={`btn btn-sm ${style}`}><PlusIcon className="w-4 h-4" />{t('meetings.kinds.meeting', language)}</button>
+    </span>
+  );
+  const weekdays = (
+    <div className="grid grid-cols-7 border-b border-border text-xs font-medium text-text-secondary" aria-hidden="true">
+      {days.slice(0, 7).map(d => <span key={d} className="py-1.5 text-center">{new Intl.DateTimeFormat(language === 'zh' ? 'zh-TW' : 'en-US', { weekday: isPhone ? 'narrow' : 'short' }).format(new Date(`${d}T00:00`))}</span>)}
+    </div>
+  );
   const describe = (i: CalendarItem) => `${t(`meetings.kinds.${i.kind}`, language)}: ${i.kind === 'meeting' ? `${i.time} ${i.customer.name}, ${i.title}` : `${i.title}, ${i.customer.name}`}`;
 
   const chip = (i: CalendarItem) => (
@@ -72,7 +89,7 @@ const CalendarPage: React.FC<{
     <section className="border-t border-text-primary xl:w-72 flex-shrink-0 self-start w-full" aria-label={t('meetings.dayAgenda', language)}>
       <div className="flex items-center justify-between gap-2 py-2 border-b border-border">
         <h2 className="card-title">{formatDate(selected, language)}{selected === today && ` · ${t('dates.today', language)}`}</h2>
-        <button onClick={() => onOpenMeeting({ date: selected })} className="btn btn-ghost btn-sm text-primary -mr-2"><PlusIcon className="w-4 h-4" />{t('meetings.schedule', language)}</button>
+        {addTo(selected, 'btn-ghost px-1.5')}
       </div>
       {byDay.get(selected)?.length ? <ul className="divide-y divide-border">{byDay.get(selected)!.map(agendaRow)}</ul>
         : <p className="py-4 text-sm text-text-secondary">{t('meetings.emptyDay', language)}</p>}
@@ -85,13 +102,13 @@ const CalendarPage: React.FC<{
     <section key={d} aria-label={formatDate(d, language)} className="border-t border-text-primary pt-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className={`text-base font-semibold `}>{formatDate(d, language)}{d === today && ` · ${t('dates.today', language)}`}</h2>
-        {d === selected && <button onClick={() => onOpenMeeting({ date: d })} className="btn btn-secondary btn-sm">{t('meetings.schedule', language)}</button>}
+        {d === selected && addTo(d, 'btn-ghost')}
       </div>
       {byDay.get(d)?.length ? <ul className="divide-y divide-border">{byDay.get(d)!.map(agendaRow)}</ul> : <p className="py-3 text-sm text-text-secondary">{t('meetings.emptyDay', language)}</p>}
     </section>
   );
   const phoneMonth = (
-    <ol className="grid grid-cols-7">
+    <div>{weekdays}<ol className="grid grid-cols-7 mt-1">
       {days.map(d => {
         const kinds = KINDS.filter(k => byDay.get(d)?.some(i => i.kind === k));
         return (
@@ -104,7 +121,7 @@ const CalendarPage: React.FC<{
           </li>
         );
       })}
-    </ol>
+    </ol></div>
   );
 
   return (
@@ -126,6 +143,7 @@ const CalendarPage: React.FC<{
               ))}
             </div>
           )}
+          <button onClick={() => onOpenTodo({ date: selected < today ? today : selected })} className="btn btn-secondary hidden md:inline-flex mr-1">{t('todo.add', language)}</button>
           <button onClick={() => onOpenMeeting({ date: selected < today ? today : selected })} className="btn btn-primary hidden md:inline-flex">{t('meetings.schedule', language)}</button>
         </div>
         <div role="group" aria-label={t('meetings.show', language)} className="flex flex-wrap gap-x-1 -ml-2">
@@ -138,9 +156,7 @@ const CalendarPage: React.FC<{
         {isPhone ? <div className="space-y-5">{phoneMonth}{[selected, ...laterDays].map(agendaDay)}</div> : (
           <div className="flex flex-col xl:flex-row gap-8">
             <div className="card overflow-hidden flex-grow min-w-0">
-              <div className="grid grid-cols-7 border-b border-border text-xs font-medium text-text-secondary" aria-hidden="true">
-                {days.slice(0, 7).map(d => <span key={d} className="px-2 py-1.5 text-center">{new Intl.DateTimeFormat(language === 'zh' ? 'zh-TW' : 'en-US', { weekday: 'short' }).format(new Date(`${d}T00:00`))}</span>)}
-              </div>
+              {weekdays}
               <ol className="grid grid-cols-7 gap-px bg-border">
                 {days.map(d => {
                   const items = byDay.get(d) ?? [];

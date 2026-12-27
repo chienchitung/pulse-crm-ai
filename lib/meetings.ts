@@ -1,4 +1,5 @@
-import { Customer, CustomerStatus, Meeting } from '../types';
+import { Customer, CustomerStatus, Meeting, NextAction } from '../types';
+import { todoKey, todosOf } from './todos';
 import { addDays, todayISO } from './dates';
 
 // Meetings live on their customer. Times are the user's local wall-clock time.
@@ -32,6 +33,12 @@ const bySchedule = (a: CustomerMeeting, b: CustomerMeeting) =>
 export const allMeetings = (customers: Customer[]): CustomerMeeting[] =>
   customers.flatMap(customer => (customer.meetings ?? []).map(meeting => ({ customer, meeting }))).sort(bySchedule);
 
+/** A start for a new meeting: 10:00, or the next full hour when that has passed today. */
+export const suggestedStart = (date: string, today = todayISO(), now = nowHHMM()) =>
+  date === today && now >= '10:00' ? `${String(Math.min(Number(now.slice(0, 2)) + 1, 23)).padStart(2, '0')}:00` : '10:00';
+
+export const hasStarted = (m: Meeting, today = todayISO(), now = nowHHMM()) => m.date < today || (m.date === today && m.start <= now);
+
 const hasEnded = (m: Meeting, today: string, now: string) => m.date < today || (m.date === today && m.end <= now);
 
 /** Not over yet, soonest first. */
@@ -56,6 +63,7 @@ export interface CalendarItem {
   title: string;
   customer: Customer;
   meeting?: Meeting;
+  todo?: NextAction;
 }
 
 /** Meetings, next actions and product expiries between two dates, by day; meetings first, in time order. */
@@ -64,7 +72,7 @@ export const calendarItems = (customers: Customer[], from: string, to: string): 
     const list: CalendarItem[] = (customer.meetings ?? []).map(meeting => (
       { key: meeting.id, kind: 'meeting', date: meeting.date, time: meeting.start, title: meeting.title, customer, meeting }));
     if (customer.status === CustomerStatus.CLOSED_LOST) return list; // the meetings stay as history
-    if (customer.nextAction?.dueDate) list.push({ key: `${customer.id}-action`, kind: 'action', date: customer.nextAction.dueDate, title: customer.nextAction.description, customer });
+    for (const todo of todosOf(customer)) if (todo.dueDate) list.push({ key: `${customer.id}-${todoKey(todo)}`, kind: 'action', date: todo.dueDate, title: todo.description, customer, todo });
     for (const p of customer.products ?? []) if (p.expiresOn) list.push({ key: `${customer.id}-${p.id}`, kind: 'expiry', date: p.expiresOn, title: p.name, customer });
     return list;
   });

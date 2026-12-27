@@ -119,3 +119,30 @@ test.describe('speaking a log entry', () => {
     await expect(mic).toHaveAttribute('aria-pressed', 'false');
   });
 });
+
+test('long addresses do not make a phone page slide sideways, and the logo leads to Today', async ({ page }) => {
+  const long = `https://docs.example.com/${'x'.repeat(120)}`;
+  const today = new Date().toLocaleDateString('sv');
+  await page.setViewportSize(devices['iPhone 13'].viewport);
+  await seed(page, [customer('a', {
+    email: `${'long.'.repeat(16)}name@example.com`, address: long, customerPainPoints: [long], nextAction: { description: long, dueDate: today },
+    products: [{ id: 'p', name: long, quantity: 1 }], meetings: [{ id: 'm', title: long, date: today, start: '10:00', end: '11:00', location: long }],
+    interactions: [{ id: 'i', type: 'Note' as never, date: today, summary: long }],
+  }), customer('b')]);
+  // Whatever scrolls up and down must not also move sideways under a finger.
+  const slides = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.overflow-y-auto')]
+    .filter(e => e.scrollWidth > e.clientWidth && (e === document.documentElement || /auto|scroll/.test(getComputedStyle(e).overflowX) || e.scrollWidth > e.clientWidth + 1)).map(e => `${e.className} ${e.scrollWidth} > ${e.clientWidth}`));
+  for (const path of ['/today', '/calendar', '/dashboard', '/customers', '/customers/a', '/settings/account']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.waitForTimeout(300); // the view is loaded
+    expect(await slides(), path).toEqual([]);
+  }
+  const logo = page.getByRole('button', { name: '回到今日工作台' }).filter({ visible: true });
+  await logo.tap();
+  await expect(page).toHaveURL(/\/today$/);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/dashboard');
+  await logo.click();
+  await expect(page).toHaveURL(/\/today$/);
+});

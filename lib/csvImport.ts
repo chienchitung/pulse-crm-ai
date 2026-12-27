@@ -80,12 +80,14 @@ export interface ImportPreview {
   customers: Customer[];
   issues: RowIssue[];
   totalRows: number;
+  /** The currency given to amounts that came without one, if there were any. */
+  assumedCurrency?: string;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const key = (name: string, company: string) => `${normalize(name)}|${normalize(company)}`;
 
-export const buildImport = (text: string, existing: Customer[], today = todayISO()): ImportPreview => {
+export const buildImport = (text: string, existing: Customer[], today = todayISO(), defaultCurrency = 'USD'): ImportPreview => {
   const rows = parseCsv(text);
   if (rows.length === 0) return { mapping: [], customers: [], issues: [], totalRows: 0 };
   const mapping = rows[0].map(h => {
@@ -101,6 +103,7 @@ export const buildImport = (text: string, existing: Customer[], today = todayISO
   const seenKeys = new Set<string>();
   const customers: Customer[] = [];
   const issues: RowIssue[] = [];
+  let assumedCurrency: string | undefined;
 
   rows.slice(1).forEach((row, idx) => {
     const rowNo = idx + 2; // 1-based, counting the header row
@@ -116,7 +119,7 @@ export const buildImport = (text: string, existing: Customer[], today = todayISO
     if (amount !== undefined && !(amount >= 0)) return issues.push({ row: rowNo, reason: 'badAmount', detail: col(row, 'dealValue') });
 
     const rawCurrency = col(row, 'currency');
-    const currency = rawCurrency ? normalizeCurrency(rawCurrency) : 'USD';
+    const currency = rawCurrency ? normalizeCurrency(rawCurrency) : defaultCurrency;
     if (!currency) return issues.push({ row: rowNo, reason: 'badCurrency', detail: rawCurrency });
 
     const rawDue = col(row, 'dueDate');
@@ -133,6 +136,7 @@ export const buildImport = (text: string, existing: Customer[], today = todayISO
     if (emailKey) seenEmails.add(emailKey);
     seenKeys.add(nameKey);
 
+    if (amount !== undefined && !rawCurrency) assumedCurrency = defaultCurrency;
     const status = STATUS_ALIASES[normalize(col(row, 'status'))] ?? CustomerStatus.LEAD;
     const notes = col(row, 'notes');
     const nextAction = col(row, 'nextAction');
@@ -159,7 +163,7 @@ export const buildImport = (text: string, existing: Customer[], today = todayISO
     } as Customer);
   });
 
-  return { mapping, customers, issues, totalRows: rows.length - 1 };
+  return { mapping, customers, issues, totalRows: rows.length - 1, assumedCurrency };
 };
 
 /** A ready-to-fill template with the recognised headers. */

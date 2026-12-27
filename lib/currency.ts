@@ -41,3 +41,11 @@ export function formatMoney(amount: number, currency: string) {
   const digits = NO_CENTS.includes(currency) || Number.isInteger(amount) ? 0 : 2;
   return new Intl.NumberFormat('en-US', { style: 'currency', currency, currencyDisplay: 'code', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
 }
+
+const LAST_USED_KEY = 'pulse.dealCurrency';
+/** What a new amount is in unless said otherwise: the currency the user entered last, or the usual one for the language. */
+export const defaultDealCurrency = (language: 'en' | 'zh'): string => {
+  try { const last = localStorage.getItem(LAST_USED_KEY); if (last && (CURRENCIES as readonly string[]).includes(last)) return last; } catch { /* storage unavailable */ }
+  return language === 'zh' ? 'TWD' : 'USD';
+};
+export const rememberDealCurrency = (currency: string) => { try { localStorage.setItem(LAST_USED_KEY, currency); } catch { /* storage unavailable */ } };

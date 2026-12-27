@@ -1,4 +1,5 @@
 import { Customer, Interaction } from '../types';
+import { todosOf } from './todos';
 
 export interface CustomerHit { customer: Customer; /** Where the words were found, when the name and company do not show it. */ found?: string }
 export interface RecordHit { customer: Customer; interaction: Interaction; found: string }
@@ -23,7 +24,7 @@ export const searchCustomers = (customers: Customer[], query: string, limit = 20
     const names = `${customer.name} ${customer.company}`.toLowerCase();
     const details = [
       customer.email, customer.phone, customer.jobTitle, customer.taxId, ...(customer.keyContacts ?? []).flatMap(k => [k.name, k.title]), ...(customer.products ?? []).map(p => p.name),
-      ...(customer.meetings ?? []).map(m => m.title), customer.nextAction?.description,
+      ...(customer.meetings ?? []).map(m => m.title), ...todosOf(customer).map(a => a.description),
     ].filter((d): d is string => !!d);
     const missing = terms.filter(term => !names.includes(term));
     if (!missing.length) { direct.push({ customer }); continue; }

@@ -1,4 +1,5 @@
-import { Customer, CustomerStatus, InteractionType, Tier } from '../types';
+import { Customer, CustomerStatus, InteractionType, NextAction, Tier } from '../types';
+import { todosOf } from './todos';
 import { addDays, daysBetween } from './dates';
 
 // Pure business logic for the Today workbench and the analytics dashboard.
@@ -24,17 +25,19 @@ export const STAGE_PROBABILITY: Record<CustomerStatus, number> = {
   [CustomerStatus.CLOSED_LOST]: 0,
 };
 
-export type TaskKind = 'overdue' | 'dueToday' | 'stale' | 'noNextAction' | 'upcoming';
+export type TaskKind = 'overdue' | 'dueToday' | 'stale' | 'noNextAction' | 'undated' | 'upcoming';
 
 export interface WorkItem {
   customer: Customer;
+  /** The to-do this line is about, if it is about one. */
+  todo?: NextAction;
   kind: TaskKind;
   /** Days overdue (overdue), days since last contact (stale), days until due (upcoming). */
   days: number;
   score: number;
 }
 
-const KIND_WEIGHT: Record<TaskKind, number> = { overdue: 4, dueToday: 3, stale: 2, noNextAction: 1, upcoming: 0 };
+const KIND_WEIGHT: Record<TaskKind, number> = { overdue: 5, dueToday: 4, stale: 3, noNextAction: 2, undated: 1, upcoming: 0 };
 
 /** Builds today's prioritized work list. Each open customer appears at most once, under its most urgent reason. */
 export const buildWorkList = (
@@ -43,26 +46,34 @@ export const buildWorkList = (
   valueOf: (c: Customer) => number = c => c.dealValue ?? 0,
 ): WorkItem[] => {
   const items: WorkItem[] = [];
-  // A won deal has nothing to chase, unless it has a next step due after it was won (e.g. a renewal).
-  // Steps left over from before are ignored.
-  const active = (c: Customer) => isOpen(c) ||
-    (c.status === CustomerStatus.CLOSED_WON && !!c.nextAction?.dueDate && c.nextAction.dueDate >= (c.statusHistory?.at(-1)?.date ?? c.lastContact));
+  // A won deal has nothing to chase, unless a to-do is due after it was won (e.g. a renewal).
+  // Those left over from before are ignored.
+  const relevant = (c: Customer) => {
+    if (isOpen(c)) return todosOf(c);
+    const wonOn = c.statusHistory?.at(-1)?.date ?? c.lastContact;
+    return c.status === CustomerStatus.CLOSED_WON ? todosOf(c).filter(a => !a.dueDate || a.dueDate >= wonOn) : [];
+  };
   for (const c of customers) {
-    const due = c.nextAction?.dueDate;
+    const todos = relevant(c);
     const sinceContact = c.lastContact ? daysBetween(c.lastContact, today) : Infinity;
     const hasMeeting = c.meetings?.some(m => !m.logged && m.date >= today); // already the next step
-    let item: Omit<WorkItem, 'score'> | null = null;
-    const stale = !hasMeeting && isStale(c, sinceContact);
-    if (!active(c)) { if (stale) item = { customer: c, kind: 'stale', days: sinceContact }; }
-    else if (c.nextAction && due && due < today) item = { customer: c, kind: 'overdue', days: daysBetween(due, today) };
-    else if (c.nextAction && due === today) item = { customer: c, kind: 'dueToday', days: 0 };
-    else if (stale) item = { customer: c, kind: 'stale', days: sinceContact };
-    else if (!c.nextAction && !hasMeeting) item = { customer: c, kind: 'noNextAction', days: 0 };
-    else if (due && due <= addDays(today, upcomingWindow)) item = { customer: c, kind: 'upcoming', days: daysBetween(today, due) };
-    if (!item) continue;
+    const lines: Pick<WorkItem, 'kind' | 'days' | 'todo'>[] = todos.flatMap((todo): Pick<WorkItem, 'kind' | 'days' | 'todo'>[] => {
+      const due = todo.dueDate;
+      if (!due) return [{ kind: 'undated', days: 0, todo }];
+      if (due < today) return [{ kind: 'overdue', days: daysBetween(due, today), todo }];
+      if (due === today) return [{ kind: 'dueToday', days: 0, todo }];
+      return due <= addDays(today, upcomingWindow) ? [{ kind: 'upcoming', days: daysBetween(today, due), todo }] : [];
+    });
+    const urgent = lines.some(l => l.kind === 'overdue' || l.kind === 'dueToday');
+    if (!urgent && !hasMeeting && isStale(c, sinceContact)) {
+      // Said once per customer, in place of the line of the to-do it goes with.
+      const at = lines.findIndex(l => l.todo === todos[0]);
+      if (at >= 0) lines.splice(at, 1);
+      lines.unshift({ kind: 'stale', days: sinceContact, todo: todos[0] });
+    } else if (isOpen(c) && !todos.length && !hasMeeting) lines.push({ kind: 'noNextAction', days: 0 });
     // Urgency first, then money at stake (weighted by stage), then how late it is.
     const value = valueOf(c) * STAGE_PROBABILITY[c.status];
-    items.push({ ...item, score: KIND_WEIGHT[item.kind] * 1e9 + value + Math.min(item.days, 365) });
+    for (const line of lines) items.push({ customer: c, ...line, score: KIND_WEIGHT[line.kind] * 1e9 + value + Math.min(line.days, 365) });
   }
   return items.sort((a, b) => b.score - a.score);
 };
