@@ -364,6 +364,8 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         <header className="h-14 md:h-16 flex-shrink-0 border-b border-border bg-surface pl-4 pr-2 md:px-8 flex items-center gap-1 sm:gap-2">
           {showBoardBack ? <button onClick={backToBoard} className="btn btn-ghost -ml-3 flex-shrink-0"><ArrowLeft className="w-4 h-4" />{t('backToBoard', language)}</button>
             : showBack && <button onClick={() => setSelectedCustomerId(null)} className="lg:hidden btn btn-ghost btn-icon -ml-3" aria-label={t('allCustomers', language)}><ArrowLeft className="w-5 h-5" /></button>}
+          {/* From 768px on the logo is in the sidebar, except on a phone on its side. The way back takes its place. */}
+          {!showBack && <img src="/pulse-logo.svg" alt="PulseCRM AI" className="md:hidden [@media(max-height:500px)]:block w-7 h-7 flex-shrink-0 mr-1.5" />}
           <h1 className="flex-grow min-w-0 text-lg md:text-xl font-semibold truncate">{pageTitle}</h1>
           <span className="hidden sm:inline md:hidden"><SyncBadge status={store.status} drive={drive.account ? drive.status : undefined} onRetry={store.retry} language={language} /></span>
           {/* The dashboard and settings show the full controls, with the rate details. */}

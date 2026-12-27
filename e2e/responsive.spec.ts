@@ -31,6 +31,7 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
     await page.goto('/');
     const tab = (label: RegExp) => page.locator('nav').getByRole('button', { name: label }).filter({ visible: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('今日工作台');
+    await expect(page.locator('img[src="/pulse-logo.svg"]').filter({ visible: true })).toBeInViewport({ ratio: 1 });
     expect(await problems(page)).toEqual([]);
     for (const label of [/行事曆/, /儀表板/, /客戶/]) {
       await tab(label);

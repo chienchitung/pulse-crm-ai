@@ -1,6 +1,6 @@
 import { AiKey, cleanAiKey, readAiKey, saveAiKey } from './aiKey';
 import { DriveError, driveClient } from './drive';
-import { readAppDataToken, requestToken, saveToken } from './googleAuth';
+import { canRenew, readAppDataToken, readToken, renewToken, requestToken, saveToken } from './googleAuth';
 
 // Keeps the AI key in the hidden app folder of the user's Drive.
 
@@ -8,9 +8,10 @@ export interface KeyOwner { id: string; email: string }
 
 /** A token that opens the app folder. Asks Google if needed, so call it straight from a click. */
 const access = async (owner: KeyOwner): Promise<string> => {
+  if (!readToken() && canRenew(owner.id)) await renewToken(owner.id);
   const known = readAppDataToken();
   if (known) return known;
-  const fresh = await requestToken(owner.email, true);
+  const fresh = await requestToken(owner.email, true, owner.id);
   if (!fresh.appData) throw new DriveError('other', 'App folder not allowed');
   if ((await driveClient(fresh.token).user()).id !== owner.id) throw new DriveError('other', 'Another Google account');
   saveToken(fresh);

@@ -1,6 +1,6 @@
 import { BrowserContext, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { DRIVE_URL } from '../playwright.config';
+import { DRIVE_URL, RENEW_URL } from '../playwright.config';
 import { customer, expect, openView, seed, stored, test } from './helpers';
 
 test.use({ baseURL: DRIVE_URL });
@@ -25,7 +25,7 @@ class MockGoogle {
       return `openid https://www.googleapis.com/auth/drive.file${this.appData ? ' https://www.googleapis.com/auth/drive.appdata' : ''}`;
     });
     await context.route('https://accounts.google.com/gsi/client', r => r.fulfill({ contentType: 'text/javascript', body: `
-      window.google = { accounts: { oauth2: { initTokenClient: c => ({ requestAccessToken: () => {
+      window.google = { accounts: { oauth2: { initCodeClient: c => ({ requestCode: () => { window.asked = (window.asked ?? 0) + 1; window.grantedScopes(c.scope).then(() => c.callback({ code: 'c' })); } }), initTokenClient: c => ({ requestAccessToken: () => {
         window.lastHint = c.login_hint;
         window.grantedScopes(c.scope).then(scope => c.callback({ access_token: 't', expires_in: 3599, scope: window.denyDrive ? 'openid' : scope }));
       } }) } } };` }));
@@ -426,4 +426,76 @@ test('signing out removes the AI key from the browser and keeps it on Drive', as
   await expect(signInButton(page)).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(KEY);
   expect(google.settings).toContain(KEY);
+});
+
+test.describe('with a client secret on the server', () => {
+  test.use({ baseURL: RENEW_URL });
+
+  test('the sign-in renews itself, waits when offline, and only asks when Google ended it', async ({ page, context }) => {
+    const google = new MockGoogle();
+    await google.install(context);
+    let answer: 'ok' | 'down' | 'ended' | 'broken' = 'broken';
+    const calls: string[] = [];
+    await context.route('**/api/google/session', r => {
+      const body = r.request().postDataJSON();
+      calls.push(r.request().method() === 'DELETE' ? 'end' : body.code ? 'sign in' : `renew ${body.account}`);
+      if (answer === 'broken' || answer === 'down') return r.fulfill({ status: 502, json: { error: 'google_error' } });
+      if (answer === 'ended') return r.fulfill({ status: 401, json: { error: 'google_reauth_required' } });
+      google.tokenOk = true;
+      return r.fulfill({ json: { accessToken: 't', expiresIn: 3599, scope: 'https://www.googleapis.com/auth/drive.file', account: 'p1', renews: true } });
+    });
+    const banner = page.getByText('Google 登入已過期').first();
+    const expire = () => page.evaluate(() => localStorage.setItem('aicms.drive.token.v1', JSON.stringify({ token: 't', expires: 1 })));
+
+    // The server cannot complete the sign-in: the next try goes without it.
+    await signIn(page);
+    await expect(page.getByText('登入沒有完成，請再按一次')).toBeVisible();
+    await signInButton(page).click();
+    await expect(page.getByRole('button', { name: /rep/ }).last()).toBeVisible();
+
+    // From here on the server works. Reconnecting once moves an hourly sign-in over.
+    answer = 'ok';
+    await expire();
+    await page.reload();
+    await page.getByRole('button', { name: '重新連線 Google' }).click();
+    await expect(banner).toBeHidden();
+
+    /** Does something that needs a new token. A sync that overlaps may ask once more, but never in a loop. */
+    const renewsAfter = async (action: () => Promise<unknown>) => {
+      calls.length = 0;
+      await action();
+      await expect.poll(() => calls.length).toBeGreaterThan(0);
+      await page.waitForTimeout(700);
+      expect(calls.length).toBeLessThanOrEqual(2);
+      expect(new Set(calls)).toEqual(new Set(['renew p1']));
+      await expect(banner).toBeHidden();
+    };
+
+    // An hour later, and after coming back to a closed tab: nothing to press.
+    await renewsAfter(async () => { await expire(); await syncNow(page); });
+    await renewsAfter(async () => { await expire(); await page.reload(); });
+    // Google ends the token early.
+    await renewsAfter(async () => { google.tokenOk = false; await syncNow(page); });
+    expect(await page.evaluate(() => (window as any).asked ?? 0)).toBe(0);
+
+    // Google cannot be reached: tries again later without bothering the user.
+    answer = 'down';
+    await renewsAfter(async () => { await expire(); await syncNow(page); });
+    answer = 'ok';
+    await renewsAfter(() => syncNow(page));
+
+    answer = 'ended';
+    await expire();
+    await syncNow(page);
+    await expect(banner).toBeVisible();
+    answer = 'ok';
+    await page.getByRole('button', { name: '重新連線 Google' }).click();
+    await expect(banner).toBeHidden();
+
+    await openAccount(page);
+    await page.getByRole('main').getByRole('button', { name: '登出' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '登出' }).click();
+    await expect(signInButton(page)).toBeVisible();
+    await expect.poll(() => calls.at(-1)).toBe('end');
+  });
 });

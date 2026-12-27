@@ -223,7 +223,7 @@ export const translations = {
             confirmUpload: 'This browser has {n} customers. Save them to the Google Drive of {email}?', confirmSignOut: 'Your customers stay on Google Drive and are removed from this browser. Sign out?',
             confirmDiscard: 'The latest changes could not be saved to Google Drive. Signing out now discards them for good.', signedOut: 'Signed out. Your customers are on Google Drive.',
             problems: {
-                script: 'Could not load Google sign-in. Check your connection or ad blocker.', popupBlocked: 'The browser blocked the sign-in window. Allow pop-ups for this site and try again.', denied: 'Google Drive access was not granted. Tick the Drive permission when signing in.',
+                script: 'Could not load Google sign-in. Check your connection or ad blocker.', failed: 'The sign-in did not complete. Please press the button again.', popupBlocked: 'The browser blocked the sign-in window. Allow pop-ups for this site and try again.', denied: 'Google Drive access was not granted. Tick the Drive permission when signing in.',
                 wrongAccount: 'That is a different Google account. Sign out first to switch accounts.', cancelled: 'Sign-in was cancelled.', auth: 'Google did not accept the sign-in. Please try again.',
                 full: 'Your Google Drive is full. Changes are kept in this browser until there is space.', api: 'The Google Drive API is not enabled for this site\'s Google Cloud project.', network: 'Could not reach Google Drive. Changes are kept in this browser and saved later.',
                 unreadable: 'The customer file on Google Drive cannot be read, so it was left untouched. Restore an earlier version on Drive, then retry.', other: 'Saving to Google Drive failed. Changes are kept in this browser.',
@@ -546,7 +546,7 @@ export const translations = {
             confirmUpload: '這個瀏覽器有 {n} 位客戶，要存到 {email} 的 Google Drive 嗎？', confirmSignOut: '客戶資料會保留在 Google Drive，並從這個瀏覽器移除。確定要登出嗎？',
             confirmDiscard: '最近的變更無法存到 Google Drive。現在登出，這些變更會永久遺失。', signedOut: '已登出，客戶資料保留在 Google Drive。',
             problems: {
-                script: '無法載入 Google 登入，請檢查網路或廣告攔截工具。', popupBlocked: '瀏覽器擋住了登入視窗，請允許此網站的彈出視窗後再試。', denied: '沒有取得 Google Drive 權限，登入時請勾選 Drive 的授權。',
+                script: '無法載入 Google 登入，請檢查網路或廣告攔截工具。', failed: '登入沒有完成，請再按一次。', popupBlocked: '瀏覽器擋住了登入視窗，請允許此網站的彈出視窗後再試。', denied: '沒有取得 Google Drive 權限，登入時請勾選 Drive 的授權。',
                 wrongAccount: '這是另一個 Google 帳號。要切換帳號，請先登出。', cancelled: '已取消登入。', auth: 'Google 沒有接受這次登入，請再試一次。',
                 full: '你的 Google Drive 空間已滿，變更會先存在這個瀏覽器。', api: '此網站的 Google Cloud 專案尚未啟用 Google Drive API。', network: '連不上 Google Drive，變更會先存在這個瀏覽器，稍後再同步。',
                 unreadable: 'Google Drive 上的客戶檔案無法讀取，因此沒有更動它。請在 Drive 還原先前的版本後重試。', other: '存到 Google Drive 失敗，變更會先存在這個瀏覽器。',
