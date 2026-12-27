@@ -4,7 +4,7 @@ import { t } from '../localization';
 // Minimal typing for the Web Speech API (not in the standard TS DOM lib).
 type SpeechRecognitionLike = {
   lang: string; continuous: boolean; interimResults: boolean;
-  onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: ((e: any) => void) | null;
+  onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: ((e: any) => void) | null; onspeechstart?: (() => void) | null;
   start: () => void; stop: () => void; abort: () => void;
 };
 const recognitionClass = (): (new () => SpeechRecognitionLike) | null =>
@@ -37,6 +37,8 @@ export const readSpeech = (results: ArrayLike<Heard>): { settled: string; guess:
   return open < 0 ? { settled: join(parts), guess: '' } : { settled: join(parts.slice(0, open)), guess: join(parts.slice(open)) };
 };
 
+/** Without new words for this long, the speaker has paused. */
+const QUIET_AFTER_MS = 1200;
 /** iPhones sometimes never say that listening has ended. */
 const END_TIMEOUT_MS = 2000;
 
@@ -49,6 +51,8 @@ export const useDictation = (setText: React.Dispatch<React.SetStateAction<string
   const [error, setError] = useState<string | null>(null);
   /** What is being said right now, before the browser is sure of it. */
   const [heard, setHeard] = useState('');
+  const [speaking, setSpeaking] = useState(false);
+  const quietTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const finish = useRef<() => void>(() => {});
   const endTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const current = useRef<SpeechRecognitionLike | null>(null);
@@ -58,9 +62,11 @@ export const useDictation = (setText: React.Dispatch<React.SetStateAction<string
     const rec = current.current;
     current.current = null;
     clearTimeout(endTimer.current);
+    clearTimeout(quietTimer.current);
     setListening(false);
+    setSpeaking(false);
     setHeard('');
-    if (rec) { rec.onresult = rec.onend = rec.onerror = null; rec.abort(); }
+    if (rec) { rec.onresult = rec.onend = rec.onerror = rec.onspeechstart = null; rec.abort(); }
   }, []);
   useEffect(() => cancel, [cancel]);
 
@@ -81,7 +87,14 @@ export const useDictation = (setText: React.Dispatch<React.SetStateAction<string
     rec.interimResults = true;
     let added = '';
     let guess = '';
+    const voice = () => {
+      setSpeaking(true);
+      clearTimeout(quietTimer.current);
+      quietTimer.current = setTimeout(() => setSpeaking(false), QUIET_AFTER_MS);
+    };
+    rec.onspeechstart = voice;
     rec.onresult = e => {
+      voice();
       const speech = readSpeech(e.results);
       const more = speech.settled.slice(added.length);
       added = speech.settled;
@@ -106,5 +119,5 @@ export const useDictation = (setText: React.Dispatch<React.SetStateAction<string
     setListening(true);
   };
 
-  return { listening, heard, error, toggle, cancel };
+  return { listening, speaking, heard, error, toggle, cancel };
 };

@@ -16,4 +16,5 @@ export {
   ArrowUp as SendIcon,
   Square as StopIcon,
   Mic as MicrophoneIcon,
+  Pause as PauseIcon,
 } from 'lucide-react';

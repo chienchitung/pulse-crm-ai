@@ -6,7 +6,8 @@ import { todayISO, addDays } from '../../lib/dates';
 import { isOpen } from '../../lib/insights';
 import { joinSpeech, useDictation } from '../../hooks/useDictation';
 import { aiErrorMessage } from '../Dialogs';
-import { CalendarIcon, MicrophoneIcon, CheckIcon } from '../icons';
+import { SpeechWave } from '../SpeechWave';
+import { CalendarIcon, MicrophoneIcon, PauseIcon, CheckIcon } from '../icons';
 
 export const InteractionLogger: React.FC<{ 
     customer: Customer; 
@@ -122,7 +123,7 @@ export const InteractionLogger: React.FC<{
         className="block w-full bg-transparent px-4 pt-3 pb-1 text-sm outline-none focus-visible:outline-none resize-none placeholder:text-text-secondary/70"
         rows={2}
       />
-      {listening && <p role="status" className="px-4 pb-2 text-sm text-text-secondary">{heard || t('dictation.listening', language)}</p>}
+      {listening && <div className="px-4 pb-2 text-sm text-text-secondary"><p role="status">{heard || t('dictation.listening', language)}</p><SpeechWave speaking={dictation.speaking} className="mt-1" /></div>}
       <div className="flex items-center gap-1.5 px-3 pb-2 flex-wrap">
           <button type="button" onClick={() => handleQuickLog('followUp', InteractionType.EMAIL)} className="btn btn-sm bg-secondary hover:bg-border">{t('quickLog.followUp', language)}</button>
           <button type="button" onClick={() => handleQuickLog('voicemail', InteractionType.CALL)} className="btn btn-sm bg-secondary hover:bg-border">{t('quickLog.voicemail', language)}</button>
@@ -175,9 +176,9 @@ export const InteractionLogger: React.FC<{
               <option key={it} value={it}>{translateInteractionType(it, language)}</option>
             ))}
           </select>
-          <button type="button" onClick={dictation.toggle} aria-pressed={listening} className={`btn btn-sm ${listening ? 'bg-rose-500 text-white animate-pulse' : 'btn-ghost'}`} title={t('dictation.start', language)}>
-            <MicrophoneIcon className="w-4 h-4" />
-            <span className="hidden sm:inline">{t(listening ? 'dictation.stop' : 'dictation.start', language)}</span>
+          <button type="button" onClick={dictation.toggle} aria-pressed={listening} className={`btn btn-sm ${listening ? 'btn-primary' : 'btn-ghost'}`} aria-label={t(listening ? 'dictation.pause' : 'dictation.start', language)} title={t(listening ? 'dictation.pause' : 'dictation.start', language)}>
+            {listening ? <PauseIcon className="w-4 h-4" fill="currentColor" strokeWidth={1} /> : <MicrophoneIcon className="w-4 h-4" />}
+            <span className="hidden sm:inline">{t(listening ? 'dictation.pause' : 'dictation.start', language)}</span>
           </button>
         </div>
         <div className="flex items-center gap-1.5">
