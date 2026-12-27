@@ -40,12 +40,18 @@ test('creates a customer from pasted text, with its currency', async ({ page }) 
   await seed(page, [customer('a')]);
   await mockAI(page, { name: '林小美', company: 'Acme', email: 'amy@acme.com', dealValue: 500000, dealCurrency: 'NT$' });
   await page.goto('/');
-  await page.getByRole('button', { name: '貼上建檔' }).click();
-  await page.getByRole('dialog').locator('textarea').fill('您好，我是 Acme 的林小美');
-  await page.getByRole('dialog').getByRole('button', { name: '填入表單' }).click();
+  await page.getByRole('button', { name: '新增客戶' }).first().click();
+  // What was typed and chosen before stays, unless the text says something else.
+  await page.locator('#customer-phone').fill('0912-345-678');
+  await page.locator('#customer-status').selectOption('Negotiation');
+  await page.locator('#customer-name').fill('typo');
+  await page.getByRole('button', { name: '貼上文字' }).click();
+  await page.getByRole('dialog', { name: '貼上文字' }).locator('textarea').fill('您好，我是 Acme 的林小美');
+  await page.getByRole('dialog', { name: '貼上文字' }).getByRole('button', { name: '填入表單' }).click();
   await expect(page.locator('#customer-dealValue')).toHaveValue('500000');
+  await expect(page.getByRole('button', { name: '貼上文字' })).toHaveCount(0);
   await page.getByRole('dialog').locator('[type=submit]').click();
-  await expect.poll(async () => (await stored(page))[0]).toMatchObject({ name: '林小美', dealValue: 500000, dealCurrency: 'TWD' });
+  await expect.poll(async () => (await stored(page))[0]).toMatchObject({ name: '林小美', phone: '0912-345-678', status: 'Negotiation', dealValue: 500000, dealCurrency: 'TWD' });
 });
 
 test('asks for the access code, retries a wrong one, then remembers it', async ({ page }) => {

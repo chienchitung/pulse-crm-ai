@@ -6,7 +6,8 @@ import { ChevronRight } from 'lucide-react';
 import Modal from './Modal';
 import { t, translateStatus } from '../localization';
 import { Customer, CustomerStatus } from '../types';
-import { PlusIcon, TrashIcon } from './icons';
+import { PlusIcon, TrashIcon, PasteIcon } from './icons';
+import { ContactRound } from 'lucide-react';
 
 import { generateId } from '../lib/ids';
 import { RegisteredCompany, registryOf } from '../lib/companies';
@@ -26,6 +27,9 @@ interface AddCustomerModalProps {
   /** Pre-filled values for a new customer (e.g. from smart capture). */
   prefill?: Partial<Customer> | null;
   /** The business card the values were read from, shown for checking. */
+  /** Ways to have the AI fill in the form of a new customer; they open on top of it. */
+  onScanCard?: () => void;
+  onPasteText?: () => void;
   cardPhoto?: File | null;
   /** Whether that photo will be kept on the user's Drive. */
   savesCard?: boolean;
@@ -88,9 +92,27 @@ const getInitialState = (customer: Partial<Customer> | null) => {
 };
 
 
-const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, onSave, customerToEdit, prefill, cardPhoto = null, savesCard = false, existing = [], onOpenExisting, language }) => {
+type FormState = ReturnType<typeof getInitialState>;
+
+/** What the AI read goes over the form that is already open; fields it found nothing for keep what was typed. */
+const fillIn = (typed: FormState, read: Partial<Customer>): FormState => {
+  const next = getInitialState(read);
+  const blank = (v: unknown): boolean => v === undefined || v === '' || (Array.isArray(v) ? v.every(x => blank(x?.name ?? x)) : typeof v === 'object' && !(v as { description?: string })?.description);
+  const kept = Object.fromEntries(Object.entries(next).map(([k, v]) => [k, blank(v) ? typed[k as keyof FormState] : v])) as FormState;
+  return {
+    ...kept,
+    status: read.status ?? typed.status,
+    dealCurrency: read.dealCurrency ?? typed.dealCurrency,
+    // The register's details belong to the company that was there before.
+    ...(next.company && next.company !== typed.company ? { registry: next.registry, taxId: next.taxId, address: next.address } : {}),
+  };
+};
+
+const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, onSave, customerToEdit, prefill, onScanCard, onPasteText, cardPhoto = null, savesCard = false, existing = [], onOpenExisting, language }) => {
   const [initial, setInitial] = useState(() => getInitialState(customerToEdit ?? prefill ?? null));
   const [formData, setFormData] = useState(initial);
+  const formRef = useRef(formData);
+  formRef.current = formData;
   const [error, setError] = useState('');
   const isEditMode = !!customerToEdit;
   const cardUrl = usePhotoUrl(cardPhoto);
@@ -99,13 +121,15 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
   // What the AI filled in has to be seen before saving; when editing, the count is enough.
   const showDetails = !isEditMode && detailCount(prefill) > 0;
 
+  const wasOpen = useRef(false);
   useEffect(() => {
     if (isOpen) {
         setError('');
-        const state = getInitialState(customerToEdit ?? prefill ?? null);
+        const state = wasOpen.current && !customerToEdit && prefill ? fillIn(formRef.current, prefill) : getInitialState(customerToEdit ?? prefill ?? null);
         setInitial(state);
         setFormData(state);
     }
+    wasOpen.current = isOpen;
   }, [isOpen, customerToEdit, prefill]);
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -244,6 +268,15 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
               {onOpenExisting && <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenExisting(duplicate.id)}>{language === 'zh' ? '開啟現有客戶' : 'Open existing customer'}</button>}
               <button type="button" className="btn btn-ghost btn-sm" onClick={e => { allowDuplicate.current = true; e.currentTarget.form?.requestSubmit(); }}>{language === 'zh' ? '仍要新增' : 'Add anyway'}</button>
             </div>
+          </div>
+        )}
+        {!isEditMode && onScanCard && onPasteText && (
+          <div>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={onScanCard} className="btn btn-secondary h-11"><ContactRound className="w-4 h-4" aria-hidden="true" />{t('card.button', language)}</button>
+              <button type="button" onClick={onPasteText} className="btn btn-secondary h-11"><PasteIcon className="w-4 h-4" />{t('capture.button', language)}</button>
+            </div>
+            <p className="mt-2 text-xs text-text-secondary">{t('modal.aiFill', language)}</p>
           </div>
         )}
         {cardPhoto && (

@@ -1,8 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { GitHubMark, ISSUES_URL, Wordmark } from './ui';
 import { t } from '../localization';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { privacyUrl, termsUrl, type DriveActions } from './DriveAccount';
+import { privacyUrl, signedInBefore, termsUrl, type DriveActions } from './DriveAccount';
+import { SignInDialog } from './SignInDialog';
 import { DeskScene } from './home/DeskScene';
 import { Heartbeat } from './home/Heartbeat';
 
@@ -18,6 +19,8 @@ const H2 = 'text-2xl md:text-[2.5rem] font-semibold tracking-tight leading-snug 
 export const HomePage: React.FC<{ actions: DriveActions; language: Language; onToggleLanguage: () => void }> = ({ actions, language, onToggleLanguage }) => {
   const still = useMediaQuery('(prefers-reduced-motion: reduce)');
   const privacy = privacyUrl(language);
+  const [signingIn, setSigningIn] = useState(false);
+  const signIn = () => { if (signedInBefore()) void actions.connect(); else setSigningIn(true); };
   // Links from the privacy page point at sections that did not exist yet when the page loaded.
   useEffect(() => { if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, []);
   return (
@@ -28,7 +31,7 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
           <a href="#home-features" className="btn btn-ghost hidden md:inline-flex">{t('home.nav.product', language)}</a>
           <a href="#home-data" className="btn btn-ghost hidden md:inline-flex">{t('home.nav.data', language)}</a>
           <button onClick={onToggleLanguage} lang={language === 'en' ? 'zh-Hant' : 'en'} className="btn btn-ghost sm:mr-2">{language === 'en' ? '中文' : 'English'}</button>
-          <button onClick={actions.connect} disabled={actions.busy} title={t('drive.signIn', language)} className="btn btn-primary">{t('home.signIn', language)}</button>
+          <button onClick={signIn} disabled={actions.busy} title={t('drive.signIn', language)} className="btn btn-primary">{t('home.signIn', language)}</button>
         </div>
       </header>
 
@@ -84,7 +87,7 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
             <ul className="footer-links">
               {FEATURES.map(([key]) => <li key={key}><a href={`#home-${key}`}>{t(`home.features.${key}.title`, language)}</a></li>)}
               <li><a href="#home-data">{t('home.nav.data', language)}</a></li>
-              <li><button type="button" onClick={actions.connect} disabled={actions.busy}>{t('home.signIn', language)}</button></li>
+              <li><button type="button" onClick={signIn} disabled={actions.busy}>{t('home.signIn', language)}</button></li>
             </ul>
           </nav>
         </div>
@@ -98,6 +101,7 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
           </div>
         </div>
       </footer>
+      <SignInDialog isOpen={signingIn} onClose={() => setSigningIn(false)} actions={actions} language={language} />
     </div>
   );
 };

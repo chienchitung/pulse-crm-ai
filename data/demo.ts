@@ -7,7 +7,7 @@ export const createDemoCustomers = (language: 'en' | 'zh' = 'zh'): Customer[] =>
   const L = (en: string, zh: string) => (language === 'zh' ? zh : en);
   return [
     {
-      id: 'demo-1', name: L('Sarah Miller', '林雅婷'), company: L('Greenfield Design', '好日子設計'), jobTitle: L('Design Director', '設計總監'), email: 'sarah@greenfield.example.com',
+      id: 'demo-1', tier: 'A', name: L('Sarah Miller', '林雅婷'), company: L('Greenfield Design', '好日子設計'), jobTitle: L('Design Director', '設計總監'), email: 'sarah@greenfield.example.com',
       status: CustomerStatus.PROSPECT, lastContact: d(-6), dealValue: 75000, createdAt: d(-30),
       statusHistory: [{ status: CustomerStatus.LEAD, date: d(-30) }, { status: CustomerStatus.PROSPECT, date: d(-11) }],
       customerPainPoints: [L('Manual data entry is time-consuming', '手動輸入資料非常耗時'), L('Lack of integration with existing tools', '無法與現有工具整合')],
@@ -20,7 +20,7 @@ export const createDemoCustomers = (language: 'en' | 'zh' = 'zh'): Customer[] =>
       ],
     },
     {
-      id: 'demo-2', name: L('James Carter', '陳冠宇'), company: L('Summit Electronics', '立晴電子'), jobTitle: L('Operations Manager', '營運經理'), email: 'james@summit.example.com',
+      id: 'demo-2', tier: 'A', name: L('James Carter', '陳冠宇'), company: L('Summit Electronics', '立晴電子'), jobTitle: L('Operations Manager', '營運經理'), email: 'james@summit.example.com',
       status: CustomerStatus.NEGOTIATION, lastContact: d(-4), dealValue: 120000, createdAt: d(-45),
       statusHistory: [{ status: CustomerStatus.LEAD, date: d(-45) }, { status: CustomerStatus.PROSPECT, date: d(-30) }, { status: CustomerStatus.NEGOTIATION, date: d(-8) }],
       products: [{ id: 'demo-p3', name: L('Security suite, premium', '資安套件進階版'), quantity: 200, unitPrice: 600 }],
@@ -42,7 +42,7 @@ export const createDemoCustomers = (language: 'en' | 'zh' = 'zh'): Customer[] =>
       ],
     },
     {
-      id: 'demo-4', name: L('Michael Brown', '張家豪'), company: L('Lakeside Logistics', '順路物流'), jobTitle: L('Fleet Manager', '車隊經理'), email: 'michael@lakeside.example.com',
+      id: 'demo-4', tier: 'B', name: L('Michael Brown', '張家豪'), company: L('Lakeside Logistics', '順路物流'), jobTitle: L('Fleet Manager', '車隊經理'), email: 'michael@lakeside.example.com',
       status: CustomerStatus.CLOSED_WON, lastContact: d(-20), dealValue: 95000, createdAt: d(-70),
       statusHistory: [{ status: CustomerStatus.LEAD, date: d(-70) }, { status: CustomerStatus.PROSPECT, date: d(-55) }, { status: CustomerStatus.NEGOTIATION, date: d(-35) }, { status: CustomerStatus.CLOSED_WON, date: d(-20) }],
       products: [
@@ -60,7 +60,7 @@ export const createDemoCustomers = (language: 'en' | 'zh' = 'zh'): Customer[] =>
       interactions: [],
     },
     {
-      id: 'demo-6', name: L('David Clark', '李建宏'), company: L('Corner Coffee', '小島咖啡'), jobTitle: L('Owner', '店主'), email: 'david@corner.example.com',
+      id: 'demo-6', tier: 'B', name: L('David Clark', '李建宏'), company: L('Corner Coffee', '小島咖啡'), jobTitle: L('Owner', '店主'), email: 'david@corner.example.com',
       status: CustomerStatus.PROSPECT, lastContact: d(-9), dealValue: 85000, createdAt: d(-25),
       statusHistory: [{ status: CustomerStatus.LEAD, date: d(-25) }, { status: CustomerStatus.PROSPECT, date: d(-9) }],
       meetings: [{ id: 'demo-m1', title: L('Shortlist presentation', '決選簡報'), date: d(2), start: '14:00', end: '15:00', location: 'https://meet.example.com/demo', notes: L('Pricing, rollout plan', '報價、導入計畫') }],

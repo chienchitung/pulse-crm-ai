@@ -77,7 +77,8 @@ test('on a phone the assistant covers the screen, and Back returns to the list',
 test('Tab stays inside an open dialog', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/');
-  await page.getByRole('button', { name: '貼上建檔' }).click();
+  await page.getByRole('button', { name: '新增客戶' }).first().click();
+  await page.getByRole('button', { name: '貼上文字' }).click();
   for (let i = 0; i < 12; i++) await page.keyboard.press('Tab');
   expect(await page.evaluate(() => !!document.activeElement?.closest('[role=dialog]'))).toBe(true);
 });

@@ -13,6 +13,10 @@ type Language = 'en' | 'zh';
 export const privacyUrl = (language: Language) => (language === 'zh' ? '/privacy/' : '/privacy/#en');
 export const termsUrl = (language: Language) => (language === 'zh' ? '/terms/' : '/terms/#en');
 
+const SIGNED_IN_KEY = 'aicms.signedInBefore.v1';
+/** Whether someone has signed in on this browser before, so the sign-in needs no explaining. */
+export const signedInBefore = () => { try { return localStorage.getItem(SIGNED_IN_KEY) === '1'; } catch { return false; } };
+
 /** Sign-in and sign-out with their questions and messages, shared by the menu, banner and settings. */
 export const useDriveActions = (drive: DriveSync, language: Language) => {
   const confirm = useConfirm();
@@ -25,8 +29,10 @@ export const useDriveActions = (drive: DriveSync, language: Language) => {
   };
   return {
     busy,
-    connect: () => run(async () => {
+    /** `onAsk` runs before a question about customers that are already in this browser. */
+    connect: (onAsk?: () => void) => run(async () => {
       const problem = await drive.connect(async (own, email) => {
+        onAsk?.();
         const n = own.length;
         if (await confirm(tf('drive.confirmUpload', language, { n, email }), { confirmLabel: t('drive.upload', language), cancelLabel: t('drive.dontUpload', language) })) return 'upload';
         // Someone else's customers on a shared computer: offer a way in that does not take them along.
@@ -34,6 +40,7 @@ export const useDriveActions = (drive: DriveSync, language: Language) => {
         downloadFile(`customers-${todayISO()}.json`, exportJSON(own), 'application/json');
         return 'discard';
       });
+      if (!problem) try { localStorage.setItem(SIGNED_IN_KEY, '1'); } catch { /* storage unavailable */ }
       if (problem && problem !== 'cancelled') toast(t(`drive.problems.${problem}`, language), { tone: 'error' });
     }),
     signOut: () => run(async () => {
@@ -55,7 +62,7 @@ export const DriveBanner: React.FC<{ drive: DriveSync; actions: DriveActions; la
   return (
     <div className="border-b border-border bg-amber-50 dark:bg-amber-500/10 px-4 md:px-8 py-2 flex flex-wrap items-center gap-2 text-sm" role="status">
       <span className="flex-grow min-w-0">{t(expired ? 'drive.expired' : `drive.problems.${drive.status}`, language)}</span>
-      <button onClick={expired ? actions.connect : () => void drive.sync()} disabled={actions.busy} className="btn btn-primary btn-sm">{t(expired ? 'drive.reconnect' : 'sync.retry', language)}</button>
+      <button onClick={expired ? () => void actions.connect() : () => void drive.sync()} disabled={actions.busy} className="btn btn-primary btn-sm">{t(expired ? 'drive.reconnect' : 'sync.retry', language)}</button>
     </div>
   );
 };
@@ -83,7 +90,7 @@ export const DriveSettings: React.FC<{ drive: DriveSync; actions: DriveActions; 
         </div>
         <div className="flex flex-wrap gap-2 flex-shrink-0">
           {status === 'expired'
-            ? <button onClick={actions.connect} disabled={actions.busy} className="btn btn-primary">{t('drive.reconnect', language)}</button>
+            ? <button onClick={() => void actions.connect()} disabled={actions.busy} className="btn btn-primary">{t('drive.reconnect', language)}</button>
             : <button onClick={() => void drive.sync()} disabled={status === 'syncing'} className="btn btn-secondary">{t('drive.syncNow', language)}</button>}
           {account.link && <a href={account.link} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">{t('drive.open', language)}</a>}
         </div>

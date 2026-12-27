@@ -35,10 +35,10 @@ test('offers a reload when a view can no longer be downloaded', async ({ page })
   await expect(page.getByRole('alert')).toHaveCount(0); // other views still work
 });
 
-test('a phone can reach text capture and document reading from the + button', async ({ page }) => {
+test('a phone can reach the new-customer form and document reading from the + button', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  for (const name of ['貼上建檔', '讀取文件']) {
+  for (const name of ['新增客戶', '讀取文件']) {
     await page.getByRole('button', { name: '新增', exact: true }).click();
     await page.getByRole('menuitem', { name }).click();
     await expect(page.getByRole('dialog')).toBeVisible();

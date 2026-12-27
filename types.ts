@@ -7,6 +7,8 @@ export enum CustomerStatus {
   CLOSED_LOST = 'Closed (Lost)',
 }
 
+export type Tier = 'A' | 'B' | 'C';
+
 // Enum for the types of interactions with a customer.
 export enum InteractionType {
   EMAIL = 'Email',
@@ -76,6 +78,7 @@ export interface Customer {
   address?: string;
   registry?: { status: string; representative?: string; capital?: number; foundedOn?: string }; // From Taiwan's company register
   card?: { id: string; link: string }; // Photo of the business card on the user's Drive
+  tier?: Tier; // How important the customer is; decides how often to be in touch
   status: CustomerStatus;
   lastContact: string; // Stored as 'YYYY-MM-DD'
   interactions: Interaction[];

@@ -123,6 +123,9 @@ body { margin: 0; background: rgb(var(--color-background)); }
   /* Highlighter: marks what is due today. */
   .marked { background: rgb(var(--color-marker)); color: rgb(var(--color-on-marker)); padding: .05em .3em; border-radius: 3px; }
 
+  /* The customer's tier, A, B or C, beside the name. */
+  .tier-mark { @apply flex-shrink-0 inline-flex items-center justify-center w-[18px] h-[18px] rounded border border-border text-[11px] font-semibold text-text-secondary; }
+
   .chip { @apply inline-flex items-center gap-1.5 text-xs font-medium text-text-primary whitespace-nowrap; }
 }
 

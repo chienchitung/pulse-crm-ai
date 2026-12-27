@@ -1,7 +1,7 @@
 import { BrowserContext, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { DRIVE_URL, RENEW_URL } from '../playwright.config';
-import { MockGoogle, signIn, signInButton } from './google';
+import { MockGoogle, pressSignIn, signIn, signInButton } from './google';
 import { customer, expect, openView, seed, stored, test } from './helpers';
 
 test.use({ baseURL: DRIVE_URL });
@@ -142,12 +142,12 @@ test('customers already in the browser: cancel keeps them, or sign in without th
   expect(await stored(page)).toHaveLength(1);
 
   await page.evaluate(() => { (window as any).denyDrive = true; });
-  await signInButton(page).click();
+  await pressSignIn(page);
   await expect(page.getByText('請勾選 Drive 的授權')).toBeVisible();
   expect(google.files).toEqual([]);
 
   await page.evaluate(() => { (window as any).denyDrive = false; });
-  await signInButton(page).click();
+  await pressSignIn(page);
   await page.getByRole('dialog').getByRole('button', { name: '不要存' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('dialog').getByRole('button', { name: '移除並登入' }).click();
@@ -391,7 +391,7 @@ test.describe('with a client secret on the server', () => {
     // The server cannot complete the sign-in: the next try goes without it.
     await signIn(page);
     await expect(page.getByText('登入沒有完成，請再按一次')).toBeVisible();
-    await signInButton(page).click();
+    await pressSignIn(page);
     await expect(page.getByRole('button', { name: /rep/ }).last()).toBeVisible();
 
     // From here on the server works. Reconnecting once moves an hourly sign-in over.

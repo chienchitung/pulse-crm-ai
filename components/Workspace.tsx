@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { ArrowLeft, ContactRound } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Customer, CustomerStatus, InteractionType, Meeting } from '../types';
 import CustomerDashboard from './CustomerDashboard';
 import { WelcomeScreen } from './customers/WelcomeScreen';
@@ -16,7 +16,7 @@ import { useConfirm } from './ConfirmDialog';
 import { AddMenu, BottomNav, SettingsMenu, SyncBadge, SettingsSection } from './AppChrome';
 import { CustomerSearch } from './CustomerSearch';
 import { Sidebar } from './Shell';
-import { ViewListIcon, ViewGridIcon, PlusIcon, PasteIcon, SearchIcon, DocumentIcon, CalendarIcon } from './icons';
+import { ViewListIcon, ViewGridIcon, PlusIcon, SearchIcon, DocumentIcon, CalendarIcon } from './icons';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useDueReminders } from '../hooks/useDueReminders';
 import { DriveActions, DriveBanner, useDriveActions } from './DriveAccount';
@@ -111,6 +111,8 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   const [prefill, setPrefill] = useState<Partial<Customer> | null>(null);
   const pendingInteraction = useRef<{ summary: string; document?: File } | undefined>(undefined);
   const [isScanOpen, setIsScanOpen] = useState(false);
+  /** The new-customer form holds what the AI read, so it no longer offers to read something. */
+  const [aiFilled, setAiFilled] = useState(false);
   const [cardPhoto, setCardPhoto] = useState<File | null>(null);
   const [isCaptureOpen, setIsCaptureOpen] = useState(false);
   // undefined = closed; null = open without a customer; string = opened from that customer's page.
@@ -179,6 +181,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     const stage = Object.values(CustomerStatus).includes(status as CustomerStatus) ? (status as CustomerStatus) : CustomerStatus.LEAD;
     setCustomerToEdit(null);
     setPrefill({ status: stage });
+    setAiFilled(false);
     setCardPhoto(null);
     setSettingsSection(null);
     pendingInteraction.current = undefined;
@@ -260,6 +263,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     setCardPhoto(photo);
     setCustomerToEdit(null);
     setPrefill(data);
+    setAiFilled(true);
     pendingInteraction.current = interactionSummary ? { summary: interactionSummary, document } : undefined;
     setIsCustomerModalOpen(true);
   };
@@ -405,9 +409,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         language={language}
         onOpenSearch={() => setIsSearchOpen(true)}
         onNewCustomer={openAddModal}
-        onCapture={() => setIsCaptureOpen(true)}
         onReadDocument={() => setDocAgentFor(null)}
-        onScanCard={() => setIsScanOpen(true)}
         footer={
           <div className="space-y-2 border-t border-border pt-3">
             <div className={sidebarCollapsed ? 'hidden' : 'px-2 flex items-center justify-between'}><span className="text-xs font-medium text-text-secondary">{language === 'zh' ? '資料狀態' : 'Data status'}</span><SyncBadge status={store.status} drive={drive.account ? drive.status : undefined} onRetry={store.retry} language={language} /></div>
@@ -443,8 +445,6 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
           <AddMenu language={language} actions={[
             { label: t('shell.newCustomer', language), icon: <PlusIcon className="w-4 h-4" />, run: openAddModal },
             { label: t('meetings.schedule', language), icon: <CalendarIcon className="w-4 h-4" />, run: () => setMeetingDraft({}) },
-            { label: t('card.button', language), icon: <ContactRound className="w-4 h-4" />, run: () => setIsScanOpen(true) },
-            { label: t('capture.button', language), icon: <PasteIcon className="w-4 h-4" />, run: () => setIsCaptureOpen(true) },
             { label: t('docAgent.button', language), icon: <DocumentIcon className="w-4 h-4" />, run: () => setDocAgentFor(null) },
           ]} />
           <span className="md:hidden"><SettingsMenu {...settingsProps} /></span>
@@ -474,7 +474,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
             {settingsSection ? <SettingsPage section={settingsSection} onSection={setSettingsSection} language={language} theme={theme} userEmail={userEmail} drive={drive} driveActions={driveActions} onLanguage={language => updatePrefs({ language })} onTheme={theme => updatePrefs({ theme })} dueReminders={prefs.dueReminders} onDueReminders={on => updatePrefs({ dueReminders: on })} dataItems={dataItems} onBack={() => setSettingsSection(null)} /> : !store.loaded ? (
               <ViewSkeleton />
             ) : customers.length === 0 ? (
-              <WelcomeScreen onOpenAddCustomerModal={openAddModal} onOpenCapture={() => setIsCaptureOpen(true)} onLoadDemo={loadDemo} language={language} />
+              <WelcomeScreen onOpenAddCustomerModal={openAddModal} onLoadDemo={loadDemo} language={language} />
             ) : (<>
             {mainView === 'today' && (
               <TodayView
@@ -559,6 +559,8 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         prefill={prefill}
         cardPhoto={cardPhoto}
         savesCard={!!drive.account}
+        onScanCard={aiFilled ? undefined : () => setIsScanOpen(true)}
+        onPasteText={aiFilled ? undefined : () => setIsCaptureOpen(true)}
         existing={customers}
         onOpenExisting={id => { closeCustomerModal(); openCustomer(id); }}
         language={language}

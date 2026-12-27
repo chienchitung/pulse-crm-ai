@@ -1,4 +1,4 @@
-import { Customer, CustomerStatus, InteractionType } from '../types';
+import { Customer, CustomerStatus, InteractionType, Tier } from '../types';
 import { normalizeCurrency } from './currency';
 import { generateId } from './ids';
 import { todayISO } from './dates';
@@ -30,7 +30,7 @@ export const parseCsv = (text: string): string[][] => {
   return rows.filter(r => r.some(c => c.trim() !== ''));
 };
 
-type Field = 'name' | 'company' | 'email' | 'status' | 'dealValue' | 'currency' | 'lastContact' | 'nextAction' | 'dueDate' | 'painPoints' | 'competitors' | 'closedReason' | 'notes' | 'phone' | 'jobTitle' | 'taxId' | 'address';
+type Field = 'name' | 'company' | 'email' | 'status' | 'dealValue' | 'currency' | 'lastContact' | 'nextAction' | 'dueDate' | 'painPoints' | 'competitors' | 'closedReason' | 'notes' | 'phone' | 'jobTitle' | 'taxId' | 'address' | 'tier';
 
 const HEADER_ALIASES: Record<Field, string[]> = {
   name: ['name', 'full name', 'contact', 'contact name', '姓名', '名稱', '客戶', '客戶名稱', '聯絡人', '全名'],
@@ -49,6 +49,7 @@ const HEADER_ALIASES: Record<Field, string[]> = {
   jobTitle: ['job title', 'title', 'position', '職稱', '職位'],
   taxId: ['tax id', 'company number', 'vat number', '統編', '統一編號'],
   address: ['address', 'company address', '地址', '公司地址'],
+  tier: ['tier', 'customer tier', '分級', '客戶分級'],
   notes: ['notes', 'note', 'remarks', '備註', '筆記', '說明'],
 };
 
@@ -143,6 +144,7 @@ export const buildImport = (text: string, existing: Customer[], today = todayISO
       jobTitle: col(row, 'jobTitle') || undefined,
       taxId: col(row, 'taxId') || undefined,
       address: col(row, 'address') || undefined,
+      tier: /^([ABC])(\s*級)?$/i.exec(col(row, 'tier'))?.[1].toUpperCase() as Tier | undefined,
       dealValue: amount,
       dealCurrency: currency,
       lastContact: created,

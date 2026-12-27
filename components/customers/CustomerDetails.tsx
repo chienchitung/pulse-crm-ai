@@ -3,10 +3,11 @@ import { MeetingsCard } from '../calendar/MeetingsCard';
 import { ChevronDown } from 'lucide-react';
 import React, { useState, useMemo, useEffect } from 'react';
 import { ArrowRight, CalendarPlus, Mail, MessageSquareText, NotebookPen, Phone } from 'lucide-react';
-import { Customer, CustomerStatus, Interaction, InteractionType, NextAction, Meeting } from '../../types';
-import { t, translateStatus, translateInteractionType } from '../../localization';
+import { Customer, CustomerStatus, Interaction, InteractionType, NextAction, Meeting, Tier } from '../../types';
+import { t, tf, translateStatus, translateInteractionType } from '../../localization';
 import { useGmail } from '../../hooks/useGmail';
 import { DealAmount } from '../Currency';
+import { TIERS, TIER_DAYS } from '../../lib/insights';
 import { GmailPanel } from '../Gmail';
 import { StageMeter, Tabs } from '../ui';
 import { PencilIcon, TrashIcon, DocumentIcon } from '../icons';
@@ -98,7 +99,7 @@ export const CustomerDetails: React.FC<{
                 {customer.dealValue ? <p className="text-xl font-semibold tabular-nums sm:text-right flex-shrink-0"><DealAmount customer={customer} also="all" /></p> : null}
             </div>
             <div className="flex flex-wrap items-center gap-1 mt-4">
-                <label className="relative mr-auto">
+                <label className="relative">
                     <span className="sr-only">{t('filters.status', language)}</span>
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex"><StageMeter status={customer.status} /></span>
                     <select
@@ -112,6 +113,15 @@ export const CustomerDetails: React.FC<{
                         ))}
                     </select>
                     <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-text-secondary" aria-hidden="true" />
+                </label>
+                <label className="relative btn btn-secondary mr-auto pr-8 cursor-pointer focus-within:ring-2 focus-within:ring-primary" title={customer.tier ? tf('tier.option', language, { tier: customer.tier, n: TIER_DAYS[customer.tier] }) : t('tier.hint', language)}>
+                    {customer.tier ? tf('tier.name', language, { tier: customer.tier }) : <span className="text-text-secondary">{t('tier.set', language)}</span>}
+                    <ChevronDown className="absolute right-2.5 w-4 h-4 text-text-secondary" aria-hidden="true" />
+                    {/* The options explain themselves; the button stays short. */}
+                    <select aria-label={t('tier.label', language)} value={customer.tier ?? ''} onChange={e => onUpdateCustomer(customer.id, { tier: (e.target.value || undefined) as Tier | undefined })} className="absolute inset-0 w-full opacity-0 cursor-pointer">
+                        <option value="">{t('tier.none', language)}</option>
+                        {TIERS.map(x => <option key={x} value={x}>{tf('tier.option', language, { tier: x, n: TIER_DAYS[x] })}</option>)}
+                    </select>
                 </label>
                 <button onClick={onReadDocument} className="btn btn-ghost px-2.5" title={t('docAgent.button', language)} aria-label={t('docAgent.button', language)}>
                     <DocumentIcon className="w-4 h-4" /><span className="hidden sm:inline">{t('docAgent.button', language)}</span>

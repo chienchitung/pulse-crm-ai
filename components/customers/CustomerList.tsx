@@ -6,7 +6,7 @@ import { t, tf, translateStatus } from '../../localization';
 import { isDemoCustomer } from '../../data/demo';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { daysBetween, todayISO } from '../../lib/dates';
-import { isOpen, STALE_DAYS } from '../../lib/insights';
+import { isOpen, isStale, TIERS } from '../../lib/insights';
 import { filesOf } from '../../lib/driveFiles';
 import { DealAmount, useCurrency } from '../Currency';
 import AIAssistant from '../AIAssistant';
@@ -104,6 +104,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
     useEffect(() => { try { localStorage.setItem(SORT_KEY, sortBy); } catch { /* storage unavailable */ } }, [sortBy]);
     const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
     const [statusFilter, setStatusFilter] = useState('all');
+    const [tierFilter, setTierFilter] = useState('all');
     const [currencyFilter, setCurrencyFilter] = useState<string[]>([]);
     const usedCurrencies = [...new Set(customers.filter(c => c.dealValue != null).map(c => c.dealCurrency || 'USD'))].sort();
     const [lastContactStart, setLastContactStart] = useState('');
@@ -113,10 +114,11 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
     const [dealValueMax, setDealValueMax] = useState('');
 
     const [listWidth, setListWidth] = useListWidth();
-    const filtering = statusFilter !== 'all' || !!(currencyFilter.length || lastContactStart || lastContactEnd || dealValueMin || dealValueMax);
+    const filtering = statusFilter !== 'all' || tierFilter !== 'all' || !!(currencyFilter.length || lastContactStart || lastContactEnd || dealValueMin || dealValueMax);
 
     const handleClearFilters = () => {
         setStatusFilter('all');
+        setTierFilter('all');
         setCurrencyFilter([]);
         setLastContactStart('');
         setLastContactEnd('');
@@ -131,6 +133,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                 if (statusFilter === 'all') return true;
                 return customer.status === statusFilter;
             })
+            .filter(customer => tierFilter === 'all' || (customer.tier ?? 'none') === tierFilter)
             .filter(customer => !currencyFilter.length || (customer.dealValue != null && currencyFilter.includes(customer.dealCurrency || 'USD')))
             .filter(customer => {
                 // Last Contact Date Filter
@@ -157,7 +160,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                 const maxMatch = max === null || value <= max;
                 return minMatch && maxMatch;
             });
-    }, [customers, statusFilter, currencyFilter, lastContactStart, lastContactEnd, dealValueMin, dealValueMax, fx.currency, fx.rates]);
+    }, [customers, statusFilter, tierFilter, currencyFilter, lastContactStart, lastContactEnd, dealValueMin, dealValueMax, fx.currency, fx.rates]);
 
     const sortedCustomers = useMemo(() => {
         if (sortBy === 'default') return filteredCustomers;
@@ -217,6 +220,14 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                             </select>
                         </div>
                         <div>
+                            <label htmlFor="tier-filter" className="text-xs font-medium text-text-secondary">{t('tier.label', language)}</label>
+                            <select id="tier-filter" value={tierFilter} onChange={e => setTierFilter(e.target.value)} className="input mt-1">
+                                <option value="all">{t('tier.all', language)}</option>
+                                {TIERS.map(x => <option key={x} value={x}>{tf('tier.name', language, { tier: x })}</option>)}
+                                <option value="none">{t('tier.none', language)}</option>
+                            </select>
+                        </div>
+                        <div>
                             <span className="text-xs font-medium text-text-secondary">{t('filters.lastContact', language)}</span>
                             {/* Two date fields side by side are wider than the list. */}
                             <div className="grid grid-cols-[auto,minmax(0,1fr)] items-center gap-x-3 gap-y-2 mt-1 text-xs text-text-secondary">
@@ -271,7 +282,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                     const overdue = isOpen(customer) && !!due && due < today;
                     const dueToday = isOpen(customer) && due === today;
                     const since = customer.lastContact ? daysBetween(customer.lastContact, today) : null;
-                    const stale = isOpen(customer) && since !== null && since >= STALE_DAYS;
+                    const stale = since !== null && isStale(customer, since);
                     return (
                     <li
                         key={customer.id}
@@ -297,7 +308,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                             className="flex-grow min-w-0 py-3 text-left"
                         >
                             <span className="flex justify-between items-baseline gap-3">
-                                <span className="text-[15px] font-medium text-text-primary truncate">{customer.name}</span>
+                                <span className="min-w-0 flex items-center gap-1.5"><span className="text-[15px] font-medium text-text-primary truncate">{customer.name}</span>{customer.tier && <span className="tier-mark"><span className="sr-only">{t('tier.label', language)} </span>{customer.tier}</span>}</span>
                                 <span className="flex-shrink-0 whitespace-nowrap text-[13px] text-text-secondary">
                                     {overdue ? <span className="text-rose-700 dark:text-rose-400 font-medium">{t('todayView.overdue', language)}</span>
                                     : dueToday ? <span className="marked font-medium">{t('todayView.dueToday', language)}</span>

@@ -27,8 +27,9 @@ test.describe('signed in', () => {
     });
     const asked = await mockRegister(page);
     await signIn(page);
-    await page.getByRole('button', { name: '掃描名片' }).click();
-    await page.getByRole('dialog').locator('input[type=file]').setInputFiles(await photo(page));
+    await page.getByRole('button', { name: '新增客戶' }).first().click();
+    await page.getByRole('button', { name: '拍名片' }).click();
+    await page.getByRole('dialog', { name: '拍名片' }).locator('input[type=file]').setInputFiles(await photo(page));
     const form = page.getByRole('dialog');
     await expect(form.getByRole('img', { name: '名片照片' })).toBeVisible();
     await expect(page.locator('#customer-name')).toHaveValue('王怡君');
@@ -59,11 +60,14 @@ test('a picture that is not a card can be replaced, and editing the company drop
   await seed(page, [customer('a', { company: 'Old', taxId: '12345675', registry: { status: '核准設立' } })]);
   await mockAI(page, { name: '', company: '', email: '' });
   await page.goto('/');
-  await page.getByRole('button', { name: '掃描名片' }).click();
-  await page.getByRole('dialog').locator('input[type=file]').setInputFiles(await photo(page));
+  await page.getByRole('button', { name: '新增客戶' }).first().click();
+  await page.getByRole('button', { name: '拍名片' }).click();
+  await page.getByRole('dialog', { name: '拍名片' }).locator('input[type=file]').setInputFiles(await photo(page));
   await expect(page.getByRole('alert')).toContainText('找不到姓名或公司');
   await expect(page.getByRole('button', { name: '拍照或選擇照片' })).toBeVisible();
+  await page.keyboard.press('Escape'); // back to the empty form
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await openView(page, 'customers');
   await page.getByRole('button', { name: '編輯客戶' }).click();

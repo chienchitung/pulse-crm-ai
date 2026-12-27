@@ -70,4 +70,10 @@ export class MockGoogle {
 }
 
 export const signInButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: '登入', exact: true });
-export const signIn = async (page: Page) => { await page.goto('/'); await signInButton(page).click(); };
+/** Presses the sign-in button, and goes on in the dialog that explains the first sign-in. */
+export const pressSignIn = async (page: Page) => {
+  const explained = page.getByRole('button', { name: '使用 Google 帳號登入' });
+  if (!(await explained.isVisible())) await signInButton(page).click();
+  if (!(await page.evaluate(() => localStorage.getItem('aicms.signedInBefore.v1')))) await explained.click();
+};
+export const signIn = async (page: Page) => { await page.goto('/'); await pressSignIn(page); };
