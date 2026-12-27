@@ -31,7 +31,7 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
     // Reloading starts at the top, not at the section or place seen last. Going back still returns to that place.
     history.scrollRestoration = 'manual';
     if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' });
     const restore = () => { history.scrollRestoration = 'auto'; };
     const id = setTimeout(restore, 1000);
     return () => { clearTimeout(id); restore(); };
