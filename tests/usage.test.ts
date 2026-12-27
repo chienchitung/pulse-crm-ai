@@ -3,10 +3,11 @@ import { Readable } from 'stream';
 import { createRoutes } from '../server/routes';
 import { configFromEnv } from '../server/config';
 import { fromRocDate } from '../server/companies';
+import { cleanExtracted } from '../services/geminiService';
 import { usageReset } from '../lib/aiUsage';
 
-const answer = vi.hoisted(() => ({ fail: false }));
-vi.mock('@google/genai', () => ({ GoogleGenAI: class { models = { generateContent: async () => { if (answer.fail) throw new Error('boom'); return { text: 'ok' }; } }; } }));
+const answer = vi.hoisted(() => ({ fail: false, asked: undefined as any }));
+vi.mock('@google/genai', async original => ({ ...await original<object>(), GoogleGenAI: class { models = { generateContent: async (asked: unknown) => { answer.asked = asked; if (answer.fail) throw new Error('boom'); return { text: 'ok' }; } }; } }));
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const google = (async (input: any, init: any = {}) => {
@@ -70,6 +71,7 @@ describe('free AI uses with Google sign-in', () => {
     const ask = (...images: object[]) => call(routes, 't.f', { body: { contents: images.map(image => ({ role: 'user', text: 'x', image })) } });
     const jpeg = { mimeType: 'image/jpeg', data: 'AAAA' };
     expect((await ask(jpeg)).status).toBe(200);
+    expect(answer.asked.config.thinkingConfig).toEqual({ thinkingLevel: 'LOW' });
     for (const bad of [[jpeg, jpeg], [{ mimeType: 'text/html', data: 'AAAA' }], [{ mimeType: 'image/png', data: '<x>' }]]) expect((await ask(...bad)).status).toBe(400);
   });
 
@@ -78,6 +80,15 @@ describe('free AI uses with Google sign-in', () => {
     const at = new Date('2026-12-28T00:00:00Z');
     expect(time).toBe(`${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`);
     expect(isToday).toBe(at.getDate() === new Date('2026-12-27T03:00:00Z').getDate());
+  });
+});
+
+describe('what the AI reads', () => {
+  it('drops half-read emails and wrong numbers, and closes up Chinese names', () => {
+    const read = (name: string, email: string, taxId: string) => { const r = cleanExtracted({ name, company: 'C', email, taxId }); return [r.name, r.email, r.taxId]; };
+    expect(read('徐 正  財', 'Daniel.Hsu@honeywell.com', '1184 5104')).toEqual(['徐正財', 'Daniel.Hsu@honeywell.com', '11845104']);
+    expect(read('Mary Ann Lee', '@bes.com.tw', '123')).toEqual(['Mary Ann Lee', '', undefined]);
+    expect(read('陳瑋', '.chen@nccc.com.tw', '')).toEqual(['陳瑋', '', undefined]);
   });
 });
 

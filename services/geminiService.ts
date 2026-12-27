@@ -275,8 +275,18 @@ const CARD_SCHEMA = {
   required: ['name', 'company', 'email'],
 };
 
-/** Leaves out what the model could not find or got wrong in form. */
-const cleanExtracted = (r: ExtractedCustomer): ExtractedCustomer => ({ ...r, taxId: /^\d{8}$/.test(r.taxId?.replace(/\s/g, '') ?? '') ? r.taxId!.replace(/\s/g, '') : undefined });
+/** Leaves out what the model could not find or got wrong in form, such as an email of which only a part can be read. */
+export const cleanExtracted = (r: ExtractedCustomer): ExtractedCustomer => {
+  const taxId = r.taxId?.replace(/\s/g, '') ?? '';
+  const email = r.email?.replace(/\s/g, '') ?? '';
+  return {
+    ...r,
+    // Cards often print Chinese names with spaces between the characters.
+    name: (r.name ?? '').trim().replace(/(?<=\p{Script=Han})\s+(?=\p{Script=Han})/gu, ''),
+    email: /^[^@.][^@]*@[^@]+\.[^@.]+$/.test(email) ? email : '',
+    taxId: /^\d{8}$/.test(taxId) ? taxId : undefined,
+  };
+};
 
 export const extractCustomerFromText = (text: string, language: Language): Promise<ExtractedCustomer> =>
   generateJson<ExtractedCustomer>(

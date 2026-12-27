@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { Handler, HttpError, Req, Res, readJson, route, sendJson, queryParams } from './http.js';
 import { ServerConfig, configFromEnv } from './config.js';
 import { ACCESS_CODE_USER, ANONYMOUS_USER, LOCAL_USER, createAdmin, requireUser } from './supabase.js';
@@ -81,6 +81,8 @@ export const createRoutes = (config: ServerConfig, fetchImpl: typeof fetch = fet
       config: {
         ...(body.systemInstruction ? { systemInstruction: String(body.systemInstruction).slice(0, 30000) } : {}),
         ...(body.responseSchema ? { responseMimeType: 'application/json', responseSchema: body.responseSchema as any } : {}),
+        // Reading a picture needs little thought; this makes it several times faster.
+        ...(images.length ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
       },
     };
 

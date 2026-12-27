@@ -33,7 +33,11 @@ const call = async (key: string, method: string, request: GeminiRequest, signal?
   const body = JSON.stringify({
     contents: request.contents.map(c => ({ role: c.role, parts: [...(c.image ? [{ inlineData: c.image }] : []), { text: c.text }] })),
     ...(request.systemInstruction ? { systemInstruction: { parts: [{ text: request.systemInstruction }] } } : {}),
-    ...(request.responseSchema ? { generationConfig: { responseMimeType: 'application/json', responseSchema: request.responseSchema } } : {}),
+    generationConfig: {
+      ...(request.responseSchema ? { responseMimeType: 'application/json', responseSchema: request.responseSchema } : {}),
+      // Reading a picture needs little thought; this makes it several times faster.
+      ...(request.contents.some(c => c.image) ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
+    },
   });
   for (let attempt = 0; ; attempt++) {
     let res: Response;
