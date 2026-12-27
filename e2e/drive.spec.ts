@@ -483,3 +483,54 @@ test.describe('with a client secret on the server', () => {
     await expect.poll(() => calls.at(-1)).toBe('end');
   });
 });
+
+test('free AI uses on one device count on the other', async ({ page, context, browser }) => {
+  const google = new MockGoogle();
+  await google.install(context);
+  const day = new Date().toISOString().slice(0, 10);
+  // Two servers that do not know of each other's counts, as on Vercel.
+  const server = async (p: Page) => {
+    let own = 0;
+    const sent: (string | undefined)[] = [];
+    await p.route('**/api/ai', r => {
+      const header = r.request().headers()['x-ai-used'];
+      const used = Math.max(own, Number(header?.split(':')[1] ?? 0));
+      if (r.request().method() === 'GET') return r.fulfill({ json: { usage: { day, used: 0, limit: 30 } } });
+      sent.push(header);
+      own = used + 1;
+      return r.fulfill({ contentType: 'text/plain; charset=utf-8', headers: { 'X-AI-Usage': `${day}:${own}:30` }, body: '好' });
+    });
+    return sent;
+  };
+  await seed(page, [customer('a')]);
+  await server(page);
+  await signIn(page);
+  await page.getByRole('button', { name: '存到 Drive' }).click();
+  await expect.poll(() => google.customers?.length).toBe(1);
+  const rev = google.main!.rev;
+  const ask = async (p: Page, left: number) => {
+    await p.getByRole('button', { name: '總結客戶關係' }).click();
+    await expect(p.getByText(`今天還剩 ${left} 次 AI 免費額度`)).toBeVisible();
+  };
+  const openAssistant = async (p: Page) => { await openView(p, 'customers'); await p.getByRole('button', { name: 'AI 助理' }).first().click(); };
+  await openAssistant(page);
+  await ask(page, 29);
+  await ask(page, 28);
+  await expect.poll(() => google.main!.aiUse, { timeout: 10_000 }).toBe(`${day}:2`);
+  expect(google.main!.rev).toBe(rev); // the customer file itself was not touched
+
+  const other = await browser.newContext({ locale: 'zh-TW', viewport: { width: 1440, height: 900 }, baseURL: new URL(page.url()).origin });
+  await google.install(other);
+  const phone = await other.newPage();
+  const sent = await server(phone);
+  await signIn(phone);
+  await expect.poll(async () => (await stored(phone))?.length).toBe(1);
+  await openAssistant(phone);
+  await expect(phone.getByText('今天還剩 28 次 AI 免費額度')).toBeVisible();
+  await ask(phone, 27);
+  expect(sent).toEqual([`${day}:2`]);
+  await expect.poll(() => google.main!.aiUse, { timeout: 10_000 }).toBe(`${day}:3`);
+  await syncNow(page);
+  await expect(page.getByText('今天還剩 27 次 AI 免費額度')).toBeVisible();
+  await other.close();
+});

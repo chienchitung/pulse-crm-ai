@@ -1,18 +1,6 @@
 import { devices, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { customer, expect, openView, seed, test } from './helpers';
-
-/** A browser that hears what the test says. */
-const fakeSpeech = (page: Page) => page.addInitScript(() => {
-  class Fake {
-    onresult: any; onend: any; onerror: any; lang = '';
-    start() { (window as any).mic = this; }
-    stop() { this.onend?.(); }
-    abort() { (window as any).aborted = true; }
-  }
-  (window as any).SpeechRecognition = (window as any).webkitSpeechRecognition = Fake;
-});
-const say = (page: Page, text: string) => page.evaluate(said => (window as any).mic.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: said }], { isFinal: true })] }), text);
+import { customer, expect, fakeSpeech, openView, say, seed, test } from './helpers';
 
 const open = async (page: Page, width: number) => {
   await page.setViewportSize({ width, height: 860 });
