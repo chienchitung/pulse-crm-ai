@@ -49,6 +49,10 @@ test('shows every amount in two chosen currencies, and filters by deal currency'
   await expect(list.getByRole('button', { name: /Name a/ })).toContainText('≈ TWD 32,000');
   await expect(list.getByRole('button', { name: /Name b/ })).toContainText('≈ EUR 90'); // already in the second currency
   await page.getByRole('button', { name: '進階篩選' }).click();
+  // The fields stay inside the list and do not cover the customer beside it.
+  const edge = async (label: string) => { const b = (await page.getByLabel(label, { exact: true }).boundingBox())!; return b.x + b.width; };
+  const panel = (await page.locator('.select-list').boundingBox())!;
+  for (const label of ['從', '到']) expect(await edge(label)).toBeLessThan(panel.x + panel.width);
   await page.getByRole('group', { name: /交易幣別/ }).getByRole('button', { name: 'TWD' }).click();
   await expect(list.getByRole('button', { name: /Name a/ })).toHaveCount(0);
   await expect(list.getByRole('button', { name: /Name b/ })).toBeVisible();

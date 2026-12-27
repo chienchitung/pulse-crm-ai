@@ -12,6 +12,7 @@ import { useGmail } from '../hooks/useGmail';
 import { GmailMessage, getGmailText, listRecentInbox } from '../lib/gmail';
 import { formatDate } from '../lib/format';
 import { toISODate } from '../lib/dates';
+import { AiUsageHint, resetText } from './AiUsage';
 
 type Language = 'en' | 'zh';
 
@@ -20,7 +21,7 @@ export const aiErrorMessage = (error: unknown, language: Language) => {
   // AIError comes from the AI calls; ApiError from other /api calls (e.g. document upload) that share the same codes.
   const known = (code: string) => t(`ai.errors.${code}`, language) !== `ai.errors.${code}`;
   const raw = error instanceof AIError || error instanceof ApiError ? error.code : 'upstream_error';
-  const message = t(`ai.errors.${known(raw) ? raw : 'upstream_error'}`, language);
+  const message = tf(`ai.errors.${known(raw) ? raw : 'upstream_error'}`, language, { reset: resetText(language) });
   const detail = error instanceof AIError || error instanceof ApiError ? error.detail : undefined;
   return detail ? `${message}（${detail}）` : message;
 };
@@ -194,7 +195,7 @@ export const SmartCaptureModal: React.FC<{
       const r = await extractCustomerFromText(text, language);
       const amount = readAmount(r.dealValue, r.dealCurrency);
       onExtracted({
-        name: r.name, company: r.company, email: r.email,
+        name: r.name, company: r.company, email: r.email, phone: r.phone, jobTitle: r.jobTitle, address: r.address, taxId: r.taxId,
         dealValue: amount.value, dealCurrency: amount.currency,
         keyContacts: (r.keyContacts ?? []).filter(c => c.name).map(c => ({ ...c, id: generateId() })),
         customerPainPoints: r.customerPainPoints ?? [],
@@ -236,6 +237,7 @@ export const SmartCaptureModal: React.FC<{
           {!text && canPaste && <button type="button" onClick={paste} className="btn btn-secondary"><PasteIcon className="w-4 h-4" />{t('capture.paste', language)}</button>}
         </div>
         {error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+        <AiUsageHint language={language} />
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className={secondaryBtn}>{t('modal.cancel', language)}</button>
           <button type="button" onClick={extract} disabled={!text.trim() || loading} className={primaryBtn}>
@@ -251,8 +253,8 @@ export const SmartCaptureModal: React.FC<{
 
 export const SHORTCUTS: [string, string][] = [
   ['⌘K', 'shortcuts.palette'],
+  ['/', 'shortcuts.palette'],
   ['N', 'shortcuts.newCustomer'],
-  ['/', 'shortcuts.search'],
   ['L', 'shortcuts.logFocus'],
   ['1', 'shortcuts.goToday'],
   ['2', 'shortcuts.goManage'],

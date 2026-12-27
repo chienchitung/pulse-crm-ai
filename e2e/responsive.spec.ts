@@ -39,7 +39,10 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
       await expect(page.getByRole('main').getByRole('button').first()).toBeVisible();
       expect(await problems(page)).toEqual([]);
     }
-    await page.getByRole('button', { name: /Aidan Gallagher/ }).click();
+    await page.getByRole('button', { name: '進階篩選' }).click();
+    expect(await problems(page)).toEqual([]);
+    await page.getByRole('button', { name: '進階篩選' }).click();
+    await page.getByRole('button', { name: /張家豪/ }).click();
     await page.getByRole('button', { name: '編輯客戶' }).click();
     await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 0.99 });
     expect(await problems(page)).toEqual([]);
@@ -53,7 +56,7 @@ test('on a phone the assistant covers the screen, and Back returns to the list',
   await page.setViewportSize(devices['iPhone 13'].viewport);
   await page.goto('/');
   await page.locator('nav').getByRole('button', { name: '客戶' }).filter({ visible: true }).click();
-  await page.getByRole('button', { name: /Aidan Gallagher/ }).click();
+  await page.getByRole('button', { name: /張家豪/ }).click();
   await page.getByRole('button', { name: 'AI 助理' }).click();
   const assistant = page.getByRole('complementary', { name: 'AI 助理' });
   await expect(assistant).toBeInViewport({ ratio: 0.99 });
@@ -62,7 +65,7 @@ test('on a phone the assistant covers the screen, and Back returns to the list',
   await page.getByRole('button', { name: '記錄', exact: true }).click();
   await expect(page.locator('#interaction-log-input')).toBeFocused();
   await page.getByRole('button', { name: '所有客戶' }).click();
-  await expect(page.getByRole('button', { name: /Eleanor Vance/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /林雅婷/ })).toBeVisible();
 
   // Ticking several customers is a mode here, so the boxes do not take room from every row.
   await expect(page.getByRole('checkbox').first()).toBeHidden();
@@ -74,7 +77,8 @@ test('on a phone the assistant covers the screen, and Back returns to the list',
 test('Tab stays inside an open dialog', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/');
-  await page.getByRole('button', { name: '貼上建檔' }).click();
+  await page.getByRole('button', { name: '新增客戶' }).first().click();
+  await page.getByRole('button', { name: '貼上文字' }).click();
   for (let i = 0; i < 12; i++) await page.keyboard.press('Tab');
   expect(await page.evaluate(() => !!document.activeElement?.closest('[role=dialog]'))).toBe(true);
 });

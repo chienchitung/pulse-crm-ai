@@ -11,7 +11,7 @@ export type DriveProblem = 'auth' | 'full' | 'api' | 'network' | 'unreadable' | 
 export class DriveError extends Error { constructor(public problem: DriveProblem, message: string = problem) { super(message); } }
 
 export interface DriveFile { id: string; name: string; headRevisionId: string; webViewLink?: string; trashed?: boolean }
-export type FileKind = 'customers' | 'backup' | 'folder';
+export type FileKind = 'customers' | 'backup' | 'folder' | 'cards' | 'documents';
 
 export interface Drive {
   /** `photo` is the picture Google shows for the account: the user's own, or Google's initial. Empty if there is none. */
@@ -20,12 +20,15 @@ export interface Drive {
   /** Oldest first, so every device settles on the same file. */
   list(kind: FileKind): Promise<DriveFile[]>;
   read(id: string): Promise<string>;
-  createFolder(name: string): Promise<string>;
+  createFolder(name: string, kind?: 'folder' | 'cards' | 'documents', parent?: string): Promise<string>;
   create(name: string, folder: string, content: string): Promise<DriveFile>;
+  createPhoto(name: string, folder: string, photo: Blob): Promise<DriveFile>;
+  createDocument(file: File, folder: string): Promise<DriveFile>;
   write(id: string, content: string): Promise<DriveFile>;
   backup(id: string, name: string, folder: string): Promise<void>;
   rename(id: string, name: string): Promise<void>;
   trash(id: string): Promise<void>;
+  untrash(id: string): Promise<void>;
 }
 /** The settings file in the app's hidden folder. Needs a token with access to that folder. */
 export interface AppSettings {
@@ -43,10 +46,10 @@ const problemOf = async (res: Response): Promise<DriveError> => {
 };
 
 export const driveClient = (token: string): Drive & AppSettings => {
-  const call = async (url: string, init: RequestInit = {}) => {
+  const call = async (url: string, init: RequestInit = {}, timeout = 30_000) => {
     let res: Response;
     try {
-      res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000) });
+      res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(timeout) });
     } catch { throw new DriveError('network'); }
     if (!res.ok && res.status !== 404) throw await problemOf(res);
     return res;
@@ -59,12 +62,12 @@ export const driveClient = (token: string): Drive & AppSettings => {
   const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
   /** One request for name and content, so a dropped connection never leaves an empty file behind. */
-  const upload = async (meta: object, content: string) => {
+  const upload = async (meta: object, content: string | Blob) => {
     const boundary = `pulse-${crypto.randomUUID()}`;
-    const part = (body: string) => `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${body}\r\n`;
+    const type = typeof content === 'string' ? 'application/json; charset=UTF-8' : content.type;
     return (await found(`${UPLOAD}/files?uploadType=multipart&fields=${FIELDS}`, {
       method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-      body: `${part(JSON.stringify(meta))}${part(content)}--${boundary}--`,
+      body: await new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${type}\r\n\r\n`, content, `\r\n--${boundary}--`]).arrayBuffer(),
     })).json();
   };
   const media = async (id: string, content: string) => (await found(`${UPLOAD}/files/${encodeURIComponent(id)}?uploadType=media&fields=${FIELDS}`, {
@@ -93,16 +96,31 @@ export const driveClient = (token: string): Drive & AppSettings => {
       return (await (await found(`${API}/files?q=${q}&orderBy=createdTime&pageSize=100&fields=files(${FIELDS})`)).json()).files ?? [];
     },
     read: text,
-    async createFolder(name) {
-      return (await (await found(`${API}/files?fields=id`, json('POST', { name, mimeType: FOLDER, appProperties: { pulse: 'folder' } }))).json()).id;
+    async createFolder(name, kind = 'folder', parent) {
+      return (await (await found(`${API}/files?fields=id`, json('POST', { name, mimeType: FOLDER, ...(parent ? { parents: [parent] } : {}), appProperties: { pulse: kind } }))).json()).id;
     },
     create: (name, folder, content) => upload({ name, mimeType: 'application/json', parents: [folder], appProperties: { pulse: 'customers' } }, content),
+    createPhoto: (name, folder, photo) => upload({ name, mimeType: photo.type, parents: [folder], appProperties: { pulse: 'card' } }, photo),
+    /** In two steps, as Google asks for files over 5 MB: announce the file, then send its content. */
+    async createDocument(file, folder) {
+      const type = file.type || 'application/octet-stream';
+      const start = await found(`${UPLOAD}/files?uploadType=resumable&fields=${FIELDS}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type },
+        body: JSON.stringify({ name: file.name, mimeType: type, parents: [folder], appProperties: { pulse: 'document' } }),
+      });
+      const target = start.headers.get('Location');
+      if (!target?.startsWith('https://www.googleapis.com/')) throw new DriveError('other', 'Drive gave no upload address');
+      const res = await call(target, { method: 'PUT', headers: { 'Content-Type': type }, body: file }, 300_000);
+      if (!res.ok) throw new DriveError('other', `Drive ${res.status}`);
+      return res.json();
+    },
     write: media,
     async backup(id, name, folder) {
       await found(`${API}/files/${encodeURIComponent(id)}/copy?fields=id`, json('POST', { name, parents: [folder], appProperties: { pulse: 'backup' } }));
     },
     async rename(id, name) { await found(`${API}/files/${encodeURIComponent(id)}?fields=id`, json('PATCH', { name })); },
     async trash(id) { await call(`${API}/files/${encodeURIComponent(id)}?fields=id`, json('PATCH', { trashed: true })); },
+    async untrash(id) { await call(`${API}/files/${encodeURIComponent(id)}?fields=id`, json('PATCH', { trashed: false })); },
     async readSettings() {
       const [file] = await settings();
       return file ? text(file.id) : null;

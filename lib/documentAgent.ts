@@ -4,7 +4,7 @@ import { generateId } from './ids';
 import { normalizeCurrency, readAmount } from './currency';
 import { ReadProduct, newProducts, productsLabel } from './products';
 
-// The document agent: ComPDF turns a file into text, the model reads it, and these pure
+// The document agent: the model reads the file, and these pure
 // functions decide what that means for the CRM. Nothing here changes data on its own;
 // the dialog shows every proposed change and the user picks which ones to apply.
 

@@ -83,6 +83,15 @@ export const renewToken = (accountId: string) => renewing ??= (async () => {
   } catch { return 'network' as const; }
 })().finally(() => { renewing = null; });
 
+/** A token that still works, renewed if need be without asking the user; null when they have to sign in again. */
+export const freshToken = async (): Promise<string | null> => {
+  if (readToken()) return readToken();
+  let account: string | null = null;
+  try { account = localStorage.getItem(RENEW_KEY); } catch { /* storage unavailable */ }
+  if (account && canRenew(account)) await renewToken(account);
+  return readToken();
+};
+
 /** Removes the cookie, on signing out. */
 export const endSession = async (accountId: string) => {
   if (!canRenew(accountId)) return;

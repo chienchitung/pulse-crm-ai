@@ -3,11 +3,12 @@ import Modal from './Modal';
 import { t, tf, translateStatus } from '../localization';
 import { Customer, CustomerStatus } from '../types';
 import { ApiError } from '../lib/api';
-import { ACCEPTED_DOCUMENTS, ParsedDocument, parseDocument, prepareDocument } from '../lib/documents';
+import { ACCEPTED_DOCUMENTS, ParsedDocument, readDocument } from '../lib/documents';
 import { ChangeKey, DocumentAnalysis, hasCounterparty, applyDocument, documentLogText, matchCustomer, prefillFromDocument, proposeChanges } from '../lib/documentAgent';
 import { readAmount } from '../lib/currency';
 import { analyzeDocument } from '../services/geminiService';
 import { aiErrorMessage } from './Dialogs';
+import { AiUsageHint } from './AiUsage';
 import { todayISO } from '../lib/dates';
 import { CheckIcon } from './icons';
 
@@ -15,15 +16,9 @@ type Language = 'en' | 'zh';
 type Step = 'pick' | 'reading' | 'analyzing' | 'review';
 const NEW = '__new__';
 
-const DOC_ERRORS = ['compdf_not_configured', 'compdf_unauthorized', 'compdf_unreadable', 'compdf_failed', 'compdf_timeout', 'unsupported_document', 'payload_too_large'];
-const SHARED_ERRORS = ['quota_exceeded', 'unauthorized', 'network', 'rate_limited', 'server_misconfigured', 'access_code_required', 'access_code_invalid'];
-
-/** During the reading step an unknown server error (e.g. a gateway timeout) is a ComPDF problem, not an AI one. */
-const errorText = (e: unknown, language: Language, reading: boolean) => {
-  if (e instanceof ApiError && DOC_ERRORS.includes(e.code)) return t(`docAgent.errors.${e.code}`, language);
-  if (reading && !(e instanceof ApiError && SHARED_ERRORS.includes(e.code))) return t('docAgent.errors.compdf_failed', language);
-  return aiErrorMessage(e, language);
-};
+const DOC_ERRORS = ['unsupported_document', 'payload_too_large', 'pdf_password', 'pdf_damaged'];
+const errorText = (e: unknown, language: Language) =>
+  e instanceof ApiError && DOC_ERRORS.includes(e.code) ? t(`docAgent.errors.${e.code}`, language) : aiErrorMessage(e, language);
 
 const StepRow: React.FC<{ label: string; state: 'todo' | 'active' | 'done' }> = ({ label, state }) => (
   <li className={`flex items-center gap-2 text-sm ${state === 'todo' ? 'text-text-secondary' : 'text-text-primary'}`}>
@@ -41,12 +36,15 @@ export const DocumentAgentModal: React.FC<{
   /** Preselects this customer, e.g. when opened from a customer's page. */
   customerId?: string | null;
   language: Language;
-  onApply: (updated: Customer) => void;
-  onCreateCustomer: (prefill: Partial<Customer>, logText: string) => void;
-}> = ({ isOpen, onClose, customers, customerId, language, onApply, onCreateCustomer }) => {
+  /** The document is kept on the user's Drive once it is applied. */
+  savesFile: boolean;
+  onApply: (updated: Customer, file: File) => void;
+  onCreateCustomer: (prefill: Partial<Customer>, logText: string, file: File) => void;
+}> = ({ isOpen, onClose, customers, customerId, language, savesFile, onApply, onCreateCustomer }) => {
   const [step, setStep] = useState<Step>('pick');
   const [error, setError] = useState<string | null>(null);
-  const [fileName, setFileName] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const fileName = file?.name ?? '';
   const [parsed, setParsed] = useState<ParsedDocument | null>(null);
   const [analysis, setAnalysis] = useState<DocumentAnalysis | null>(null);
   const [target, setTarget] = useState<string>(NEW);
@@ -57,11 +55,11 @@ export const DocumentAgentModal: React.FC<{
   const [elapsed, setElapsed] = useState(0);
   const today = todayISO();
 
-  // Closing the dialog stops polling ComPDF.
+  // Closing the dialog stops the reading, and drops an answer that is still on its way.
   useEffect(() => () => abortRef.current?.abort(), []);
   useEffect(() => {
     if (!isOpen) { abortRef.current?.abort(); return; }
-    setStep('pick'); setError(null); setFileName(''); setParsed(null); setAnalysis(null); setSelected(new Set());
+    setStep('pick'); setError(null); setFile(null); setParsed(null); setAnalysis(null); setSelected(new Set());
   }, [isOpen]);
 
   const match = useMemo(() => (analysis ? matchCustomer(analysis, customers) : null), [analysis, customers]);
@@ -73,27 +71,25 @@ export const DocumentAgentModal: React.FC<{
 
   const run = async (file: File) => {
     setError(null);
-    setFileName(file.name);
+    setFile(file);
     setStep('reading');
     setElapsed(0);
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    let reading = true;
     try {
-      const upload = await prepareDocument(file);
-      const doc = await parseDocument(upload, { signal: controller.signal, onTick: setElapsed });
-      reading = false;
+      const doc = await readDocument(file, controller.signal);
       setParsed(doc);
       setStep('analyzing');
-      const a = await analyzeDocument(doc.text, file.name, customers, language);
+      const a = await analyzeDocument(doc, file.name, customers, language);
+      if (controller.signal.aborted) return;
       setAnalysis(a);
       const m = matchCustomer(a, customers);
       setTarget(customerId && customers.some(c => c.id === customerId) && !m ? customerId : m?.customerId ?? (customerId || NEW));
       setStep('review');
     } catch (e) {
-      if ((e as Error).name === 'AbortError') return;
-      setError(errorText(e, language, reading));
+      if (controller.signal.aborted) return;
+      setError(errorText(e, language));
       setStep('pick');
     }
   };
@@ -104,16 +100,22 @@ export const DocumentAgentModal: React.FC<{
   const logText = analysis ? [documentLogText(analysis, fileName, typeLabel, t('docAgent.watch', language)), amountNote].filter(Boolean).join('\n') : '';
 
   const apply = () => {
-    if (!analysis) return;
+    if (!analysis || !file) return;
     if (!customer) {
-      onCreateCustomer(prefillFromDocument(analysis, today), logText);
+      onCreateCustomer(prefillFromDocument(analysis, today), logText, file);
       return;
     }
-    onApply(applyDocument(customer, analysis, [...selected], logText, today));
+    onApply(applyDocument(customer, analysis, [...selected], logText, today), file);
   };
 
   const changeValue = (key: ChangeKey, value: string) => (key === 'status' && value ? translateStatus(value as CustomerStatus, language) : value);
   const busy = step === 'reading' || step === 'analyzing';
+  useEffect(() => {
+    if (!busy) return;
+    const started = Date.now();
+    const id = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [busy]);
 
   return (
     <Modal size="md" isOpen={isOpen} onClose={onClose} confirmClose={step !== 'pick' ? t('docAgent.discard', language) : undefined} title={t('docAgent.title', language)}>
@@ -132,6 +134,7 @@ export const DocumentAgentModal: React.FC<{
               <input ref={inputRef} type="file" accept={ACCEPTED_DOCUMENTS} className="hidden" tabIndex={-1} aria-hidden="true"
                 onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(f); }} />
             </div>
+            <AiUsageHint language={language} />
           </>
         )}
 
@@ -139,10 +142,10 @@ export const DocumentAgentModal: React.FC<{
           <div className="space-y-3" aria-live="polite">
             <p className="text-sm font-medium truncate">{fileName}</p>
             <ol className="space-y-2">
-              <StepRow label={step === 'reading' && elapsed > 0 ? `${t('docAgent.stepRead', language)} · ${tf('docAgent.seconds', language, { n: elapsed })}` : t('docAgent.stepRead', language)} state={step === 'reading' ? 'active' : 'done'} />
-              <StepRow label={t('docAgent.stepAnalyze', language)} state={step === 'analyzing' ? 'active' : 'todo'} />
+              <StepRow label={t('docAgent.stepRead', language)} state={step === 'reading' ? 'active' : 'done'} />
+              <StepRow label={step === 'analyzing' && elapsed > 2 ? `${t('docAgent.stepAnalyze', language)} · ${tf('docAgent.seconds', language, { n: elapsed })}` : t('docAgent.stepAnalyze', language)} state={step === 'analyzing' ? 'active' : 'todo'} />
             </ol>
-            {step === 'reading' && elapsed >= 10 && <p className="text-xs text-text-secondary">{t('docAgent.longHint', language)}</p>}
+            {elapsed >= 10 && <p className="text-xs text-text-secondary">{t('docAgent.longHint', language)}</p>}
           </div>
         )}
 
@@ -219,13 +222,14 @@ export const DocumentAgentModal: React.FC<{
               </fieldset>
             )}
 
-            <details className="text-sm">
+            {parsed.text && <details className="text-sm">
               <summary className="cursor-pointer text-text-secondary hover:text-text-primary">{t('docAgent.showText', language)}</summary>
               <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-secondary/40 p-3 text-xs">{parsed.text}</pre>
-            </details>
+            </details>}
           </>
         )}
 
+        {step === 'review' && savesFile && <p className="text-xs text-text-secondary">{t('docAgent.keepsFile', language)}</p>}
         <div className="flex justify-end gap-2 flex-wrap">
           {step === 'review' && <button type="button" onClick={() => setStep('pick')} className="btn btn-ghost mr-auto">{t('docAgent.pick', language)}</button>}
           <button type="button" onClick={onClose} className="btn btn-secondary">{t('modal.cancel', language)}</button>

@@ -102,6 +102,8 @@ const isCustomer = (c: any): c is Customer =>
   (c.dealValue === undefined || (Number.isFinite(c.dealValue) && c.dealValue >= 0)) &&
   (c.products === undefined || Array.isArray(c.products)) &&
   (c.meetings === undefined || Array.isArray(c.meetings)) &&
+  [c.phone, c.jobTitle, c.taxId, c.address].every(v => v === undefined || typeof v === 'string') &&
+  [c.registry, c.card].every(v => v === undefined || (v !== null && typeof v === 'object')) &&
   typeof c.id === 'string' && typeof c.name === 'string' && typeof c.company === 'string' &&
   Object.values(CustomerStatus).includes(c.status) && Array.isArray(c.interactions);
 
@@ -153,14 +155,14 @@ const csvCell = (v: unknown) => {
 };
 
 export const exportCSV = (customers: Customer[]) => {
-  const header = ['Name', 'Company', 'Email', 'Status', 'Deal Value', 'Currency', 'Last Contact', 'Next Action', 'Due Date', 'Products', 'Key Contacts', 'Pain Points', 'Competitors', 'Closed Reason', 'Interactions'];
+  const header = ['Name', 'Company', 'Email', 'Status', 'Deal Value', 'Currency', 'Last Contact', 'Next Action', 'Due Date', 'Products', 'Key Contacts', 'Pain Points', 'Competitors', 'Closed Reason', 'Interactions', 'Phone', 'Job Title', 'Tax ID', 'Address', 'Tier'];
   const rows = customers.map(c => [
     c.name, c.company, c.email, c.status, c.dealValue ?? '', c.dealCurrency || 'USD', c.lastContact,
     c.nextAction?.description ?? '', c.nextAction?.dueDate ?? '',
     (c.products ?? []).map(p => `${productsLabel([p])}${p.expiresOn ? ` (${p.expiresOn})` : ''}`).join('; '),
     (c.keyContacts ?? []).map(k => `${k.name} (${k.title})`).join('; '),
     (c.customerPainPoints ?? []).join('; '), (c.competitors ?? []).join('; '),
-    c.closedReason ?? '', c.interactions.length,
+    c.closedReason ?? '', c.interactions.length, c.phone ?? '', c.jobTitle ?? '', c.taxId ?? '', c.address ?? '', c.tier ?? '',
   ].map(csvCell).join(','));
   // BOM so Excel opens UTF-8 (Chinese) correctly.
   return '﻿' + [header.join(','), ...rows].join('\n');

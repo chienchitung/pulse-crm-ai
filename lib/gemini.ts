@@ -8,7 +8,7 @@ export type GeminiProblem = 'own_key_invalid' | 'own_key_quota' | 'rate_limited'
 export class GeminiError extends Error { constructor(public code: GeminiProblem, public detail?: string) { super(code); } }
 
 export interface GeminiRequest {
-  contents: { role: 'user' | 'model'; text: string }[];
+  contents: { role: 'user' | 'model'; text: string; images?: { mimeType: string; data: string }[] }[];
   systemInstruction?: string;
   responseSchema?: object;
 }
@@ -31,9 +31,13 @@ const problemOf = async (res: Response): Promise<GeminiError> => {
 
 const call = async (key: string, method: string, request: GeminiRequest, signal?: AbortSignal): Promise<Response> => {
   const body = JSON.stringify({
-    contents: request.contents.map(c => ({ role: c.role, parts: [{ text: c.text }] })),
+    contents: request.contents.map(c => ({ role: c.role, parts: [...(c.images ?? []).map(inlineData => ({ inlineData })), { text: c.text }] })),
     ...(request.systemInstruction ? { systemInstruction: { parts: [{ text: request.systemInstruction }] } } : {}),
-    ...(request.responseSchema ? { generationConfig: { responseMimeType: 'application/json', responseSchema: request.responseSchema } } : {}),
+    generationConfig: {
+      ...(request.responseSchema ? { responseMimeType: 'application/json', responseSchema: request.responseSchema } : {}),
+      // Reading a picture needs little thought; this makes it several times faster.
+      ...(request.contents.some(c => c.images?.length) ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
+    },
   });
   for (let attempt = 0; ; attempt++) {
     let res: Response;

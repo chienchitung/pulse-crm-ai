@@ -1,9 +1,16 @@
-import { Customer, CustomerStatus, InteractionType } from '../types';
+import { Customer, CustomerStatus, InteractionType, Tier } from '../types';
 import { addDays, daysBetween } from './dates';
 
 // Pure business logic for the Today workbench and the analytics dashboard.
 
-export const STALE_DAYS = 14;
+/** Days without contact before a customer shows up on the Today page, by tier. */
+export const TIER_DAYS: Record<Tier, number> = { A: 14, B: 30, C: 90 };
+export const TIERS = Object.keys(TIER_DAYS) as Tier[];
+export const STALE_DAYS = 14; // without a tier
+
+/** Too long without contact. Open deals always count; won customers only once they have a tier. */
+export const isStale = (c: Customer, sinceContact: number) =>
+  (isOpen(c) || (c.status === CustomerStatus.CLOSED_WON && !!c.tier)) && sinceContact >= ((c.tier && TIER_DAYS[c.tier]) ?? STALE_DAYS);
 
 export const isOpen = (c: Customer) =>
   c.status !== CustomerStatus.CLOSED_WON && c.status !== CustomerStatus.CLOSED_LOST;
@@ -40,14 +47,16 @@ export const buildWorkList = (
   // Steps left over from before are ignored.
   const active = (c: Customer) => isOpen(c) ||
     (c.status === CustomerStatus.CLOSED_WON && !!c.nextAction?.dueDate && c.nextAction.dueDate >= (c.statusHistory?.at(-1)?.date ?? c.lastContact));
-  for (const c of customers.filter(active)) {
+  for (const c of customers) {
     const due = c.nextAction?.dueDate;
     const sinceContact = c.lastContact ? daysBetween(c.lastContact, today) : Infinity;
     const hasMeeting = c.meetings?.some(m => !m.logged && m.date >= today); // already the next step
     let item: Omit<WorkItem, 'score'> | null = null;
-    if (c.nextAction && due && due < today) item = { customer: c, kind: 'overdue', days: daysBetween(due, today) };
+    const stale = !hasMeeting && isStale(c, sinceContact);
+    if (!active(c)) { if (stale) item = { customer: c, kind: 'stale', days: sinceContact }; }
+    else if (c.nextAction && due && due < today) item = { customer: c, kind: 'overdue', days: daysBetween(due, today) };
     else if (c.nextAction && due === today) item = { customer: c, kind: 'dueToday', days: 0 };
-    else if (isOpen(c) && !hasMeeting && sinceContact >= STALE_DAYS) item = { customer: c, kind: 'stale', days: sinceContact };
+    else if (stale) item = { customer: c, kind: 'stale', days: sinceContact };
     else if (!c.nextAction && !hasMeeting) item = { customer: c, kind: 'noNextAction', days: 0 };
     else if (due && due <= addDays(today, upcomingWindow)) item = { customer: c, kind: 'upcoming', days: daysBetween(today, due) };
     if (!item) continue;

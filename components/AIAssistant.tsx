@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import { AiUsageHint } from './AiUsage';
 import { Customer, AISuggestionType, Interaction, InteractionType, NextAction } from '../types';
 import {
   streamText, salesSystemInstruction, suggestNextStep, draftFollowUpEmail,
@@ -286,6 +287,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
             </button>
           ))}
         </div>
+        <AiUsageHint language={language} className="mb-2" />
         <form onSubmit={handleSubmit} className="flex items-end gap-2">
           <textarea
             ref={textareaRef}

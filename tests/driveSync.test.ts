@@ -26,11 +26,14 @@ class FakeDrive implements Drive {
   async list(kind: string) { return this.files.filter(f => f.kind === kind && !f.trashed).map(f => ({ ...f })); }
   async read(id: string) { this.calls.push('read'); return this.files.find(f => f.id === id)!.content; }
   async createFolder(name: string) { return this.add('folder', name, '').id; }
+  async createPhoto(name: string) { return { ...this.add('card', name, '') }; }
   async create(name: string, _folder: string, content: string) { return { ...this.add('customers', name, content) }; }
   async write(id: string, content: string) { this.calls.push('write'); const f = this.files.find(x => x.id === id)!; f.content = content; f.headRevisionId = `r${++this.n}`; return { ...f }; }
   async backup(id: string, name: string) { this.add('backup', name, this.files.find(f => f.id === id)!.content); }
   async rename(id: string, name: string) { this.calls.push('rename'); this.files.find(f => f.id === id)!.name = name; }
   async trash(id: string) { this.files.find(f => f.id === id)!.trashed = true; }
+  async untrash(id: string) { this.files.find(f => f.id === id)!.trashed = false; }
+  async createDocument(): Promise<never> { throw new Error('not used'); }
   get main() { return this.files.find(f => f.kind === 'customers' && !f.trashed)!; }
   get stored() { return readCustomers(this.main.content)!.customers; }
 }

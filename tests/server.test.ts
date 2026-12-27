@@ -130,9 +130,9 @@ describe('buildRawEmail', () => {
 
 describe('config keys', () => {
   it('strips the whitespace and quotes a dashboard paste can add', () => {
-    const c = configFromEnv({ GEMINI_API_KEY: ' "AQ.abc123"\n', COMPDF_API_KEY: "'ck'\r\n" });
+    const c = configFromEnv({ GEMINI_API_KEY: ' "AQ.abc123"\n', GOOGLE_CLIENT_SECRET: "'gs'\r\n" });
     expect(c.geminiApiKey).toBe('AQ.abc123');
-    expect(c.compdfApiKey).toBe('ck');
+    expect(c.googleClientSecret).toBe('gs');
     expect(configFromEnv({ GEMINI_API_KEY: '  ' }).geminiApiKey).toBeUndefined();
   });
 });

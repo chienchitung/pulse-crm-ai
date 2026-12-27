@@ -2,11 +2,12 @@ import { MeetingDraft } from '../calendar/MeetingModal';
 import { MeetingsCard } from '../calendar/MeetingsCard';
 import { ChevronDown } from 'lucide-react';
 import React, { useState, useMemo, useEffect } from 'react';
-import { ArrowRight, CalendarPlus, Mail, MessageSquareText, NotebookPen } from 'lucide-react';
-import { Customer, CustomerStatus, Interaction, InteractionType, NextAction, Meeting } from '../../types';
-import { t, translateStatus, translateInteractionType } from '../../localization';
+import { ArrowRight, CalendarPlus, Mail, MessageSquareText, NotebookPen, Phone } from 'lucide-react';
+import { Customer, CustomerStatus, Interaction, InteractionType, NextAction, Meeting, Tier } from '../../types';
+import { t, tf, translateStatus, translateInteractionType } from '../../localization';
 import { useGmail } from '../../hooks/useGmail';
 import { DealAmount } from '../Currency';
+import { TIERS, TIER_DAYS } from '../../lib/insights';
 import { GmailPanel } from '../Gmail';
 import { StageMeter, Tabs } from '../ui';
 import { PencilIcon, TrashIcon, DocumentIcon } from '../icons';
@@ -14,8 +15,15 @@ import { InteractionLogger } from './InteractionLogger';
 import { InteractionTable } from './InteractionTable';
 import { ProductsCard } from './ProductsCard';
 import { NextActionCard } from './NextActionCard';
-import { KeyContactsCard } from './ProfileCards';
+import { ContactCard, KeyContactsCard } from './ProfileCards';
 import { CustomerProfileCard } from './ProfileCards';
+
+/** "(02) 2345-6789 ext. 12" dials the number, waits, then the extension. */
+const telHref = (phone: string) => {
+  const [number, extension] = phone.split(/ext\.?|x|#|分機|轉/i);
+  const digits = (s = '') => s.replace(/[^\d+*]/g, '');
+  return `tel:${digits(number)}${digits(extension) ? `,${digits(extension)}` : ''}`;
+};
 
 export const CustomerDetails: React.FC<{
   customer: Customer;
@@ -83,14 +91,15 @@ export const CustomerDetails: React.FC<{
                 <div className="min-w-0">
                     <h2 className="text-2xl md:text-[28px] md:leading-9 font-semibold break-words">{customer.name}</h2>
                     <p className="text-[15px] text-text-secondary mt-0.5 break-words">
-                        {customer.company}
+                        {customer.company}{customer.jobTitle && <> &middot; {customer.jobTitle}</>}
                         {customer.email && <span className="hidden sm:inline"> &middot; <a href={`mailto:${customer.email}`} className="hover:text-primary underline underline-offset-4 decoration-border">{customer.email}</a></span>}
+                        {customer.phone && <span className="hidden sm:inline"> &middot; <a href={telHref(customer.phone)} className="hover:text-primary underline underline-offset-4 decoration-border whitespace-nowrap">{customer.phone}</a></span>}
                     </p>
                 </div>
                 {customer.dealValue ? <p className="text-xl font-semibold tabular-nums sm:text-right flex-shrink-0"><DealAmount customer={customer} also="all" /></p> : null}
             </div>
             <div className="flex flex-wrap items-center gap-1 mt-4">
-                <label className="relative mr-auto">
+                <label className="relative">
                     <span className="sr-only">{t('filters.status', language)}</span>
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex"><StageMeter status={customer.status} /></span>
                     <select
@@ -104,6 +113,15 @@ export const CustomerDetails: React.FC<{
                         ))}
                     </select>
                     <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-text-secondary" aria-hidden="true" />
+                </label>
+                <label className="relative btn btn-secondary mr-auto pr-8 cursor-pointer focus-within:ring-2 focus-within:ring-primary" title={customer.tier ? tf('tier.option', language, { tier: customer.tier, n: TIER_DAYS[customer.tier] }) : t('tier.hint', language)}>
+                    {customer.tier ? tf('tier.name', language, { tier: customer.tier }) : <span className="text-text-secondary">{t('tier.set', language)}</span>}
+                    <ChevronDown className="absolute right-2.5 w-4 h-4 text-text-secondary" aria-hidden="true" />
+                    {/* The options explain themselves; the button stays short. */}
+                    <select aria-label={t('tier.label', language)} value={customer.tier ?? ''} onChange={e => onUpdateCustomer(customer.id, { tier: (e.target.value || undefined) as Tier | undefined })} className="absolute inset-0 w-full opacity-0 cursor-pointer">
+                        <option value="">{t('tier.none', language)}</option>
+                        {TIERS.map(x => <option key={x} value={x}>{tf('tier.option', language, { tier: x, n: TIER_DAYS[x] })}</option>)}
+                    </select>
                 </label>
                 <button onClick={onReadDocument} className="btn btn-ghost px-2.5" title={t('docAgent.button', language)} aria-label={t('docAgent.button', language)}>
                     <DocumentIcon className="w-4 h-4" /><span className="hidden sm:inline">{t('docAgent.button', language)}</span>
@@ -119,6 +137,7 @@ export const CustomerDetails: React.FC<{
             <div className="lg:hidden grid grid-flow-col auto-cols-fr gap-2 mt-3">
                 {quick(<NotebookPen className="w-5 h-5" />, t('detail.log', language), () => { setTab('overview'); requestAnimationFrame(() => { const el = document.getElementById('interaction-log-input'); el?.focus(); el?.scrollIntoView({ block: 'center' }); }); })}
                 {quick(<CalendarPlus className="w-5 h-5" />, t('detail.meeting', language), () => onOpenMeeting({ customerId: customer.id }))}
+                {customer.phone && <a href={telHref(customer.phone)} className={quickClass}><Phone className="w-5 h-5" aria-hidden="true" />{t('contact.call', language)}</a>}
                 {customer.email && <a href={`mailto:${customer.email}`} className={quickClass}><Mail className="w-5 h-5" aria-hidden="true" />{t('detail.email', language)}</a>}
                 {quick(<MessageSquareText className="w-5 h-5" />, t('aiAssistant', language), onOpenAssistant)}
             </div>
@@ -150,6 +169,7 @@ export const CustomerDetails: React.FC<{
                 <div className="space-y-6 min-w-0">
                     <MeetingsCard customer={customer} language={language} onOpenMeeting={onOpenMeeting} onLogMeeting={onLogMeeting} />
                     <ProductsCard customer={customer} language={language} onEdit={onEditCustomer} />
+                    <ContactCard customer={customer} language={language} />
                     <KeyContactsCard contacts={customer.keyContacts} language={language} />
                     <CustomerProfileCard customer={customer} language={language} />
                 </div>

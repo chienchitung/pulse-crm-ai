@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Interaction, InteractionType } from '../../types';
-import { t, translateInteractionType } from '../../localization';
+import { t, tf, translateInteractionType } from '../../localization';
 import { formatDate } from '../../lib/format';
-import { PencilIcon, TrashIcon } from '../icons';
+import { PencilIcon, TrashIcon, DocumentIcon } from '../icons';
+import { useConfirm } from '../ConfirmDialog';
 
 export const InteractionTable: React.FC<{
     interactions: Interaction[];
@@ -10,6 +11,10 @@ export const InteractionTable: React.FC<{
     onUpdate: (interactionId: string, patch: Partial<Omit<Interaction, 'id'>>) => void;
     onDelete: (interactionId: string) => void;
 }> = ({ interactions, language, onUpdate, onDelete }) => {
+    const confirm = useConfirm();
+    const remove = async (i: Interaction) => {
+        if (!i.file || await confirm(`${t('interactionEdit.confirmDelete', language)}\n${tf('driveFiles.alsoTrashed', language, { n: 1 })}`, { danger: true, confirmLabel: t('bulk.delete', language) })) onDelete(i.id);
+    };
     const [editingId, setEditingId] = useState<string | null>(null);
     const [draft, setDraft] = useState<{ date: string; type: InteractionType; summary: string }>({ date: '', type: InteractionType.NOTE, summary: '' });
     const startEdit = (i: Interaction) => { setEditingId(i.id); setDraft({ date: i.date, type: i.type, summary: i.summary }); };
@@ -53,12 +58,15 @@ export const InteractionTable: React.FC<{
                 <tr key={interaction.id} className="group border-b border-border last:border-b-0 align-top">
                     <td className="pr-4 py-2.5 whitespace-nowrap text-text-secondary tabular-nums">{formatDate(interaction.date, language)}{interaction.source === 'gmail' && <span className="ml-1 text-rose-500" title="Gmail">✉</span>}</td>
                     <td className="pr-4 py-2.5"><span className="chip">{translateInteractionType(interaction.type, language)}</span></td>
-                    <td className="pr-4 py-2.5 text-text-primary whitespace-pre-wrap">{interaction.summary}</td>
+                    <td className="pr-4 py-2.5 text-text-primary whitespace-pre-wrap">
+                        {interaction.summary}
+                        {interaction.file && <a href={interaction.file.link} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 text-text-secondary hover:text-primary"><DocumentIcon className="w-3.5 h-3.5 flex-shrink-0" /><span className="underline underline-offset-4 decoration-border break-all">{interaction.file.name}</span></a>}
+                    </td>
                     <td className="px-2 py-1.5 whitespace-nowrap text-right">
                         {/* Always reachable by keyboard; visually quiet until hover/focus on pointer devices. */}
                         <span className="inline-flex gap-0.5 text-text-secondary">
                             <button type="button" onClick={() => startEdit(interaction)} className="btn btn-ghost btn-icon btn-sm" aria-label={t('interactionEdit.edit', language)} title={t('interactionEdit.edit', language)}><PencilIcon className="w-3.5 h-3.5" /></button>
-                            <button type="button" onClick={() => onDelete(interaction.id)} className="btn btn-ghost btn-icon btn-sm hover:text-rose-600" aria-label={t('interactionEdit.delete', language)} title={t('interactionEdit.delete', language)}><TrashIcon className="w-3.5 h-3.5" /></button>
+                            <button type="button" onClick={() => void remove(interaction)} className="btn btn-ghost btn-icon btn-sm hover:text-rose-600" aria-label={t('interactionEdit.delete', language)} title={t('interactionEdit.delete', language)}><TrashIcon className="w-3.5 h-3.5" /></button>
                         </span>
                     </td>
                 </tr>

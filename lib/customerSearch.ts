@@ -19,7 +19,7 @@ export const searchCustomers = (customers: Customer[], query: string, limit = 20
   for (const customer of customers) {
     const names = `${customer.name} ${customer.company}`.toLowerCase();
     const details = [
-      customer.email, ...(customer.keyContacts ?? []).flatMap(k => [k.name, k.title]), ...(customer.products ?? []).map(p => p.name),
+      customer.email, customer.phone, customer.jobTitle, customer.taxId, ...(customer.keyContacts ?? []).flatMap(k => [k.name, k.title]), ...(customer.products ?? []).map(p => p.name),
       ...(customer.meetings ?? []).map(m => m.title), customer.nextAction?.description, ...customer.interactions.map(i => i.summary),
     ].filter((d): d is string => !!d);
     const missing = terms.filter(term => !names.includes(term));

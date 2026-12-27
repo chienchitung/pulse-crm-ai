@@ -6,6 +6,7 @@ import { generateId } from '../lib/ids';
 import { addDays, todayISO } from '../lib/dates';
 import { withStatus } from '../lib/insights';
 import { undoChange } from '../lib/undo';
+import { filesOf } from '../lib/driveFiles';
 
 const isClosed = (s: CustomerStatus) => s === CustomerStatus.CLOSED_WON || s === CustomerStatus.CLOSED_LOST;
 
@@ -18,12 +19,15 @@ const withInteractions = (c: Customer, interactions: Interaction[]): Customer =>
 /**
  * Every edit to the customer list. Deletes offer an undo; moving a deal to Won or Lost calls
  * onClosed so the workspace can ask for the reason. onClosed must be stable (a state setter).
+ * Drive files go to the trash with what is deleted, and come back with undo.
  */
 export const useCustomerActions = (
   customers: Customer[],
   setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>,
   language: 'en' | 'zh',
   onClosed: (deal: { id: string; status: CustomerStatus }) => void,
+  /** Puts these Drive files in the trash; the function it returns brings them back. */
+  trashFiles: (ids: string[]) => () => void,
 ) => {
   const toast = useToast();
 
@@ -47,11 +51,12 @@ export const useCustomerActions = (
     const removed = customers.find(c => c.id === customerId)?.interactions.find(i => i.id === interactionId);
     if (!removed) return;
     updateCustomer(customerId, c => withInteractions(c, c.interactions.filter(i => i.id !== interactionId)));
+    const restoreFile = removed.file ? trashFiles([removed.file.id]) : undefined;
     toast(t('interactionEdit.deleted', language), {
       actionLabel: t('undo', language),
-      onAction: () => updateCustomer(customerId, c => withInteractions(c, [removed, ...c.interactions])),
+      onAction: () => { updateCustomer(customerId, c => withInteractions(c, [removed, ...c.interactions])); restoreFile?.(); },
     });
-  }, [customers, updateCustomer, toast, language]);
+  }, [customers, updateCustomer, toast, language, trashFiles]);
 
   const handleUpdateCustomer = useCallback((customerId: string, data: Partial<Omit<Customer, 'id'>>) => {
     if (data.status) {
@@ -80,15 +85,16 @@ export const useCustomerActions = (
   };
 
   /** Replaces the list and offers to undo just this change; edits made before pressing Undo stay. */
-  const changeWithUndo = useCallback((after: Customer[], message: string) => {
+  const changeWithUndo = useCallback((after: Customer[], message: string, onUndo?: () => void) => {
     const before = customers;
     setCustomers(after);
-    toast(message, { actionLabel: t('undo', language), onAction: () => setCustomers(current => undoChange(before, after, current)) });
+    toast(message, { actionLabel: t('undo', language), onAction: () => { setCustomers(current => undoChange(before, after, current)); onUndo?.(); } });
   }, [customers, language, toast, setCustomers]);
 
   const handleDeleteCustomers = useCallback((ids: string[]) => {
-    changeWithUndo(customers.filter(c => !ids.includes(c.id)), t('deleted', language));
-  }, [customers, language, changeWithUndo]);
+    const files = filesOf(customers.filter(c => ids.includes(c.id)));
+    changeWithUndo(customers.filter(c => !ids.includes(c.id)), t('deleted', language), files.length ? trashFiles(files) : undefined);
+  }, [customers, language, changeWithUndo, trashFiles]);
 
   const handleBulkUpdate = useCallback((ids: string[], patch: { status?: CustomerStatus; followUpDays?: number }) => {
     setCustomers(prev => prev.map(c => {

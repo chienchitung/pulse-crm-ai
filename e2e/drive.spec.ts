@@ -1,75 +1,15 @@
 import { BrowserContext, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { DRIVE_URL, RENEW_URL } from '../playwright.config';
+import { MockGoogle, pressSignIn, signIn, signInButton } from './google';
 import { customer, expect, openView, seed, stored, test } from './helpers';
 
 test.use({ baseURL: DRIVE_URL });
-
-/** A Google Drive shared by every browser context that uses it, and Google's sign-in window. */
-class MockGoogle {
-  files: { id: string; name: string; kind: string; rev: number; content: string; created: number }[] = [];
-  user: { emailAddress: string; permissionId: string; displayName?: string; photoLink?: string } = { emailAddress: 'rep@example.com', permissionId: 'p1' };
-  tokenOk = true;
-  /** What the user allowed so far; Google adds it to every later token. */
-  appData = false;
-  denyAppData = false;
-  settings: string | null = null;
-  n = 0;
-  get main() { return this.files.find(f => f.kind === 'customers'); }
-  get customers() { return this.main ? JSON.parse(this.main.content).customers : null; }
-  save(id: string, content: string) { const f = this.files.find(x => x.id === id)!; f.content = content; f.rev = ++this.n; }
-
-  async install(context: BrowserContext) {
-    await context.exposeFunction('grantedScopes', (asked: string) => {
-      if (asked.includes('drive.appdata') && !this.denyAppData) this.appData = true;
-      return `openid https://www.googleapis.com/auth/drive.file${this.appData ? ' https://www.googleapis.com/auth/drive.appdata' : ''}`;
-    });
-    await context.route('https://accounts.google.com/gsi/client', r => r.fulfill({ contentType: 'text/javascript', body: `
-      window.google = { accounts: { oauth2: { initCodeClient: c => ({ requestCode: () => { window.asked = (window.asked ?? 0) + 1; window.grantedScopes(c.scope).then(() => c.callback({ code: 'c' })); } }), initTokenClient: c => ({ requestAccessToken: () => {
-        window.lastHint = c.login_hint;
-        window.grantedScopes(c.scope).then(scope => c.callback({ access_token: 't', expires_in: 3599, scope: window.denyDrive ? 'openid' : scope }));
-      } }) } } };` }));
-    await context.route('https://www.googleapis.com/**', async r => {
-      const req = r.request();
-      const url = new URL(req.url());
-      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-      if (req.method() === 'OPTIONS') return r.fulfill({ headers: cors });
-      if (!this.tokenOk) return r.fulfill({ status: 401, headers: cors, json: {} });
-      if (url.searchParams.get('spaces') === 'appDataFolder') return r.fulfill({ headers: cors, json: { files: this.settings === null ? [] : [{ id: 'settings' }] } });
-      if (url.pathname.endsWith('/files/settings')) {
-        if (req.method() === 'DELETE') { this.settings = null; return r.fulfill({ status: 204, headers: cors }); }
-        if (req.method() === 'PATCH') { this.settings = req.postDataBuffer()!.toString('utf8'); return r.fulfill({ headers: cors, json: { id: 'settings' } }); }
-        return r.fulfill({ headers: cors, body: this.settings! });
-      }
-      const view = (f: MockGoogle['files'][number]) => ({ id: f.id, name: f.name, headRevisionId: String(f.rev), webViewLink: 'https://drive.google.com/file/d/' + f.id });
-      const add = (kind: string, name: string, content: string) => { const f = { id: `f${++this.n}`, name, kind, content, rev: ++this.n, created: this.n }; this.files.push(f); return f; };
-      const id = url.pathname.match(/files\/([^/]+)/)?.[1];
-      const file = this.files.find(f => f.id === id);
-      if (url.pathname.endsWith('/about')) return r.fulfill({ headers: cors, json: { user: this.user } });
-      if (url.pathname.endsWith('/copy')) { const b = req.postDataJSON(); return r.fulfill({ headers: cors, json: view(add(b.appProperties.pulse, b.name, file!.content)) }); }
-      if (!id && req.method() === 'GET') { const kind = url.searchParams.get('q')!.match(/value='(\w+)'/)![1]; return r.fulfill({ headers: cors, json: { files: this.files.filter(f => f.kind === kind).map(view) } }); }
-      if (!id && url.searchParams.get('uploadType') === 'multipart') {
-        const [, meta, content] = req.postDataBuffer()!.toString('utf8').split(/--pulse-[\w-]+(?:--)?/).map(p => p.split('\r\n\r\n').slice(1).join('\r\n\r\n').trim());
-        const m = JSON.parse(meta);
-        if (m.parents[0] === 'appDataFolder') { this.settings = content; return r.fulfill({ headers: cors, json: { id: 'settings' } }); }
-        return r.fulfill({ headers: cors, json: view(add(m.appProperties.pulse, m.name, content)) });
-      }
-      if (!id) { const b = req.postDataJSON(); return r.fulfill({ headers: cors, json: view(add(b.appProperties.pulse, b.name, '')) }); }
-      if (!file) return r.fulfill({ status: 404, headers: cors, json: {} });
-      if (url.searchParams.get('uploadType') === 'media') { this.save(file.id, req.postDataBuffer()!.toString('utf8')); return r.fulfill({ headers: cors, json: view(file) }); }
-      if (url.searchParams.get('alt') === 'media') return r.fulfill({ headers: cors, contentType: 'application/json', body: file.content });
-      if (req.method() === 'PATCH') file.name = req.postDataJSON().name ?? file.name;
-      return r.fulfill({ headers: cors, json: view(file) });
-    });
-  }
-}
 
 const openAccount = async (page: Page) => {
   await page.getByRole('button', { name: /rep/ }).last().click();
   await page.getByRole('menuitem', { name: '設定' }).click();
 };
-const signInButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: '登入', exact: true });
-const signIn = async (page: Page) => { await page.goto('/'); await signInButton(page).click(); };
 const log = async (page: Page, text: string) => {
   await page.locator('#interaction-log-input').fill(text);
   await page.getByRole('button', { name: '記錄互動', exact: true }).click();
@@ -202,12 +142,12 @@ test('customers already in the browser: cancel keeps them, or sign in without th
   expect(await stored(page)).toHaveLength(1);
 
   await page.evaluate(() => { (window as any).denyDrive = true; });
-  await signInButton(page).click();
+  await pressSignIn(page);
   await expect(page.getByText('請勾選 Drive 的授權')).toBeVisible();
   expect(google.files).toEqual([]);
 
   await page.evaluate(() => { (window as any).denyDrive = false; });
-  await signInButton(page).click();
+  await pressSignIn(page);
   await page.getByRole('dialog').getByRole('button', { name: '不要存' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('dialog').getByRole('button', { name: '移除並登入' }).click();
@@ -223,9 +163,8 @@ test('the public page explains the app and links to a privacy policy that needs 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('客戶管理工具');
   await expect(page.getByText('PulseCRM AI 可以記錄客戶')).toBeVisible();
   await expect(signInButton(page)).toBeInViewport();
-  // Without motion the example shows its result at once, and there is nothing to pause.
+  // Without motion the example shows its result at once.
   await expect(page.getByRole('listitem').filter({ hasText: '寄報價單' }).locator('> div')).toHaveCSS('opacity', '1');
-  await expect(page.getByRole('button', { name: '暫停動畫' })).toHaveCount(0);
   await page.getByRole('img', { name: /今日工作台/ }).scrollIntoViewIfNeeded();
   await expect.poll(() => page.getByRole('img', { name: /今日工作台/ }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
@@ -241,19 +180,23 @@ test('the public page explains the app and links to a privacy policy that needs 
   await policy.goto('/privacy/');
   await expect(policy.locator('h1')).toHaveText(['PulseCRM AI 隱私權政策', 'PulseCRM AI Privacy Policy']);
   // One language at a time, also after following a link inside the English text.
-  await expect(policy.getByText('資料存在哪裡')).toBeVisible();
-  await expect(policy.getByText('Where data is stored')).toBeHidden();
+  await expect(policy.getByRole('heading', { name: '資料存在哪裡' })).toBeVisible();
+  await expect(policy.getByRole('heading', { name: 'Where data is stored' })).toBeHidden();
   await policy.getByRole('link', { name: 'English' }).click();
-  await expect(policy.getByText('Where data is stored')).toBeVisible();
-  await expect(policy.getByText('資料存在哪裡')).toBeHidden();
+  await expect(policy.getByRole('heading', { name: 'Where data is stored' })).toBeVisible();
+  await expect(policy.getByRole('heading', { name: '資料存在哪裡' })).toBeHidden();
   await policy.setViewportSize({ width: 1280, height: 800 });
-  await policy.getByRole('link', { name: 'Security' }).click();
-  await expect(policy.getByRole('heading', { name: 'Security' })).toBeInViewport();
-  await expect(policy.getByText('Where data is stored')).toBeVisible();
+  await policy.getByRole('link', { name: 'Deleting data' }).click();
+  await expect(policy.getByRole('heading', { name: 'Deleting data' })).toBeInViewport();
+  await expect(policy.getByRole('heading', { name: 'Where data is stored' })).toBeVisible();
   await plain.close();
-  await page.goto('/privacy/');
-  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  for (const path of ['/terms/', '/privacy/']) {
+    await page.goto(path);
+    expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  }
+  await page.getByRole('contentinfo').getByRole('link', { name: '服務條款' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('PulseCRM AI 服務條款');
   await page.goto('/privacy/#en');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Your data' }).click();
   await expect(page.getByRole('heading', { name: 'Your customers stay on your own Google Drive' })).toBeInViewport();
@@ -262,18 +205,16 @@ test('the public page explains the app and links to a privacy policy that needs 
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 });
 
-test('the example on the public page files the notes one by one, and can be paused', async ({ page, context }) => {
+test('the example on the public page files the notes one by one, over and over', async ({ page, context }) => {
   await new MockGoogle().install(context);
   await page.setViewportSize({ width: 1440, height: 1200 });
   await page.goto('/');
   const scene = page.getByRole('group', { name: /示範/ });
   const row = (text: string) => scene.getByRole('listitem').filter({ hasText: text }).locator('> div');
   await expect(row('寄報價單')).toHaveCSS('opacity', '1', { timeout: 10_000 });
-  await page.getByRole('button', { name: '暫停動畫' }).click();
-  await page.waitForTimeout(3200); // longer than reading and filing the next one takes
-  await expect(row('談車隊系統續約')).toHaveCSS('opacity', '0');
-  await page.getByRole('button', { name: '播放動畫' }).click();
-  await expect(row('談車隊系統續約')).toHaveCSS('opacity', '1', { timeout: 10_000 });
+  await expect(row('打電話')).toHaveCSS('opacity', '1', { timeout: 15_000 });
+  await expect(row('寄報價單')).toHaveCSS('opacity', '0', { timeout: 10_000 });
+  await expect(row('寄報價單')).toHaveCSS('opacity', '1', { timeout: 10_000 });
 });
 
 test('the account shows the Google name and photo, or an initial without one', async ({ page, context }) => {
@@ -354,7 +295,7 @@ test('the user\'s own Gemini key goes straight to Google and follows them to ano
   const over: { status?: number } = {};
   const asked = await mockGemini(context, over);
   const server: string[] = [];
-  page.on('request', r => { if (r.url().startsWith(DRIVE_URL)) server.push(r.url() + (r.postData() ?? '') + JSON.stringify(r.headers())); });
+  page.on('request', r => { if (r.url().startsWith(DRIVE_URL)) server.push(`${r.method()} ${r.url()}` + (r.postData() ?? '') + JSON.stringify(r.headers())); });
   await signIn(page);
   await expect(page.getByRole('status').filter({ hasText: 'Google Drive' }).first()).toBeVisible();
   expect(google.appData).toBe(false); // the second permission is not asked for at sign-in
@@ -400,7 +341,7 @@ test('the user\'s own Gemini key goes straight to Google and follows them to ano
   over.status = 429;
   await page.getByRole('button', { name: '總結客戶關係' }).click();
   await expect(page.getByText('已達用量上限')).toBeVisible();
-  expect(server.filter(r => r.includes('/api/ai') || r.includes(KEY))).toEqual([]);
+  expect(server.filter(r => (r.startsWith('POST') && r.includes('/api/ai')) || r.includes(KEY))).toEqual([]);
 
   // Removed on one device, gone on the other after its next start.
   await openAi(phone);
@@ -450,7 +391,7 @@ test.describe('with a client secret on the server', () => {
     // The server cannot complete the sign-in: the next try goes without it.
     await signIn(page);
     await expect(page.getByText('登入沒有完成，請再按一次')).toBeVisible();
-    await signInButton(page).click();
+    await pressSignIn(page);
     await expect(page.getByRole('button', { name: /rep/ }).last()).toBeVisible();
 
     // From here on the server works. Reconnecting once moves an hourly sign-in over.

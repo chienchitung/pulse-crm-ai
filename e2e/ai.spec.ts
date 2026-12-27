@@ -1,6 +1,5 @@
-import { customer, expect, mockAI, mockComPDF, openView, seed, stored, test } from './helpers';
+import { customer, expect, makePdf, mockAI, openView, seed, stored, test } from './helpers';
 
-const pdf = { name: 'po.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') };
 const analysis = {
   documentType: 'purchase_order', title: 'PO-118', summary: '訂購 40 套授權。', counterpartyName: 'Name a', counterpartyCompany: 'Company a',
   counterpartyEmail: 'a@example.com', matchedCustomerId: 'a', amount: 92000, currency: 'USD', suggestedStatus: 'Negotiation',
@@ -9,11 +8,11 @@ const analysis = {
 
 test('reads a document and applies only the ticked updates', async ({ page }) => {
   await seed(page, [customer('b'), customer('a')]);
-  await mockComPDF(page, '# PO-118');
+  await page.route('**/api/documents/parse*', r => r.abort()); // the browser reads it by itself
   await mockAI(page, analysis);
   await page.goto('/');
   await page.getByRole('button', { name: '讀取文件' }).click();
-  await page.locator('[role=dialog] input[type=file]').setInputFiles(pdf);
+  await page.locator('[role=dialog] input[type=file]').setInputFiles({ name: 'po.pdf', mimeType: 'application/pdf', buffer: await makePdf(page, { text: '採購單 PO-118：Company a 訂購 40 套授權，總金額 92,000 元，付款條件 60 天。' }) });
   await expect(page.locator('#doc-customer')).toHaveValue('a', { timeout: 15_000 });
   await page.getByRole('checkbox', { name: /階段/ }).uncheck();
   await page.getByRole('button', { name: '套用並記錄' }).click();
@@ -25,11 +24,10 @@ test('reads a document and applies only the ticked updates', async ({ page }) =>
 
 test('never stores an unsupported currency from a document', async ({ page }) => {
   await seed(page, [customer('a')]);
-  await mockComPDF(page, 'x');
   await mockAI(page, { ...analysis, currency: 'BRL' });
   await page.goto('/');
   await page.getByRole('button', { name: '讀取文件' }).click();
-  await page.locator('[role=dialog] input[type=file]').setInputFiles(pdf);
+  await page.locator('[role=dialog] input[type=file]').setInputFiles({ name: 'po.pdf', mimeType: 'application/pdf', buffer: await makePdf(page, { text: '採購單 PO-118：Company a 訂購 40 套授權，總金額 92,000 元，付款條件 60 天。' }) });
   await expect(page.getByRole('dialog').getByRole('status')).toContainText('BRL 92,000', { timeout: 15_000 });
   await page.getByRole('button', { name: '套用並記錄' }).click();
   await expect.poll(async () => (await stored(page))[0].interactions.length).toBe(1);
@@ -42,12 +40,18 @@ test('creates a customer from pasted text, with its currency', async ({ page }) 
   await seed(page, [customer('a')]);
   await mockAI(page, { name: '林小美', company: 'Acme', email: 'amy@acme.com', dealValue: 500000, dealCurrency: 'NT$' });
   await page.goto('/');
-  await page.getByRole('button', { name: '貼上建檔' }).click();
-  await page.getByRole('dialog').locator('textarea').fill('您好，我是 Acme 的林小美');
-  await page.getByRole('dialog').getByRole('button', { name: '填入表單' }).click();
+  await page.getByRole('button', { name: '新增客戶' }).first().click();
+  // What was typed and chosen before stays, unless the text says something else.
+  await page.locator('#customer-phone').fill('0912-345-678');
+  await page.locator('#customer-status').selectOption('Negotiation');
+  await page.locator('#customer-name').fill('typo');
+  await page.getByRole('button', { name: '貼上文字' }).click();
+  await page.getByRole('dialog', { name: '貼上文字' }).locator('textarea').fill('您好，我是 Acme 的林小美');
+  await page.getByRole('dialog', { name: '貼上文字' }).getByRole('button', { name: '填入表單' }).click();
   await expect(page.locator('#customer-dealValue')).toHaveValue('500000');
+  await expect(page.getByRole('button', { name: '貼上文字' })).toHaveCount(0);
   await page.getByRole('dialog').locator('[type=submit]').click();
-  await expect.poll(async () => (await stored(page))[0]).toMatchObject({ name: '林小美', dealValue: 500000, dealCurrency: 'TWD' });
+  await expect.poll(async () => (await stored(page))[0]).toMatchObject({ name: '林小美', phone: '0912-345-678', status: 'Negotiation', dealValue: 500000, dealCurrency: 'TWD' });
 });
 
 test('asks for the access code, retries a wrong one, then remembers it', async ({ page }) => {

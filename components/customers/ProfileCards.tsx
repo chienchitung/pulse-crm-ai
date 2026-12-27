@@ -1,6 +1,8 @@
 import React from 'react';
 import { Customer, KeyContact } from '../../types';
 import { t } from '../../localization';
+import { formatMoney } from '../../lib/currency';
+import { formatDate } from '../../lib/format';
 
 export const KeyContactsCard: React.FC<{ contacts?: KeyContact[], language: 'en' | 'zh' }> = ({ contacts, language }) => (
     <section className="part">
@@ -43,3 +45,28 @@ export const CustomerProfileCard: React.FC<{customer: Customer, language: 'en' |
         </div>
     </section>
 );
+
+/** Details about the company, and the business card. Left out while there are none. */
+export const ContactCard: React.FC<{ customer: Customer; language: 'en' | 'zh' }> = ({ customer: { taxId, address, registry, card }, language }) => {
+    const rows = ([
+        ['taxId', taxId],
+        ['address', address && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 decoration-border">{address}</a>],
+        ['status', registry?.status],
+        ['capital', registry?.capital && formatMoney(registry.capital, 'TWD')],
+        ['representative', registry?.representative],
+        ['foundedOn', registry?.foundedOn && formatDate(registry.foundedOn, language)],
+        ['card', card && <a href={card.link} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 decoration-border">{t('card.view', language)}</a>],
+    ] as const).filter(([, value]) => value);
+    if (!rows.length) return null;
+    return (
+        <section className="part">
+            <h3 className="card-title mb-3">{t('contact.title', language)}</h3>
+            <dl className="space-y-2 text-sm">
+                {rows.map(([key, value]) => (
+                    <div key={key} className="grid grid-cols-[5.5rem,minmax(0,1fr)] gap-3"><dt className="text-text-secondary">{t(`contact.${key}`, language)}</dt><dd className="break-words">{value}</dd></div>
+                ))}
+            </dl>
+            {registry && <p className="mt-3 text-xs text-text-secondary">{t('registry.source', language)}</p>}
+        </section>
+    );
+};

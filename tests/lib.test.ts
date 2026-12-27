@@ -32,6 +32,18 @@ describe('buildWorkList', () => {
     expect(list[2].days).toBe(40);
   });
 
+  it('waits longer for lower tiers, and includes won customers that have a tier', () => {
+    const quiet = (id: string, days: number, over = {}) => base({ id, lastContact: addDays(TODAY, -days), nextAction: { description: 'x', dueDate: '2025-06-01' }, ...over });
+    const won = { status: CustomerStatus.CLOSED_WON, nextAction: undefined };
+    const list = buildWorkList([
+      quiet('A14', 14, { tier: 'A' }), quiet('A13', 13, { tier: 'A' }), quiet('B30', 30, { tier: 'B' }), quiet('B29', 29, { tier: 'B' }),
+      quiet('C90', 90, { tier: 'C' }), quiet('C89', 89, { tier: 'C' }), quiet('none14', 14), quiet('none13', 13),
+      quiet('wonB', 30, { ...won, tier: 'B' }), quiet('wonNone', 300, won), quiet('lostA', 300, { status: CustomerStatus.CLOSED_LOST, tier: 'A' }),
+    ], TODAY);
+    expect(list.every(i => i.kind === 'stale')).toBe(true);
+    expect(list.map(i => i.customer.id).sort()).toEqual(['A14', 'B30', 'C90', 'none14', 'wonB']);
+  });
+
   it('ranks by weighted value within the same urgency', () => {
     const list = buildWorkList([
       base({ id: 'small', dealValue: 1000, nextAction: { description: 'x', dueDate: TODAY } }),

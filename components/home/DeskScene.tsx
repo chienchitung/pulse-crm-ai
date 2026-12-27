@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
 import { t } from '../../localization';
 
 type Language = 'en' | 'zh';
@@ -8,36 +7,35 @@ interface Slip { kind: string; head?: string; sub?: string; text: string; row: n
 
 const SLIPS: Record<Language, Slip[]> = {
   zh: [
-    { kind: '通話筆記', text: '雅婷想先買 20 個帳號，預算抓 18 萬，還要跟主管討論。[[下週三前寄報價單]]，順便附導入時程。', row: 2, task: '寄報價單', who: '林雅婷，日晴設計', due: '週三' },
-    { kind: '郵件', head: 'Re: 試用問題', sub: '周柏宇', text: '試用起來很順，但主管擔心搬資料會停機。[[今天下午能和工程師談談嗎？]]', row: 0, task: '約工程師開會', who: '周柏宇，向陽電子', due: '今天', tone: 'today' },
-    { kind: '合約', head: '第七條　合約期間', text: '本合約自簽署日起生效，[[至 1 月 15 日止]]，期滿前雙方得另議續約。', row: 3, task: '談車隊系統續約', who: '遠山物流', due: '1/15 到期' },
-    { kind: '名片', head: '陳思妤', sub: '採購經理，禾木家居', text: '展場聊過，對年約有興趣，[[明天打給她]]', row: 1, task: '打電話', who: '陳思妤，禾木家居', due: '明天' },
+    { kind: '通話筆記', text: '雅婷想先買 20 個帳號，預算抓 18 萬，還要跟主管討論。[[下週三前寄報價單]]，順便附導入時程。', row: 2, task: '寄報價單', who: '林雅婷，好日子設計', due: '週三' },
+    { kind: '郵件', head: 'Re: 試用問題', sub: '陳冠宇', text: '試用起來很順，但主管擔心搬資料會停機。[[今天下午能和工程師談談嗎？]]', row: 0, task: '約工程師開會', who: '陳冠宇，立晴電子', due: '今天', tone: 'today' },
+    { kind: '合約', head: '第七條　合約期間', text: '本合約自簽署日起生效，[[至 1 月 15 日止]]，期滿前雙方得另議續約。', row: 3, task: '談車隊系統續約', who: '張家豪，順路物流', due: '1/15 到期' },
+    { kind: '名片', head: '王怡君', sub: '採購經理，大樹家具', text: '展場聊過，對年約有興趣，[[明天打給她]]', row: 1, task: '打電話', who: '王怡君，大樹家具', due: '明天' },
   ],
   en: [
-    { kind: 'Call notes', text: 'Maya wants 20 seats to start, budget around $6k, has to check with her manager. [[Send the quote by Wednesday]] and add the rollout plan.', row: 2, task: 'Send the quote', who: 'Maya Lin, Brightday Design', due: 'Wed' },
-    { kind: 'Email', head: 'Re: Trial question', sub: 'Peter Chow', text: 'The trial has gone well, but my manager worries about downtime. [[Can we talk to an engineer this afternoon?]]', row: 0, task: 'Set up a call with an engineer', who: 'Peter Chow, Sunside', due: 'Today', tone: 'today' },
-    { kind: 'Contract', head: '7. Term', text: 'This agreement takes effect on signing and [[ends on January 15]], before which the parties may agree on a renewal.', row: 3, task: 'Discuss the fleet system renewal', who: 'Farhill Logistics', due: 'Ends 1/15' },
-    { kind: 'Business card', head: 'Sue Chen', sub: 'Purchasing, Hemu Home', text: 'Met at the fair, interested in a yearly plan, [[call her tomorrow]]', row: 1, task: 'Call', who: 'Sue Chen, Hemu Home', due: 'Tomorrow' },
+    { kind: 'Call notes', text: 'Sarah wants 20 seats to start, budget around $6k, has to check with her manager. [[Send the quote by Wednesday]] and add the rollout plan.', row: 2, task: 'Send the quote', who: 'Sarah Miller, Greenfield Design', due: 'Wed' },
+    { kind: 'Email', head: 'Re: Trial question', sub: 'James Carter', text: 'The trial has gone well, but my manager worries about downtime. [[Can we talk to an engineer this afternoon?]]', row: 0, task: 'Set up a call with an engineer', who: 'James Carter, Summit Electronics', due: 'Today', tone: 'today' },
+    { kind: 'Contract', head: '7. Term', text: 'This agreement takes effect on signing and [[ends on January 15]], before which the parties may agree on a renewal.', row: 3, task: 'Discuss the fleet system renewal', who: 'Michael Brown, Lakeside Logistics', due: 'Ends 1/15' },
+    { kind: 'Business card', head: 'Emily Wilson', sub: 'Purchasing Manager, Oakwood Furniture', text: 'Met at the fair, interested in a yearly plan, [[call her tomorrow]]', row: 1, task: 'Call', who: 'Emily Wilson, Oakwood Furniture', due: 'Tomorrow' },
   ],
 };
 
 const READ_MS = 1500;
 const FILE_MS = 1100;
-const HOLD_MS = 5000;
+const HOLD_MS = 3000;
 /** Two steps for each slip: read it, then file what was found. */
 const LAST = 8;
 
-/** Slips from a messy desk are read one by one, and what needs doing moves into one list. */
+/** Slips from a messy desk are read one by one, and what needs doing moves into one list. Repeats while it is on screen. */
 export const DeskScene: React.FC<{ language: Language; still: boolean }> = ({ language, still }) => {
   const slips = SLIPS[language];
-  const [playing, setPlaying] = useState(true);
   const [step, setStep] = useState(0);
   const [visible, setVisible] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const flyer = useRef<HTMLSpanElement>(null);
   const at = still ? LAST : step;
   const reading = at % 2 ? (at - 1) / 2 : -1;
-  const running = playing && visible && !still;
+  const running = visible && !still;
 
   useEffect(() => {
     const seen = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.2 });
@@ -70,7 +68,6 @@ export const DeskScene: React.FC<{ language: Language; still: boolean }> = ({ la
   }, [step, still, slips]);
 
   const rows = slips.map((slip, i) => ({ ...slip, filed: at >= i * 2 + 2 })).sort((a, b) => a.row - b.row);
-  const label = t(playing ? 'home.scene.pause' : 'home.scene.play', language);
   return (
     <div ref={stage} role="group" aria-label={t('home.scene.label', language)} className="desk relative">
       <div className="desk-slips">
@@ -101,9 +98,6 @@ export const DeskScene: React.FC<{ language: Language; still: boolean }> = ({ la
         </ul>
       </div>
       <span ref={flyer} aria-hidden="true" className="absolute left-0 top-0 z-20 rounded-[3px] bg-marker opacity-0 pointer-events-none" />
-      {!still && <button onClick={() => setPlaying(!playing)} className="desk-pause btn btn-ghost btn-icon" aria-label={label} title={label}>
-        {playing ? <Pause className="w-4 h-4" aria-hidden="true" /> : <Play className="w-4 h-4" aria-hidden="true" />}
-      </button>}
     </div>
   );
 };

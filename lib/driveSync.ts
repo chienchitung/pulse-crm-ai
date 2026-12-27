@@ -36,7 +36,7 @@ const readRemote = (text: string): Customer[] => {
   return read.customers;
 };
 
-const folderId = async (drive: Drive) => (await drive.list('folder'))[0]?.id ?? drive.createFolder(FOLDER_NAME);
+export const mainFolder = async (drive: Drive) => (await drive.list('folder'))[0]?.id ?? drive.createFolder(FOLDER_NAME);
 
 /** Gives files from before the product was renamed their new names. Names the user chose are left alone. */
 const updateNames = async (drive: Drive, file: DriveFile) => {
@@ -51,7 +51,7 @@ const backUp = async (drive: Drive, file: DriveFile, today: string) => {
   const name = `${BACKUP_PREFIX}${today}.json`;
   const backups = await drive.list('backup');
   if (backups.some(b => b.name === name)) return;
-  await drive.backup(file.id, name, await folderId(drive));
+  await drive.backup(file.id, name, await mainFolder(drive));
   for (const old of backups.slice(0, Math.max(0, backups.length + 1 - BACKUPS_KEPT))) await drive.trash(old.id);
 };
 
@@ -66,7 +66,7 @@ export const syncWithDrive = async (drive: Drive, input: SyncInput): Promise<Syn
   const locate = async () => (input.fileId ? await drive.get(input.fileId) : null) ?? (await drive.list('customers'))[0];
   let file = await locate();
   if (!file) {
-    file = await drive.create(FILE_NAME, await folderId(drive), exportJSON(local));
+    file = await drive.create(FILE_NAME, await mainFolder(drive), exportJSON(local));
     return { file, base: { rev: file.headRevisionId, customers: local }, backupDay };
   }
 

@@ -42,3 +42,7 @@ h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.15; font-weight: 600; l
   .policy-body nav a { display: block; padding-block: .375rem; font-size: .875rem; color: rgb(var(--color-text-secondary)); }
   .policy-body nav a:hover { color: rgb(var(--color-text-primary)); text-decoration: underline; text-underline-offset: 4px; }
 }
+.policy ul { margin-top: 1rem; padding-left: 1.25rem; list-style: disc; max-width: 44rem; line-height: 1.75; }
+.policy li + li { margin-top: .5rem; }
+@media (min-width: 768px) { .policy-points.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .policy-points.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem; } }

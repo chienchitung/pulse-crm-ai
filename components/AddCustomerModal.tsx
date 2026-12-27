@@ -6,9 +6,13 @@ import { ChevronRight } from 'lucide-react';
 import Modal from './Modal';
 import { t, translateStatus } from '../localization';
 import { Customer, CustomerStatus } from '../types';
-import { PlusIcon, TrashIcon } from './icons';
+import { PlusIcon, TrashIcon, PasteIcon } from './icons';
+import { ContactRound } from 'lucide-react';
 
 import { generateId } from '../lib/ids';
+import { RegisteredCompany, registryOf } from '../lib/companies';
+import { CompanyLookup } from './CompanyLookup';
+import { usePhotoUrl } from './CardScanModal';
 
 type FieldErrors = Partial<Record<'name' | 'company' | 'email' | 'dealValue', string>>;
 
@@ -22,6 +26,13 @@ interface AddCustomerModalProps {
   customerToEdit: Customer | null;
   /** Pre-filled values for a new customer (e.g. from smart capture). */
   prefill?: Partial<Customer> | null;
+  /** The business card the values were read from, shown for checking. */
+  /** Ways to have the AI fill in the form of a new customer; they open on top of it. */
+  onScanCard?: () => void;
+  onPasteText?: () => void;
+  cardPhoto?: File | null;
+  /** Whether that photo will be kept on the user's Drive. */
+  savesCard?: boolean;
   /** Existing customers, used to warn about likely duplicates when adding. */
   existing?: Customer[];
   onOpenExisting?: (customerId: string) => void;
@@ -44,6 +55,11 @@ const getInitialState = (customer: Partial<Customer> | null) => {
             name: customer.name || '',
             company: customer.company || '',
             email: customer.email || '',
+            phone: customer.phone || '',
+            jobTitle: customer.jobTitle || '',
+            taxId: customer.taxId || '',
+            address: customer.address || '',
+            registry: customer.registry,
             dealValue: customer.dealValue?.toString() || '',
             keyContacts: customer.keyContacts?.length ? [...customer.keyContacts] : [{ id: generateId(), name: '', title: '' }],
             products: toRows(customer.products),
@@ -61,6 +77,11 @@ const getInitialState = (customer: Partial<Customer> | null) => {
         name: '',
         company: '',
         email: '',
+        phone: '',
+        jobTitle: '',
+        taxId: '',
+        address: '',
+        registry: undefined as Customer['registry'],
         dealValue: '',
         keyContacts: [{ id: generateId(), name: '', title: '' }],
         products: [] as ProductRow[],
@@ -71,23 +92,44 @@ const getInitialState = (customer: Partial<Customer> | null) => {
 };
 
 
-const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, onSave, customerToEdit, prefill, existing = [], onOpenExisting, language }) => {
+type FormState = ReturnType<typeof getInitialState>;
+
+/** What the AI read goes over the form that is already open; fields it found nothing for keep what was typed. */
+const fillIn = (typed: FormState, read: Partial<Customer>): FormState => {
+  const next = getInitialState(read);
+  const blank = (v: unknown): boolean => v === undefined || v === '' || (Array.isArray(v) ? v.every(x => blank(x?.name ?? x)) : typeof v === 'object' && !(v as { description?: string })?.description);
+  const kept = Object.fromEntries(Object.entries(next).map(([k, v]) => [k, blank(v) ? typed[k as keyof FormState] : v])) as FormState;
+  return {
+    ...kept,
+    status: read.status ?? typed.status,
+    dealCurrency: read.dealCurrency ?? typed.dealCurrency,
+    // The register's details belong to the company that was there before.
+    ...(next.company && next.company !== typed.company ? { registry: next.registry, taxId: next.taxId, address: next.address } : {}),
+  };
+};
+
+const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, onSave, customerToEdit, prefill, onScanCard, onPasteText, cardPhoto = null, savesCard = false, existing = [], onOpenExisting, language }) => {
   const [initial, setInitial] = useState(() => getInitialState(customerToEdit ?? prefill ?? null));
   const [formData, setFormData] = useState(initial);
+  const formRef = useRef(formData);
+  formRef.current = formData;
   const [error, setError] = useState('');
   const isEditMode = !!customerToEdit;
+  const cardUrl = usePhotoUrl(cardPhoto);
   const count = (list?: unknown[]) => list?.length ?? 0;
-  const detailCount = (c?: Partial<Customer> | null) => count(c?.keyContacts) + count(c?.customerPainPoints) + count(c?.competitors);
+  const detailCount = (c?: Partial<Customer> | null) => count(c?.keyContacts) + count(c?.customerPainPoints) + count(c?.competitors) + [c?.jobTitle, c?.taxId, c?.address].filter(Boolean).length;
   // What the AI filled in has to be seen before saving; when editing, the count is enough.
   const showDetails = !isEditMode && detailCount(prefill) > 0;
 
+  const wasOpen = useRef(false);
   useEffect(() => {
     if (isOpen) {
         setError('');
-        const state = getInitialState(customerToEdit ?? prefill ?? null);
+        const state = wasOpen.current && !customerToEdit && prefill ? fillIn(formRef.current, prefill) : getInitialState(customerToEdit ?? prefill ?? null);
         setInitial(state);
         setFormData(state);
     }
+    wasOpen.current = isOpen;
   }, [isOpen, customerToEdit, prefill]);
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -98,12 +140,21 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    // What the register said is about the company that was picked there, not about another one typed over it.
+    const other = (name === 'company' || name === 'taxId') && !!formData.registry;
+    setFormData(prev => ({ ...prev, ...(other ? { registry: undefined, ...(name === 'company' ? { taxId: '' } : {}) } : {}), [name]: value }));
     if (['name', 'company', 'email'].includes(name)) { setDuplicate(null); allowDuplicate.current = false; }
     // Clear a field's error as soon as the user edits it.
     setFieldErrors(prev => (name in prev ? { ...prev, [name]: undefined } : prev));
   };
   
+  const pickCompany = (c: RegisteredCompany) => {
+    setFormData(prev => ({ ...prev, company: c.name, taxId: c.taxId, address: c.address || prev.address, registry: registryOf(c) }));
+    setFieldErrors(prev => ({ ...prev, company: undefined }));
+    setDuplicate(null);
+    allowDuplicate.current = false;
+  };
+
   const handleNextActionChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, nextAction: { ...prev.nextAction, [name]: value } }));
@@ -138,7 +189,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const { dealCurrency, status, name, company, email, dealValue, products, keyContacts, customerPainPoints, competitors, nextAction } = formData;
+    const { dealCurrency, status, name, company, email, phone, jobTitle, taxId, address, registry, dealValue, products, keyContacts, customerPainPoints, competitors, nextAction } = formData;
     // In-app validation (localized, shown next to each field) instead of the browser's own bubbles.
     const zh = language === 'zh';
     const errors: FieldErrors = {};
@@ -157,6 +208,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
     setError('');
     const finalData: Partial<Customer> = {
         dealCurrency, status, name: name.trim(), company: company.trim(), email: email.trim(),
+        phone: phone.trim() || undefined, jobTitle: jobTitle.trim() || undefined, taxId: taxId.trim() || undefined, address: address.trim() || undefined, registry,
         dealValue: dealValue ? parseFloat(dealValue) : undefined,
         products: toProducts(products),
         keyContacts: keyContacts.filter(c => c.name.trim() !== ''),
@@ -218,6 +270,21 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
             </div>
           </div>
         )}
+        {!isEditMode && onScanCard && onPasteText && (
+          <div>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={onScanCard} className="btn btn-secondary h-11"><ContactRound className="w-4 h-4" aria-hidden="true" />{t('card.button', language)}</button>
+              <button type="button" onClick={onPasteText} className="btn btn-secondary h-11"><PasteIcon className="w-4 h-4" />{t('capture.button', language)}</button>
+            </div>
+            <p className="mt-2 text-xs text-text-secondary">{t('modal.aiFill', language)}</p>
+          </div>
+        )}
+        {cardPhoto && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+            <img src={cardUrl} alt={t('card.photo', language)} className="max-h-48 sm:max-h-32 sm:max-w-[50%] w-auto self-start object-contain rounded-md border border-border" />
+            <p className="text-sm text-text-secondary">{t(savesCard ? 'card.checkDrive' : 'card.check', language)}</p>
+          </div>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 items-start">
                 <div>
                   <label htmlFor="customer-name" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.fullName', language)} *</label>
@@ -228,11 +295,18 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
                   <label htmlFor="customer-company" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.company', language)} *</label>
                   <input type="text" id="customer-company" name="company" value={formData.company} onChange={handleInputChange} aria-invalid={!!fieldErrors.company} aria-describedby={fieldErrors.company ? "customer-company-error" : undefined} className={`input ${fieldErrors.company ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required />
                   <FieldError id="customer-company-error" message={fieldErrors.company} />
+                  {formData.registry
+                    ? <p role="status" className="mt-1.5 text-xs text-text-secondary">{[formData.taxId, formData.registry.status, formData.address].filter(Boolean).join(' · ')}</p>
+                    : <CompanyLookup query={/^\d{8}$/.test(formData.company.trim()) ? formData.company.trim() : formData.taxId.trim() || formData.company.trim()} onPick={pickCompany} language={language} />}
                 </div>
                 <div>
                   <label htmlFor="customer-email" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.emailAddress', language)}</label>
                   <input type="email" id="customer-email" name="email" value={formData.email} onChange={handleInputChange} aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "customer-email-error" : undefined} className={`input ${fieldErrors.email ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} />
                   <FieldError id="customer-email-error" message={fieldErrors.email} />
+                </div>
+                <div>
+                  <label htmlFor="customer-phone" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.phone', language)}</label>
+                  <input type="tel" id="customer-phone" name="phone" value={formData.phone} onChange={handleInputChange} className="input" />
                 </div>
                 <div><label htmlFor="customer-status" className="block text-xs font-medium text-text-secondary mb-1">{language === 'zh' ? '商機階段' : 'Deal stage'}</label><select id="customer-status" name="status" value={formData.status} onChange={handleInputChange} className="input">{Object.values(CustomerStatus).map(status => <option key={status} value={status}>{translateStatus(status, language)}</option>)}</select></div>
                 <div>
@@ -272,7 +346,15 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
             {detailCount(customerToEdit) > 0 && <span className="text-text-secondary font-normal tabular-nums">{detailCount(customerToEdit)}</span>}
         </summary>
         <div className="px-4 pb-4 space-y-6">
-        <div className="pt-2">
+        <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+            {(['jobTitle', 'taxId', 'address'] as const).map(key => (
+                <div key={key} className={key === 'address' ? 'sm:col-span-2' : ''}>
+                    <label htmlFor={`customer-${key}`} className="block text-xs font-medium text-text-secondary mb-1">{t(`contact.${key}`, language)}</label>
+                    <input type="text" inputMode={key === 'taxId' ? 'numeric' : undefined} id={`customer-${key}`} name={key} value={formData[key]} onChange={handleInputChange} className="input" />
+                </div>
+            ))}
+        </div>
+        <div>
             <h3 className="card-title">{t('keyContacts', language)}</h3>
             <div className="space-y-3 mt-3">
             {formData.keyContacts.map((contact, index) => (

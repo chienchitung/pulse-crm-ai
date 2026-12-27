@@ -111,15 +111,20 @@ body { margin: 0; background: rgb(var(--color-background)); }
 
   /* Save and Cancel of a long form stay in view at the bottom of its dialog. */
   .form-actions {
-    @apply sticky bottom-0 z-10 flex justify-end gap-2 bg-surface border-t border-border -mx-4 px-4 sm:-mx-5 sm:px-5 pt-3;
-    margin-bottom: calc(-1rem - env(safe-area-inset-bottom)); padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    @apply sticky z-10 flex justify-end gap-2 bg-surface border-t border-border -mx-4 px-4 sm:-mx-5 sm:px-5 pt-3;
+    /* Covers the padding of the dialog below it, so that nothing shows through there while scrolling. */
+    --pad: calc(1rem + env(safe-area-inset-bottom));
+    bottom: calc(-1 * var(--pad)); margin-bottom: calc(-1 * var(--pad)); padding-bottom: var(--pad);
   }
-  @media (min-width: 640px) { .form-actions { margin-bottom: -1.25rem; padding-bottom: .75rem; } }
+  @media (min-width: 640px) { .form-actions { --pad: 1.25rem; } }
 
   .kbd { @apply inline-flex items-center px-1.5 h-5 rounded border border-border bg-surface text-[11px] font-medium text-text-secondary; }
 
   /* Highlighter: marks what is due today. */
   .marked { background: rgb(var(--color-marker)); color: rgb(var(--color-on-marker)); padding: .05em .3em; border-radius: 3px; }
+
+  /* The customer's tier, A, B or C, beside the name. */
+  .tier-mark { @apply flex-shrink-0 inline-flex items-center justify-center w-[18px] h-[18px] rounded border border-border text-[11px] font-semibold text-text-secondary; }
 
   .chip { @apply inline-flex items-center gap-1.5 text-xs font-medium text-text-primary whitespace-nowrap; }
 }
@@ -223,8 +228,9 @@ body { margin: 0; background: rgb(var(--color-background)); }
 .footer-links a, .footer-links button { display: inline-block; padding-block: .375rem; }
 .footer-legal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1.5rem; padding-block: 1.25rem 1.75rem; border-top: 1px solid rgb(var(--color-border)); font-size: .875rem; color: rgb(var(--color-text-secondary)); }
 .footer-links a:hover, .footer-links button:hover, .footer-legal a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.footer-legal a { color: rgb(var(--color-text-primary)); }
-@media (pointer: coarse) { .footer-links a, .footer-links button { padding-block: .75rem; } .footer-legal > * { padding-block: .5rem; } }
+.footer-legal ul { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.footer-legal a { display: inline-flex; align-items: center; gap: .5rem; color: rgb(var(--color-text-primary)); }
+@media (pointer: coarse) { .footer-links a, .footer-links button { padding-block: .75rem; } .footer-legal > p, .footer-legal a { padding-block: .5rem; } }
 
 /* On a phone the strip keeps its size and shows its right end, where the beats are. */
 .heartbeat { display: block; flex: none; width: max(100%, 56rem); height: auto; }
@@ -247,7 +253,6 @@ body { margin: 0; background: rgb(var(--color-background)); }
 .desk-list { padding: 1.25rem 1.25rem .5rem; border-radius: 6px; }
 .desk-row { opacity: 0; border-radius: 4px; }
 .desk-row.is-filed { opacity: 1; transition: opacity .3s .7s; }
-.desk-pause { position: absolute; right: 0; bottom: -3.5rem; }
 @media (min-width: 900px) {
   .desk { display: grid; grid-template-columns: minmax(0, 1fr) 25rem; column-gap: 4rem; align-items: center; }
   .desk-slips { height: 27rem; }

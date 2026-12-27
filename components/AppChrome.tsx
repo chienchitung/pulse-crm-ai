@@ -6,7 +6,7 @@ import { t } from '../localization';
 import { SyncStatus } from '../hooks/useCustomerStore';
 import type { DriveStatus } from '../hooks/useDriveSync';
 import { CheckIcon, PlusIcon } from './icons';
-import { AccountPhoto } from './ui';
+import { AccountPhoto, GitHubMark, ISSUES_URL } from './ui';
 
 type Language = 'en' | 'zh';
 export interface MenuItem { label: string; onClick: () => void; danger?: boolean; }
@@ -50,6 +50,7 @@ export const SettingsMenu: React.FC<{
         <Menu.Item onSelect={onOpenSettings} className={item}><Settings className={icon} aria-hidden="true" />{zh ? '設定' : 'Settings'}</Menu.Item>
         {driveLink && <Menu.Item asChild className={item}><a href={driveLink} target="_blank" rel="noopener noreferrer"><Cloud className={icon} aria-hidden="true" />{t('drive.open', language)}</a></Menu.Item>}
         <Menu.Item onSelect={onShowShortcuts} className={item}><CircleHelp className={icon} aria-hidden="true" />{zh ? '說明與快捷鍵' : 'Help & shortcuts'}</Menu.Item>
+        <Menu.Item asChild className={item}><a href={ISSUES_URL} target="_blank" rel="noopener noreferrer"><GitHubMark className={icon} />{t('home.report', language)}</a></Menu.Item>
         {userEmail && <><Menu.Separator className="h-px bg-border my-1" /><Menu.Item onSelect={onSignOut} className={item}><LogOut className={icon} aria-hidden="true" />{t('settings.signOut', language)}</Menu.Item></>}
       </Menu.Content>
     </Menu.Portal>

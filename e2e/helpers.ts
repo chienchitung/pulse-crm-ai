@@ -22,14 +22,35 @@ export const stored = (page: Page): Promise<Customer[]> =>
 export const mockAI = (page: Page, reply: unknown) =>
   page.route('**/api/ai', r => r.fulfill({ json: { text: typeof reply === 'string' ? reply : JSON.stringify(reply) } }));
 
-/** ComPDF answers "processing" once, then returns the text. */
-export const mockComPDF = async (page: Page, text: string) => {
-  let polls = 0;
-  await page.route('**/api/documents/parse*', r => r.fulfill({
-    json: r.request().method() === 'POST' ? { task: 'signed' }
-      : polls++ === 0 ? { status: 'processing' }
-      : { status: 'done', text, truncated: false, pages: null, taskId: 't' },
-  }));
+/** A real PDF. `noise` adds pictures that cannot be compressed, about 2.6 MB each; without `text` it is like a scan. */
+export const makePdf = async (page: Page, { text = '', pages = 1, noise = 0 }: { text?: string; pages?: number; noise?: number }): Promise<Buffer> => {
+  const paper = await page.context().newPage();
+  try {
+    await paper.setContent('<body style="margin:0"></body>');
+    await paper.evaluate(async ([content, copies, n]) => {
+      const add = (el: HTMLElement) => { el.style.breakAfter = 'page'; document.body.append(el); };
+      for (let i = 0; content && i < copies; i++) { const p = document.createElement('p'); p.textContent = content; add(p); }
+      for (let i = 0; i < n; i++) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 950;
+        const ctx = canvas.getContext('2d')!;
+        const pixels = ctx.createImageData(950, 950);
+        for (let o = 0; o < pixels.data.length; o += 65536) crypto.getRandomValues(pixels.data.subarray(o, Math.min(o + 65536, pixels.data.length)));
+        for (let k = 3; k < pixels.data.length; k += 4) pixels.data[k] = 255;
+        ctx.putImageData(pixels, 0, 0);
+        const img = new Image();
+        img.src = canvas.toDataURL('image/png');
+        img.style.width = '600px';
+        await img.decode();
+        const page = document.createElement('div');
+        page.append(img);
+        add(page);
+      }
+    }, [text, pages, noise] as const);
+    return await paper.pdf();
+  } finally {
+    await paper.close();
+  }
 };
 
 /** Fails any test in which the page throws, and keeps tests off the network (exchange rates). */

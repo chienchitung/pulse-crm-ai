@@ -10,6 +10,7 @@ import { readCustomers, readStoredCustomers } from '../lib/storage';
 import { isCloud } from '../lib/supabase';
 import { readAiKey, saveAiKey } from '../lib/aiKey';
 import { followKeyOnDrive } from '../lib/aiKeyDrive';
+import { saveAiUsage } from '../lib/aiUsage';
 
 const ACCOUNT_KEY = 'aicms.drive.account.v1';
 const BASE_KEY = 'aicms.drive.base.v1';
@@ -233,6 +234,7 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
     remove(ACCOUNT_KEY, BASE_KEY, STATUS_KEY);
     void endSession(acc.id);
     saveAiKey(null);
+    saveAiUsage(null);
     clearToken();
     base.current = null;
     setUnsavedBase(null);
