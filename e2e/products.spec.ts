@@ -51,8 +51,8 @@ test('shows every amount in two chosen currencies, and filters by deal currency'
   await page.getByRole('button', { name: '進階篩選' }).click();
   // The fields stay inside the list and do not cover the customer beside it.
   const edge = async (label: string) => { const b = (await page.getByLabel(label, { exact: true }).boundingBox())!; return b.x + b.width; };
-  const list = (await page.locator('.select-list').boundingBox())!;
-  for (const label of ['從', '到']) expect(await edge(label)).toBeLessThan(list.x + list.width);
+  const panel = (await page.locator('.select-list').boundingBox())!;
+  for (const label of ['從', '到']) expect(await edge(label)).toBeLessThan(panel.x + panel.width);
   await page.getByRole('group', { name: /交易幣別/ }).getByRole('button', { name: 'TWD' }).click();
   await expect(list.getByRole('button', { name: /Name a/ })).toHaveCount(0);
   await expect(list.getByRole('button', { name: /Name b/ })).toBeVisible();
