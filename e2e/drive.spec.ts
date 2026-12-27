@@ -156,6 +156,30 @@ test('customers already in the browser: cancel keeps them, or sign in without th
   expect(await stored(page)).toEqual([]);
 });
 
+test('the home page plays by itself, and starts at the top after a reload', async ({ page, context }) => {
+  await new MockGoogle().install(context);
+  await page.setViewportSize({ width: 900, height: 420 }); // the example is below the fold
+  await page.goto('/');
+  await expect(page.locator('.desk-row.is-filed')).not.toHaveCount(0, { timeout: 8000 });
+  const top = () => page.evaluate(() => scrollY);
+  await page.getByRole('link', { name: '功能', exact: false }).first().click();
+  await expect.poll(top).toBeGreaterThan(300);
+  await page.reload();
+  await expect(signInButton(page)).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await top()).toBe(0);
+  expect(new URL(page.url()).hash).toBe('');
+  await page.mouse.wheel(0, 700);
+  await expect.poll(top).toBeGreaterThan(300);
+  await page.reload();
+  await page.waitForTimeout(600);
+  expect(await top()).toBe(0);
+  // A link to a section still opens there.
+  await page.goto('/privacy/');
+  await page.goto('/#home-data');
+  await expect(page.locator('#home-data')).toBeInViewport();
+});
+
 test('the public page explains the app and links to a privacy policy that needs no script', async ({ page, context, browser }) => {
   await new MockGoogle().install(context);
   await page.emulateMedia({ reducedMotion: 'reduce' });

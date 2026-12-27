@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import { GitHubMark, ISSUES_URL, Wordmark } from './ui';
 import { t } from '../localization';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -21,8 +21,21 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
   const privacy = privacyUrl(language);
   const [signingIn, setSigningIn] = useState(false);
   const signIn = () => { if (signedInBefore()) void actions.connect(); else setSigningIn(true); };
-  // Links from the privacy page point at sections that did not exist yet when the page loaded.
-  useEffect(() => { if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, []);
+  useLayoutEffect(() => {
+    const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    if (visit?.type !== 'reload') {
+      // Links from the privacy page point at sections that did not exist yet when the page loaded.
+      if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+      return;
+    }
+    // Reloading starts at the top, not at the section or place seen last. Going back still returns to that place.
+    history.scrollRestoration = 'manual';
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+    window.scrollTo(0, 0);
+    const restore = () => { history.scrollRestoration = 'auto'; };
+    const id = setTimeout(restore, 1000);
+    return () => { clearTimeout(id); restore(); };
+  }, []);
   return (
     <div className="min-h-screen bg-background text-text-primary">
       <header className="app-sidebar sticky top-0 z-30 bg-background">
