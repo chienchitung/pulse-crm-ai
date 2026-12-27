@@ -27,13 +27,14 @@ export const useDueReminders = (customers: Customer[], enabled: boolean, languag
       if (!enabled || (!due.length && !ending.length) || !notificationsSupported() || Notification.permission !== 'granted') return;
       try { if (localStorage.getItem(LAST_NOTIFIED_KEY) === today) return; localStorage.setItem(LAST_NOTIFIED_KEY, today); } catch { return; }
       const zh = language === 'zh';
-      const names = due.slice(0, 3).map(i => i.customer.name).join('、');
+      const people = [...new Set(due.map(i => i.customer.name))];
+      const names = people.slice(0, 3).join('、');
       const title = [
         due.length && (zh ? `今天有 ${due.length} 件跟進待處理` : `${due.length} follow-ups need attention today`),
         ending.length && (zh ? `${ending.length} 項產品 7 天內到期` : `${ending.length} products expire within 7 days`),
       ].filter(Boolean).join(zh ? '，' : ', ');
       const body = [
-        due.length > 3 ? `${names}${zh ? ' 等' : ' and more'}` : names,
+        people.length > 3 ? `${names}${zh ? ' 等' : ' and more'}` : names,
         ending.slice(0, 3).map(p => `${p.product.name} (${p.customer.name})`).join('、'),
       ].filter(Boolean).join('\n');
       const n = new Notification(title, { body, tag: 'pulse-due-reminder' });

@@ -1,11 +1,13 @@
 import { ProductFields, ProductRow, rowsMissingName, toProducts, toRows } from './ProductFields';
 import React, { useState, useEffect, useRef } from 'react';
-import { CURRENCIES } from '../lib/currency';
+import { CURRENCIES, defaultDealCurrency, rememberDealCurrency } from '../lib/currency';
 import { DealAmount } from './Currency';
 import { ChevronRight } from 'lucide-react';
 import Modal from './Modal';
+import { FieldError } from './FieldError';
+import { removeTodo, todoKey, todosOf, updateTodo } from '../lib/todos';
 import { t, translateStatus } from '../localization';
-import { Customer, CustomerStatus } from '../types';
+import { Customer, CustomerStatus, NextAction } from '../types';
 import { PlusIcon, TrashIcon, PasteIcon } from './icons';
 import { ContactRound } from 'lucide-react';
 
@@ -14,10 +16,7 @@ import { RegisteredCompany, registryOf } from '../lib/companies';
 import { CompanyLookup } from './CompanyLookup';
 import { usePhotoUrl } from './CardScanModal';
 
-type FieldErrors = Partial<Record<'name' | 'company' | 'email' | 'dealValue', string>>;
-
-const FieldError: React.FC<{ id: string; message?: string }> = ({ id, message }) =>
-  message ? <p id={id} role="alert" className="mt-1 text-xs text-rose-600 dark:text-rose-400">{message}</p> : null;
+type FieldErrors = Partial<Record<'name' | 'company' | 'email' | 'dealValue' | 'description', string>>;
 
 interface AddCustomerModalProps {
   isOpen: boolean;
@@ -47,10 +46,12 @@ export const findDuplicate = (existing: Customer[], name: string, company: strin
     (email.trim() && c.email && norm(c.email) === norm(email)) ||
     (norm(c.name) === norm(name) && norm(c.company) === norm(company)));
 
-const getInitialState = (customer: Partial<Customer> | null) => {
+const getInitialState = (customer: Partial<Customer> | null, language: 'en' | 'zh') => {
+    // An amount saved without a currency is in USD; a new one is in what the user works with.
+    const currency = customer?.dealCurrency || (customer?.dealValue != null ? 'USD' : defaultDealCurrency(language));
     if (customer) {
         return {
-            dealCurrency: customer.dealCurrency || 'USD',
+            dealCurrency: currency,
             status: customer.status ?? CustomerStatus.LEAD,
             name: customer.name || '',
             company: customer.company || '',
@@ -72,7 +73,7 @@ const getInitialState = (customer: Partial<Customer> | null) => {
         };
     }
     return {
-        dealCurrency: 'USD',
+        dealCurrency: currency,
         status: CustomerStatus.LEAD,
         name: '',
         company: '',
@@ -95,8 +96,8 @@ const getInitialState = (customer: Partial<Customer> | null) => {
 type FormState = ReturnType<typeof getInitialState>;
 
 /** What the AI read goes over the form that is already open; fields it found nothing for keep what was typed. */
-const fillIn = (typed: FormState, read: Partial<Customer>): FormState => {
-  const next = getInitialState(read);
+const fillIn = (typed: FormState, read: Partial<Customer>, language: 'en' | 'zh'): FormState => {
+  const next = getInitialState(read, language);
   const blank = (v: unknown): boolean => v === undefined || v === '' || (Array.isArray(v) ? v.every(x => blank(x?.name ?? x)) : typeof v === 'object' && !(v as { description?: string })?.description);
   const kept = Object.fromEntries(Object.entries(next).map(([k, v]) => [k, blank(v) ? typed[k as keyof FormState] : v])) as FormState;
   return {
@@ -109,7 +110,7 @@ const fillIn = (typed: FormState, read: Partial<Customer>): FormState => {
 };
 
 const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, onSave, customerToEdit, prefill, onScanCard, onPasteText, cardPhoto = null, savesCard = false, existing = [], onOpenExisting, language }) => {
-  const [initial, setInitial] = useState(() => getInitialState(customerToEdit ?? prefill ?? null));
+  const [initial, setInitial] = useState(() => getInitialState(customerToEdit ?? prefill ?? null, language));
   const [formData, setFormData] = useState(initial);
   const formRef = useRef(formData);
   formRef.current = formData;
@@ -125,12 +126,12 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
   useEffect(() => {
     if (isOpen) {
         setError('');
-        const state = wasOpen.current && !customerToEdit && prefill ? fillIn(formRef.current, prefill) : getInitialState(customerToEdit ?? prefill ?? null);
+        const state = wasOpen.current && !customerToEdit && prefill ? fillIn(formRef.current, prefill, language) : getInitialState(customerToEdit ?? prefill ?? null, language);
         setInitial(state);
         setFormData(state);
     }
     wasOpen.current = isOpen;
-  }, [isOpen, customerToEdit, prefill]);
+  }, [isOpen, customerToEdit, prefill, language]);
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [duplicate, setDuplicate] = useState<Customer | null>(null);
@@ -143,6 +144,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
     // What the register said is about the company that was picked there, not about another one typed over it.
     const other = (name === 'company' || name === 'taxId') && !!formData.registry;
     setFormData(prev => ({ ...prev, ...(other ? { registry: undefined, ...(name === 'company' ? { taxId: '' } : {}) } : {}), [name]: value }));
+    if (name === 'dealCurrency') rememberDealCurrency(value);
     if (['name', 'company', 'email'].includes(name)) { setDuplicate(null); allowDuplicate.current = false; }
     // Clear a field's error as soon as the user edits it.
     setFieldErrors(prev => (name in prev ? { ...prev, [name]: undefined } : prev));
@@ -158,6 +160,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
   const handleNextActionChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, nextAction: { ...prev.nextAction, [name]: value } }));
+    setFieldErrors(prev => ({ ...prev, description: undefined }));
   };
 
   const handleDynamicListChange = (listName: 'customerPainPoints' | 'competitors', index: number, value: string) => {
@@ -187,6 +190,14 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
     }
   };
 
+  /** The form shows the soonest to-do. The customer's others stay as they are. */
+  const todosAfter = (typed: NextAction): Pick<Customer, 'nextAction' | 'otherActions'> => {
+    const first = customerToEdit && todosOf(customerToEdit)[0];
+    if (!first) return { nextAction: typed.description ? typed : undefined };
+    const { nextAction, otherActions } = typed.description ? updateTodo(customerToEdit, todoKey(first), typed) : removeTodo(customerToEdit, todoKey(first));
+    return { nextAction, otherActions };
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const { dealCurrency, status, name, company, email, phone, jobTitle, taxId, address, registry, dealValue, products, keyContacts, customerPainPoints, competitors, nextAction } = formData;
@@ -197,8 +208,9 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
     if (!company.trim()) errors.company = zh ? '請輸入公司名稱。' : 'Enter a company.';
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = zh ? 'Email 格式不正確，例如 name@company.com。' : 'Enter a valid email, e.g. name@company.com.';
     if (dealValue !== '' && !(Number(dealValue) >= 0)) errors.dealValue = zh ? '金額不能是負數。' : 'Amount cannot be negative.';
+    if (nextAction.dueDate && !nextAction.description.trim()) errors.description = t('todo.needDescription', language);
     setFieldErrors(errors);
-    const firstInvalid = (['name', 'company', 'email', 'dealValue'] as const).find(k => errors[k]);
+    const firstInvalid = (['name', 'company', 'email', 'dealValue', 'description'] as const).find(k => errors[k]);
     if (firstInvalid) {
       document.getElementById(`customer-${firstInvalid}`)?.focus();
       return;
@@ -214,7 +226,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
         keyContacts: keyContacts.filter(c => c.name.trim() !== ''),
         customerPainPoints: customerPainPoints.map(p => p.trim()).filter(p => p !== ''),
         competitors: competitors.map(c => c.trim()).filter(c => c !== ''),
-        nextAction: nextAction.description.trim() ? { description: nextAction.description.trim(), dueDate: nextAction.dueDate } : undefined,
+        ...todosAfter({ description: nextAction.description.trim(), dueDate: nextAction.dueDate }),
     };
     if (!customerToEdit && !allowDuplicate.current) {
       const dup = findDuplicate(existing, name, company, email);
@@ -322,11 +334,12 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
         </div>
 
         <div>
-            <h3 className="card-title">{t('nextAction', language)}</h3>
+            <h3 className="card-title">{t('todo.title', language)}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr),11rem] gap-x-6 gap-y-4 mt-3">
                 <div>
                     <label htmlFor="customer-description" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.nextActionDesc', language)}</label>
-                    <input type="text" id="customer-description" name="description" value={formData.nextAction.description} onChange={handleNextActionChange} className="input" />
+                    <input type="text" id="customer-description" name="description" value={formData.nextAction.description} onChange={handleNextActionChange} className="input" aria-invalid={!!fieldErrors.description} aria-describedby={fieldErrors.description ? 'customer-description-error' : undefined} />
+                    <FieldError id="customer-description-error" message={fieldErrors.description} />
                 </div>
                 <div>
                     <label htmlFor="customer-dueDate" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.nextActionDueDate', language)}</label>

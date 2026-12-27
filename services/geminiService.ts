@@ -1,6 +1,7 @@
 // Schema type names (mirrors @google/genai's Type enum without bundling the SDK in the browser).
 const Type = { OBJECT: 'OBJECT', STRING: 'STRING', NUMBER: 'NUMBER', ARRAY: 'ARRAY' } as const;
 import { Customer, CustomerStatus, InteractionType, NextAction } from '../types';
+import { todosOf } from '../lib/todos';
 import type { Picture } from '../lib/documents';
 import { todayISO, addDays } from '../lib/dates';
 import { apiFetch, ApiError } from '../lib/api';
@@ -114,7 +115,7 @@ export const buildCustomerContext = (customer: Customer): string => {
     customer.customerPainPoints?.length ? `Pain Points: ${customer.customerPainPoints.join('; ')}` : null,
     customer.competitors?.length ? `Known Competitors: ${customer.competitors.join(', ')}` : null,
     customer.meetings?.some(m => !m.logged) ? `Meetings: ${customer.meetings.filter(m => !m.logged).map(m => `${m.date} ${m.start}-${m.end} ${m.title}${m.location ? ` at ${m.location}` : ''}${m.notes ? ` (agenda: ${m.notes})` : ''}`).join('; ')}` : null,
-    customer.nextAction ? `Next Action: ${customer.nextAction.description} (Due: ${customer.nextAction.dueDate || 'unset'})` : null,
+    ...todosOf(customer).map((a, i) => `${i ? 'Also to do' : 'Next Action'}: ${a.description} (Due: ${a.dueDate || 'unset'})`),
     customer.closedReason ? `Closed Reason: ${customer.closedReason}` : null,
   ].filter(Boolean).map(l => `- ${l}`);
   const history = customer.interactions.slice(0, 30).map(i => `- ${i.date} (${i.type}): ${i.summary}`).join('\n');

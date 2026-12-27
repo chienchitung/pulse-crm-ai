@@ -6,9 +6,12 @@ import { CalendarIcon, TrashIcon } from '../icons';
 import { Customer, Meeting } from '../../types';
 import { t, tf } from '../../localization';
 import { googleCalendarUrl } from '../../lib/calendar';
-import { todayISO } from '../../lib/dates';
+import { addDays, todayISO } from '../../lib/dates';
 import { generateId } from '../../lib/ids';
-import { addMinutes, conflictingMeetings, isValidMeeting, meetingDate } from '../../lib/meetings';
+import { addMinutes, conflictingMeetings, hasStarted, isValidMeeting, meetingDate, suggestedStart } from '../../lib/meetings';
+import { useNow } from '../../hooks/useNow';
+import { CustomerPicker } from '../CustomerPicker';
+import { FieldError } from '../FieldError';
 import { MEETING_BRIEF_PROMPT, salesSystemInstruction, streamText } from '../../services/geminiService';
 
 /** What the dialog opens with: an existing meeting, or a customer and day to start from. */
@@ -28,24 +31,29 @@ export const MeetingModal: React.FC<{
   onSave: (customerId: string, meeting: Meeting) => void;
   onDelete: (meetingId: string) => void;
   onLog: (customerId: string, meeting: Meeting) => void;
-}> = ({ draft, customers, language, onClose, onSave, onDelete, onLog }) => {
+  onCreateCustomer: (name: string, chosen: (id: string) => void) => void;
+}> = ({ draft, customers, language, onClose, onSave, onDelete, onLog, onCreateCustomer }) => {
+  const { today, time } = useNow();
   const [initial] = useState(() => {
     const m = draft.meeting;
     const customer = customers.find(c => c.id === draft.customerId);
+    const date = m?.date ?? draft.date ?? todayISO();
+    const start = m?.start ?? suggestedStart(date);
     return {
       customerId: draft.customerId ?? '',
       title: m?.title ?? (customer ? tf('meetings.defaultTitle', language, { company: customer.company }) : ''),
-      date: m?.date ?? draft.date ?? todayISO(), start: m?.start ?? '10:00', end: m?.end ?? '11:00',
+      date, start, end: m?.end ?? addMinutes(start, 60),
       location: m?.location ?? '', notes: m?.notes ?? '',
     };
   });
   const [form, setForm] = useState(initial);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<{ customer?: string; title?: string; time?: string }>({});
+  const [timeChosen, setTimeChosen] = useState(false);
   const [brief, setBrief] = useState<{ text: string; loading: boolean; error?: string } | null>(null);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
-  const set = (patch: Partial<typeof form>) => { setForm(f => ({ ...f, ...patch })); setError(''); };
+  const set = (patch: Partial<typeof form>) => { setForm(f => ({ ...f, ...patch })); setErrors({}); };
   const customer = customers.find(c => c.id === form.customerId);
   const saved = draft.meeting;
   const meeting: Meeting = {
@@ -56,11 +64,29 @@ export const MeetingModal: React.FC<{
   };
   const conflicts = isValidMeeting(meeting) ? conflictingMeetings(customers, meeting) : [];
 
+  // The list is newer here than when "add a customer" was pressed.
+  const latest = useRef(customers);
+  latest.current = customers;
+  const pickCustomer = (id: string) => {
+    setErrors({});
+    setForm(f => {
+      const title = (of?: Customer) => of && tf('meetings.defaultTitle', language, { company: of.company });
+      const untouched = !f.title || f.title === title(latest.current.find(c => c.id === f.customerId));
+      return { ...f, customerId: id, title: (untouched && title(latest.current.find(c => c.id === id))) || f.title };
+    });
+  };
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customer) return setError(t('meetings.needCustomer', language));
-    if (!meeting.title) return setError(t('meetings.needTitle', language));
-    if (!isValidMeeting(meeting)) return setError(t('meetings.badTime', language));
+    const found = {
+      ...(customer ? {} : { customer: t('meetings.needCustomer', language) }),
+      ...(meeting.title ? {} : { title: t('meetings.needTitle', language) }),
+      ...(isValidMeeting(meeting) ? {} : { time: t('meetings.badTime', language) }),
+    };
+    setErrors(found);
+    if (!customer) return document.getElementById('meeting-customer')?.focus();
+    if (found.title) return document.getElementById('meeting-title')?.focus();
+    if (found.time) return document.getElementById(form.date ? 'meeting-end' : 'meeting-date')?.focus();
     onSave(customer.id, saved ? meeting : { ...meeting, id: generateId() });
   };
 
@@ -82,31 +108,31 @@ export const MeetingModal: React.FC<{
   return (
     <Modal size="md" isOpen onClose={onClose} confirmClose={form !== initial ? t('modal.discard', language) : undefined} title={t(saved ? 'meetings.edit' : 'meetings.schedule', language)}>
       <form onSubmit={submit} noValidate className="space-y-4">
-        <label className="block"><span className={label}>{t('meetings.customer', language)} *</span>
-          <select autoFocus={!form.customerId} value={form.customerId} className="input" onChange={e => {
-            const next = customers.find(c => c.id === e.target.value);
-            const untouched = !form.title || (customer && form.title === tf('meetings.defaultTitle', language, { company: customer.company }));
-            set({ customerId: e.target.value, ...(next && untouched ? { title: tf('meetings.defaultTitle', language, { company: next.company }) } : {}) });
-          }}>
-            <option value="" disabled>{t('meetings.pickCustomer', language)}</option>
-            {customers.map(c => <option key={c.id} value={c.id}>{c.name} · {c.company}</option>)}
-          </select>
-        </label>
-        <label className="block"><span className={label}>{t('meetings.title', language)} *</span>
-          <input value={form.title} onChange={e => set({ title: e.target.value })} className="input" />
-        </label>
+        <CustomerPicker id="meeting-customer" customers={customers} value={form.customerId} language={language} autoFocus={!form.customerId} error={errors.customer} onCreate={onCreateCustomer} onChange={pickCustomer} />
+        <div>
+          <label htmlFor="meeting-title" className={label}>{t('meetings.title', language)} *</label>
+          <input id="meeting-title" value={form.title} onChange={e => set({ title: e.target.value })} className="input" aria-invalid={!!errors.title} aria-describedby={errors.title ? 'meeting-title-error' : undefined} />
+          <FieldError id="meeting-title-error" message={errors.title} />
+        </div>
         <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-[1fr,9rem,9rem] gap-3">
           <label className="min-[380px]:col-span-2 sm:col-span-1"><span className={label}>{t('meetings.date', language)}</span>
-            <input type="date" value={form.date} onChange={e => set({ date: e.target.value })} className="input" /></label>
+            {/* A time nobody chose follows the day: later today, or 10:00 on another day. */}
+            <input id="meeting-date" type="date" value={form.date} className="input" onChange={e => {
+              const date = e.target.value;
+              const start = suggestedStart(date);
+              set({ date, ...(!saved && !timeChosen ? { start, end: addMinutes(start, 60) } : {}) });
+            }} /></label>
           <label><span className={label}>{t('meetings.start', language)}</span>
             {/* Moving the start keeps the length. */}
             <input type="time" value={form.start} className="input" onChange={e => {
               const start = e.target.value;
+              setTimeChosen(true);
               const [a, b] = [form.start, form.end].map(x => Number(x.slice(0, 2)) * 60 + Number(x.slice(3)));
               set({ start, ...(start && b > a ? { end: addMinutes(start, b - a) } : {}) });
             }} /></label>
           <label><span className={label}>{t('meetings.end', language)}</span>
-            <input type="time" value={form.end} onChange={e => set({ end: e.target.value })} className="input" /></label>
+            <input id="meeting-end" type="time" value={form.end} onChange={e => { setTimeChosen(true); set({ end: e.target.value }); }} className="input" aria-invalid={!!errors.time} aria-describedby={errors.time ? 'meeting-time-error' : undefined} /></label>
+          {errors.time && <div className="col-span-full -mt-2"><FieldError id="meeting-time-error" message={errors.time} /></div>}
         </div>
         {conflicts.length > 0 && (
           <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
@@ -121,7 +147,7 @@ export const MeetingModal: React.FC<{
         {saved && customer && (
           <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
             {isUrl && <a href={saved.location} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">{t('meetings.join', language)}</a>}
-            {!saved.logged && <button type="button" disabled={form !== initial} onClick={() => onLog(customer.id, saved)} className="btn btn-secondary btn-sm">{t('meetings.log', language)}</button>}
+            {!saved.logged && hasStarted(saved, today, time) && <button type="button" disabled={form !== initial} onClick={() => onLog(customer.id, saved)} className="btn btn-secondary btn-sm">{t('meetings.log', language)}</button>}
             <button type="button" onClick={loadBrief} disabled={brief?.loading} className="btn btn-secondary btn-sm">{t(brief?.loading ? 'generating' : 'meetings.brief', language)}</button>
             <a href={googleCalendarUrl(calendarEvent(customer, saved))} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm"><CalendarIcon className="w-4 h-4" />{t('calendar.google', language)}</a>
           </div>
@@ -131,8 +157,7 @@ export const MeetingModal: React.FC<{
             {brief.error ? <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">{brief.error}</p> : <MarkdownRenderer content={brief.text} />}
           </div>
         )}
-        {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
-        <div className="flex justify-end gap-2">
+        <div className="form-actions">
           {saved && <button type="button" onClick={() => onDelete(saved.id)} className="btn btn-ghost mr-auto hover:text-rose-600"><TrashIcon className="w-4 h-4" />{t('meetings.delete', language)}</button>}
           <button type="button" onClick={onClose} className="btn btn-secondary">{t('modal.cancel', language)}</button>
           <button type="submit" className="btn btn-primary">{t('meetings.save', language)}</button>
@@ -152,7 +177,7 @@ export const MeetingOutcomeModal: React.FC<{
 }> = ({ customer, meeting, language, onClose, onSave }) => {
   const [summary, setSummary] = useState('');
   const [next, setNext] = useState('');
-  const [due, setDue] = useState('');
+  const [due, setDue] = useState(() => addDays(todayISO(), 3));
   return (
     <Modal size="md" isOpen onClose={onClose} confirmClose={summary.trim() || next.trim() ? t('modal.discard', language) : undefined} title={`${t('meetings.log', language)} · ${customer.name}`}>
       <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (summary.trim()) onSave(summary.trim(), next.trim() ? { description: next.trim(), dueDate: due } : null); }}>
@@ -161,12 +186,11 @@ export const MeetingOutcomeModal: React.FC<{
           <textarea autoFocus rows={4} value={summary} onChange={e => setSummary(e.target.value)} className="input" /></label>
         <div className="grid sm:grid-cols-[1fr,11rem] gap-3">
           <label><span className="block text-xs font-medium text-text-secondary mb-1">{t('completeAction.next', language)}</span>
-            <input value={next} onChange={e => setNext(e.target.value)} className="input" placeholder={customer.nextAction?.description} /></label>
+            <input value={next} onChange={e => setNext(e.target.value)} className="input" /></label>
           <label><span className="block text-xs font-medium text-text-secondary mb-1">{t('modal.nextActionDueDate', language)}</span>
             <input type="date" value={due} onChange={e => setDue(e.target.value)} className="input" /></label>
         </div>
-        {customer.nextAction && <p className="text-xs text-text-secondary">{t('meetings.keepsNext', language)}</p>}
-        <div className="flex justify-end gap-2">
+        <div className="form-actions">
           <button type="button" onClick={onClose} className="btn btn-secondary">{t('modal.cancel', language)}</button>
           <button type="submit" disabled={!summary.trim()} className="btn btn-primary">{t('meetings.saveOutcome', language)}</button>
         </div>

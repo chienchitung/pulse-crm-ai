@@ -6,7 +6,7 @@ import { expiringProducts } from '../lib/products';
 import { DealAmount, useCurrency, useSecondAmount } from './Currency';
 import { convertMoney, formatMoney } from '../lib/currency';
 import React, { useMemo, useState } from 'react';
-import { Customer, NextAction, Meeting } from '../types';
+import { Customer, NextAction, Meeting, Product } from '../types';
 import { t, tf } from '../localization';
 import { ForecastHelp } from './ForecastHelp';
 import { buildWorkList, computeMetrics, TaskKind, WorkItem } from '../lib/insights';
@@ -16,6 +16,8 @@ import { StatusBadge } from './ui';
 import { formatDate } from '../lib/format';
 import { aiErrorMessage } from './Dialogs';
 import { CheckIcon } from './icons';
+import { todoKey, todosOf } from '../lib/todos';
+import { TodoDraft } from './TodoModal';
 
 type Language = 'en' | 'zh';
 
@@ -27,14 +29,15 @@ interface TodayViewProps {
   customers: Customer[];
   language: Language;
   onOpenCustomer: (id: string) => void;
-  onComplete: (id: string) => void;
-  onSnooze: (id: string, days: number) => void;
-  onSetNextAction: (id: string, action: NextAction) => void;
+  onComplete: (id: string, todo: string) => void;
+  onSnooze: (id: string, todo: string, days: number) => void;
+  onAddTodo: (id: string, todo: NextAction) => void;
+  onOpenTodo: (draft: TodoDraft) => void;
 }
 
 
 
-const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, customers, language, onOpenCustomer, onComplete, onSnooze, onSetNextAction }) => {
+const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, customers, language, onOpenCustomer, onComplete, onSnooze, onAddTodo, onOpenTodo }) => {
   const { today, time } = useNow();
   const meetingsToday = useMemo(() => upcomingMeetings(customers, today, time).filter(m => m.meeting.date === today), [customers, today, time]);
   const toLog = useMemo(() => meetingsToLog(customers, today, time), [customers, today, time]);
@@ -55,7 +58,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
 
   const loadHints = async () => {
     setLoadingHints(true);
-    const top = items.slice(0, 5).map(i => i.customer);
+    const top = [...new Set(items.map(i => i.customer))].slice(0, 5);
     try { await getProactiveSummaries(top, language, (id, text) => setHints(h => ({ ...h, [id]: text }))); }
     catch (e) { setHints(h => ({ ...h, [top[0].id]: aiErrorMessage(e, language) })); }
     setLoadingHints(false);
@@ -70,10 +73,10 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
     }
   };
 
-  const GROUPS: TaskKind[] = ['overdue', 'dueToday', 'stale', 'noNextAction', 'upcoming'];
+  const GROUPS: TaskKind[] = ['overdue', 'dueToday', 'stale', 'noNextAction', 'undated', 'upcoming'];
   const REASON_TONE: Record<TaskKind, string> = {
     overdue: 'text-rose-700 dark:text-rose-400', dueToday: 'marked', stale: 'text-text-primary',
-    noNextAction: 'text-text-secondary', upcoming: 'text-text-primary',
+    noNextAction: 'text-text-secondary', undated: 'text-text-secondary', upcoming: 'text-text-primary',
   };
 
   /** One line of the day: what to do first, for whom second. */
@@ -118,21 +121,24 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
     const isExpanded = expanded.has(kind);
     const visible = isExpanded ? group : group.slice(0, GROUP_LIMIT);
     return part(t(`todayView.${kind}`, language), group.length, visible.map(item => {
-      const c = item.customer;
-      const hint = hints[c.id] ?? getCachedProactiveSummary(c, language);
+      const { customer: c, todo } = item;
+      // A tip is about the customer, so it is shown once.
+      const hint = items.find(i => i.customer.id === c.id) === item && (hints[c.id] ?? getCachedProactiveSummary(c, language));
       const amount = c.dealValue ? <DealAmount customer={c} /> : null;
       return row({
-        key: c.id,
+        key: `${c.id}-${todo ? todoKey(todo) : ''}`,
         onOpen: () => onOpenCustomer(c.id),
-        done: c.nextAction && { label: `${t('todayView.complete', language)}: ${c.nextAction.description}`, run: () => onComplete(c.id) },
-        title: c.nextAction ? c.nextAction.description : c.name,
-        who: <>{c.nextAction ? person(c) : <span>{c.company}</span>}<StatusBadge status={c.status} language={language} />{amount && <span className="md:hidden tabular-nums">{formatMoney(c.dealValue!, c.dealCurrency || 'USD')}</span>}</>,
+        done: todo && { label: `${t('todayView.complete', language)}: ${todo.description}`, run: () => onComplete(c.id, todoKey(todo)) },
+        title: todo ? todo.description : c.name,
+        who: <>{todo ? person(c) : <span>{c.company}</span>}<StatusBadge status={c.status} language={language} />{amount && <span className="md:hidden tabular-nums">{formatMoney(c.dealValue!, c.dealCurrency || 'USD')}</span>}</>,
         note: hint && hint.replace(/\*\*/g, ''),
         amount,
-        when: <span className={REASON_TONE[item.kind]} title={c.nextAction?.dueDate && formatDate(c.nextAction.dueDate, language)}>{reason(item)}</span>,
-        actions: c.nextAction
-          ? <button onClick={() => onSnooze(c.id, 1)} className="btn btn-ghost btn-sm">{t('todayView.snooze', language)}</button>
-          : <button onClick={() => onSetNextAction(c.id, { description: tf('todayView.defaultAction', language, { name: c.name }), dueDate: addDays(today, 1) })} className="btn btn-secondary btn-sm mr-2">{t('todayView.setAction', language)}</button>,
+        when: <span className={REASON_TONE[item.kind]} title={todo?.dueDate ? formatDate(todo.dueDate, language) : undefined}>{reason(item)}</span>,
+        actions: todo
+          ? item.kind === 'undated'
+            ? <button onClick={() => onOpenTodo({ customerId: c.id, todo })} className="btn btn-ghost btn-sm">{t('todo.setDate', language)}</button>
+            : <button onClick={() => onSnooze(c.id, todoKey(todo), 1)} className="btn btn-ghost btn-sm">{t('todayView.snooze', language)}</button>
+          : <button onClick={() => onAddTodo(c.id, { description: tf('todayView.defaultAction', language, { name: c.name }), dueDate: addDays(today, 1) })} className="btn btn-secondary btn-sm mr-2">{t('todayView.setAction', language)}</button>,
       });
     }), kind === 'overdue' ? 'text-rose-700 dark:text-rose-400' : '', group.length > GROUP_LIMIT && (
       <button
@@ -156,15 +162,15 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
       : /^https?:\/\//i.test(m.location ?? '') && <a href={m.location} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm mr-2">{t('meetings.join', language)}</a>,
   })));
 
+  const renewal = (c: Customer, p: Product) => tf('products.renewAction', language, { name: c.name, product: p.name });
   const expirySection = expiring.length > 0 && part(t('products.expiring', language), expiring.length, expiring.map(({ customer: c, product: p }) => row({
     key: `${c.id}-${p.id}`,
     onOpen: () => onOpenCustomer(c.id),
     title: <>{p.name}{p.quantity !== undefined && ` × ${p.quantity}`}</>,
     who: <>{person(c)}<ExpiryText date={p.expiresOn!} language={language} /></>,
-    // Never replace a next action the user already planned.
-    actions: c.nextAction
+    actions: todosOf(c).some(a => a.description === renewal(c, p))
       ? <span className="text-[13px] text-text-secondary mr-2">{t('products.planned', language)}</span>
-      : <button onClick={() => onSetNextAction(c.id, { description: tf('products.renewAction', language, { name: c.name, product: p.name }), dueDate: today })} className="btn btn-secondary btn-sm mr-2">{t('products.renew', language)}</button>,
+      : <button onClick={() => onAddTodo(c.id, { description: renewal(c, p), dueDate: today })} className="btn btn-secondary btn-sm mr-2">{t('products.renew', language)}</button>,
   })));
 
   const figure = (label: string, value: string | number, tone = '', note?: string, box = '', help?: React.ReactNode) => (

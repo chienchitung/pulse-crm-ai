@@ -11,7 +11,7 @@ export interface CustomerRow {
   deal_value: number | null;
   deal_currency?: string;
   last_contact: string | null;
-  next_action: Customer['nextAction'] | null;
+  next_action: (Customer['nextAction'] & { others?: Customer['otherActions'] }) | null;
   products?: NonNullable<Customer['products']>;
   meetings?: NonNullable<Customer['meetings']>;
   key_contacts: NonNullable<Customer['keyContacts']>;
@@ -25,6 +25,12 @@ export interface CustomerRow {
   created_at?: string;
 }
 
+const readActions = (stored: CustomerRow['next_action']): Pick<Customer, 'nextAction' | 'otherActions'> => {
+  if (!stored) return { nextAction: undefined };
+  const { others, ...nextAction } = stored;
+  return { nextAction, ...(others?.length ? { otherActions: others } : {}) };
+};
+
 export const toRow = (c: Customer): CustomerRow => ({
   id: c.id,
   name: c.name,
@@ -34,7 +40,7 @@ export const toRow = (c: Customer): CustomerRow => ({
   deal_value: typeof c.dealValue === 'number' ? c.dealValue : null,
   deal_currency: c.dealCurrency || 'USD',
   last_contact: c.lastContact || null,
-  next_action: c.nextAction ?? null,
+  next_action: c.nextAction ? { ...c.nextAction, ...(c.otherActions?.length ? { others: c.otherActions } : {}) } : null,
   products: c.products ?? [],
   meetings: c.meetings ?? [],
   key_contacts: c.keyContacts ?? [],
@@ -57,7 +63,7 @@ export const fromRow = (r: CustomerRow): Customer => ({
   dealValue: r.deal_value === null || r.deal_value === undefined ? undefined : Number(r.deal_value),
   dealCurrency: r.deal_currency || 'USD',
   lastContact: r.last_contact ?? '',
-  nextAction: r.next_action ?? undefined,
+  ...readActions(r.next_action),
   products: r.products ?? [],
   meetings: r.meetings ?? [],
   keyContacts: r.key_contacts ?? [],

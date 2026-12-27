@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import { PasteIcon } from './icons';
 import { t, tf } from '../localization';
-import { readAmount } from '../lib/currency';
+import { defaultDealCurrency, readAmount } from '../lib/currency';
 import { Customer, CustomerStatus, InteractionType, NextAction } from '../types';
 import { AIError, extractCustomerFromText } from '../services/geminiService';
 import { ApiError } from '../lib/api';
@@ -71,10 +71,11 @@ export const CloseReasonModal: React.FC<{
 
 export const CompleteActionModal: React.FC<{
   customer: Customer | null;
+  todo?: NextAction;
   onClose: () => void;
   onComplete: (customerId: string, log: { type: InteractionType; summary: string } | null, next: NextAction | null) => void;
   language: Language;
-}> = ({ customer, onClose, onComplete, language }) => {
+}> = ({ customer, todo, onClose, onComplete, language }) => {
   const [logIt, setLogIt] = useState(true);
   const [type, setType] = useState<InteractionType>(InteractionType.NOTE);
   const [summary, setSummary] = useState('');
@@ -82,15 +83,15 @@ export const CompleteActionModal: React.FC<{
   const [nextDue, setNextDue] = useState('');
 
   useEffect(() => {
-    if (!customer) return;
+    if (!todo) return;
     setLogIt(true);
     setType(InteractionType.NOTE);
-    setSummary(customer.nextAction?.description ?? '');
+    setSummary(todo.description);
     setNextDesc('');
     setNextDue(addDays(todayISO(), 3));
-  }, [customer]);
+  }, [todo]);
 
-  if (!customer) return null;
+  if (!customer || !todo) return null;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,7 +194,7 @@ export const SmartCaptureModal: React.FC<{
     setError(null);
     try {
       const r = await extractCustomerFromText(text, language);
-      const amount = readAmount(r.dealValue, r.dealCurrency);
+      const amount = readAmount(r.dealValue, r.dealCurrency, defaultDealCurrency(language));
       onExtracted({
         name: r.name, company: r.company, email: r.email, phone: r.phone, jobTitle: r.jobTitle, address: r.address, taxId: r.taxId,
         dealValue: amount.value, dealCurrency: amount.currency,

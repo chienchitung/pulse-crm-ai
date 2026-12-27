@@ -9,8 +9,12 @@ test('schedules a meeting from the calendar, warns about an overlap, and deletes
   await page.getByRole('region', { name: '選取的日期' }).getByRole('button', { name: '安排會議' }).click();
   const form = page.getByRole('dialog');
   await form.getByRole('button', { name: '儲存' }).click();
-  await expect(form.getByRole('alert')).toHaveText('請選擇客戶。');
-  await form.getByLabel('客戶').selectOption('a');
+  await expect(form.getByText('請選擇客戶。')).toBeVisible();
+  await expect(form.getByText('請填寫標題。')).toBeVisible();
+  const customerField = form.getByRole('combobox', { name: '客戶' });
+  await expect(customerField).toBeFocused();
+  await customerField.fill('company a');
+  await customerField.press('Enter');
   await expect(form.getByLabel('標題')).toHaveValue('與 Company a 的會議');
   await expect(form.getByRole('status')).toContainText('10:30–11:30 Busy');
   await form.getByLabel('開始').fill('14:00');

@@ -2,6 +2,7 @@ import { CURRENCIES, normalizeCurrency } from './currency';
 import { todayISO } from './dates';
 import { generateId } from './ids';
 import { productsLabel } from './products';
+import { todosOf } from './todos';
 import { Customer, CustomerStatus, InteractionType } from '../types';
 
 // Local persistence. Every read/write is guarded because storage can be
@@ -102,6 +103,7 @@ const isCustomer = (c: any): c is Customer =>
   (c.dealValue === undefined || (Number.isFinite(c.dealValue) && c.dealValue >= 0)) &&
   (c.products === undefined || Array.isArray(c.products)) &&
   (c.meetings === undefined || Array.isArray(c.meetings)) &&
+  (c.otherActions === undefined || (Array.isArray(c.otherActions) && c.otherActions.every((a: any) => typeof a?.id === 'string' && typeof a.description === 'string'))) &&
   [c.phone, c.jobTitle, c.taxId, c.address].every(v => v === undefined || typeof v === 'string') &&
   [c.registry, c.card].every(v => v === undefined || (v !== null && typeof v === 'object')) &&
   typeof c.id === 'string' && typeof c.name === 'string' && typeof c.company === 'string' &&
@@ -158,7 +160,8 @@ export const exportCSV = (customers: Customer[]) => {
   const header = ['Name', 'Company', 'Email', 'Status', 'Deal Value', 'Currency', 'Last Contact', 'Next Action', 'Due Date', 'Products', 'Key Contacts', 'Pain Points', 'Competitors', 'Closed Reason', 'Interactions', 'Phone', 'Job Title', 'Tax ID', 'Address', 'Tier'];
   const rows = customers.map(c => [
     c.name, c.company, c.email, c.status, c.dealValue ?? '', c.dealCurrency || 'USD', c.lastContact,
-    c.nextAction?.description ?? '', c.nextAction?.dueDate ?? '',
+    // One column for all to-dos: the soonest has its date in the next column, the others carry theirs along.
+    todosOf(c).map((a, i) => `${a.description}${i && a.dueDate ? ` (${a.dueDate})` : ''}`).join('; '), c.nextAction?.dueDate ?? '',
     (c.products ?? []).map(p => `${productsLabel([p])}${p.expiresOn ? ` (${p.expiresOn})` : ''}`).join('; '),
     (c.keyContacts ?? []).map(k => `${k.name} (${k.title})`).join('; '),
     (c.customerPainPoints ?? []).join('; '), (c.competitors ?? []).join('; '),

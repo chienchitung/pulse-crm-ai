@@ -61,6 +61,7 @@ export interface Meeting {
 
 // Interface for the next actionable step.
 export interface NextAction {
+    id?: string; // Missing on the first one saved by an older version
     description: string;
     dueDate: string; // Stored as 'YYYY-MM-DD'
 }
@@ -91,7 +92,8 @@ export interface Customer {
   customerPainPoints?: string[];
   competitors?: string[];
   // Proactive Task Management
-  nextAction?: NextAction;
+  nextAction?: NextAction; // The soonest to-do; read and change them with lib/todos
+  otherActions?: NextAction[]; // The to-dos after it
   closedReason?: string; // For Closed-Lost/Won analysis
   createdAt?: string; // 'YYYY-MM-DD'
   statusHistory?: StatusChange[]; // Oldest first; used for stage-duration analytics

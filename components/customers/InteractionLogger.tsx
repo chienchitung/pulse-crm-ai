@@ -4,6 +4,8 @@ import { t, tf, translateInteractionType } from '../../localization';
 import { organizeMeetingNotes, OrganizedNotes } from '../../services/geminiService';
 import { todayISO, addDays } from '../../lib/dates';
 import { isOpen } from '../../lib/insights';
+import { todosOf } from '../../lib/todos';
+import { friendlyDate } from '../../lib/format';
 import { joinSpeech, useDictation } from '../../hooks/useDictation';
 import { aiErrorMessage } from '../Dialogs';
 import { SpeechWave } from '../SpeechWave';
@@ -13,9 +15,9 @@ export const InteractionLogger: React.FC<{
     customer: Customer; 
     onAddInteraction: (customerId: string, interaction: Omit<Interaction, 'id'>) => void;
     onUpdateCustomer: (customerId: string, updatedData: Partial<Omit<Customer, 'id'>>) => void;
-    onSetNextAction: (customerId: string, action: NextAction | undefined) => void;
+    onAddTodo: (customerId: string, todo: NextAction) => void;
     language: 'en' | 'zh'; 
-}> = ({ customer, onAddInteraction, onUpdateCustomer, onSetNextAction, language }) => {
+}> = ({ customer, onAddInteraction, onUpdateCustomer, onAddTodo, language }) => {
   const [summary, setSummary] = useState('');
   const [type, setType] = useState<InteractionType>(InteractionType.NOTE);
   const [organizing, setOrganizing] = useState(false);
@@ -54,13 +56,14 @@ export const InteractionLogger: React.FC<{
     onAddInteraction(customer.id, { type: interactionType, summary: text, date: todayISO() });
     if (promptNext && isOpen(customer)) {
       setLogged(text);
-      setNextDesc(customer.nextAction?.description || tf('todayView.defaultAction', language, { name: customer.name }));
+      setNextDesc(tf('todayView.defaultAction', language, { name: customer.name }));
       setAskNext(true);
     }
   };
 
+  const waiting = todosOf(customer);
   const setFollowUp = (days: number) => {
-    onSetNextAction(customer.id, { description: nextDesc.trim() || tf('todayView.defaultAction', language, { name: customer.name }), dueDate: addDays(todayISO(), days) });
+    onAddTodo(customer.id, { description: nextDesc.trim() || tf('todayView.defaultAction', language, { name: customer.name }), dueDate: addDays(todayISO(), days) });
     setAskNext(false);
   };
 
@@ -96,7 +99,7 @@ export const InteractionLogger: React.FC<{
     if (!aiResult) return;
     log(aiResult.summary, aiResult.type, !aiResult.nextActionDescription);
     if (aiResult.nextActionDescription) {
-      onSetNextAction(customer.id, { description: aiResult.nextActionDescription, dueDate: aiResult.nextActionDueDate || addDays(todayISO(), 3) });
+      onAddTodo(customer.id, { description: aiResult.nextActionDescription, dueDate: aiResult.nextActionDueDate || addDays(todayISO(), 3) });
     }
     const pains = (aiResult.newPainPoints ?? []).filter(p => !(customer.customerPainPoints ?? []).includes(p));
     const comps = (aiResult.newCompetitors ?? []).filter(c => !(customer.competitors ?? []).includes(c));
@@ -135,6 +138,7 @@ export const InteractionLogger: React.FC<{
           onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setAskNext(false); } }}>
           <p className="text-sm font-medium flex items-center gap-1.5"><CheckIcon className="w-4 h-4 text-primary" />{t('followUp.title', language)}</p>
           <p className="text-[13px] text-text-secondary line-clamp-2 break-words">{logged}</p>
+          {waiting.length > 0 && <p className="text-[13px] text-text-secondary break-words">{tf('followUp.already', language, { list: waiting.map(a => `${a.description}${a.dueDate ? `（${friendlyDate(a.dueDate, language)}）` : ''}`).join('、') })}</p>}
           <input value={nextDesc} onChange={e => setNextDesc(e.target.value)} aria-label={t('nextAction', language)} className="input" />
           <div className="flex flex-wrap gap-1.5">
             {([[1, 'followUp.tomorrow'], [3, 'followUp.in3'], [7, 'followUp.nextWeek'], [14, 'followUp.in2w']] as const).map(([days, key]) => (

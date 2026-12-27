@@ -19,7 +19,10 @@ import { usePageAddress } from '../hooks/usePageAddress';
 import { CustomerSearch } from './CustomerSearch';
 import type { OpenRecord } from './customers/CustomerDetails';
 import { Sidebar } from './Shell';
-import { ViewListIcon, ViewGridIcon, PlusIcon, SearchIcon, DocumentIcon, CalendarIcon } from './icons';
+import { ViewListIcon, ViewGridIcon, PlusIcon, SearchIcon, DocumentIcon, CalendarIcon, CheckIcon } from './icons';
+import { TodoDraft, TodoModal } from './TodoModal';
+import { snoozedTo, todoKey, todosOf } from '../lib/todos';
+import { friendlyDate } from '../lib/format';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useDueReminders } from '../hooks/useDueReminders';
 import { DriveActions, DriveBanner, useDriveActions } from './DriveAccount';
@@ -130,7 +133,11 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   const [outcomeFor, setOutcomeFor] = useState<{ customerId: string; meeting: Meeting } | null>(null);
   const openOutcome = useCallback((customerId: string, meeting: Meeting) => { setMeetingDraft(null); setOutcomeFor({ customerId, meeting }); }, []);
   const [closePrompt, setClosePrompt] = useState<{ id: string; status: CustomerStatus } | null>(null);
-  const [completeId, setCompleteId] = useState<string | null>(null);
+  const [todoDraft, setTodoDraft] = useState<TodoDraft | null>(null);
+  const [completing, setCompleting] = useState<{ customerId: string; key: string } | null>(null);
+  const openComplete = useCallback((customerId: string, key: string) => { setTodoDraft(null); setCompleting({ customerId, key }); }, []);
+  /** Set while a customer is added from within another form, which then goes on with that customer. */
+  const customerFor = useRef<((id: string) => void) | null>(null);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isImportCsvOpen, setIsImportCsvOpen] = useState(false);
@@ -178,7 +185,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
 
   const {
     updateCustomer, handleAddInteraction, handleUpdateInteraction, handleDeleteInteraction, handleUpdateCustomer,
-    handleSetNextAction, handleSnooze, completeAction, handleDeleteCustomers, handleBulkUpdate, handleMoveCustomer, changeWithUndo,
+    handleAddTodo, handleUpdateTodo, handleDeleteTodo, handleSnooze, completeTodo, handleDeleteCustomers, handleBulkUpdate, handleMoveCustomer, changeWithUndo,
     handleSaveMeeting, handleDeleteMeeting, handleLogMeeting,
   } = useCustomerActions(customers, setCustomers, language, setClosePrompt, trashFiles);
 
@@ -194,8 +201,16 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     setCardPhoto(null);
     setSettingsSection(null);
     pendingInteraction.current = undefined;
+    customerFor.current = null;
     setIsCustomerModalOpen(true);
   }, []);
+
+  /** Opens the customer form over the one that asked for a customer who is not there yet. */
+  const createCustomerFor = useCallback((name: string, chosen: (id: string) => void) => {
+    openAddModal();
+    setPrefill({ name });
+    customerFor.current = chosen;
+  }, [openAddModal]);
 
   const openEditModal = useCallback((customer: Customer) => {
     setCustomerToEdit(customer);
@@ -205,6 +220,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   }, []);
 
   const closeCustomerModal = () => {
+    customerFor.current = null;
     setIsCustomerModalOpen(false);
     setCustomerToEdit(null);
     setPrefill(null);
@@ -258,8 +274,11 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
       };
       pendingInteraction.current = undefined;
       setCustomers(prev => [newCustomer, ...prev]);
-      setSelectedCustomerId(newCustomer.id);
-      updatePrefs({ mainView: 'management' });
+      if (customerFor.current) customerFor.current(newCustomer.id);
+      else {
+        setSelectedCustomerId(newCustomer.id);
+        updatePrefs({ mainView: 'management' });
+      }
       if (cardPhoto && drive.account) void keepCard(newCustomer.id, `${newCustomer.name} ${newCustomer.company}`, cardPhoto);
       if (log?.document) void keepDocument(newCustomer.id, logId, log.document);
     }
@@ -328,7 +347,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     { label: t('data.importJson', language), onClick: () => fileInput.current?.click() },
   ];
 
-  const anyModalOpen = isCustomerModalOpen || isCaptureOpen || isScanOpen || docAgentFor !== undefined || !!meetingDraft || !!outcomeFor || !!closePrompt || !!completeId || isShortcutsOpen || isSearchOpen || isImportCsvOpen;
+  const anyModalOpen = isCustomerModalOpen || isCaptureOpen || isScanOpen || docAgentFor !== undefined || !!meetingDraft || !!outcomeFor || !!closePrompt || !!completing || !!todoDraft || isShortcutsOpen || isSearchOpen || isImportCsvOpen;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -360,6 +379,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     setSettingsSection('ai');
   }), []);
 
+  const completeCustomer = completing ? customers.find(c => c.id === completing.customerId) : undefined;
   const outcomeCustomer = outcomeFor ? customers.find(c => c.id === outcomeFor.customerId) : undefined;
   const closeTarget = closePrompt ? customers.find(c => c.id === closePrompt.id) ?? null : null;
 
@@ -465,6 +485,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
           <AddMenu language={language} actions={[
             { label: t('shell.newCustomer', language), icon: <PlusIcon className="w-4 h-4" />, run: openAddModal },
             { label: t('meetings.schedule', language), icon: <CalendarIcon className="w-4 h-4" />, run: () => setMeetingDraft({}) },
+            { label: t('todo.add', language), icon: <CheckIcon className="w-4 h-4" />, run: () => setTodoDraft({}) },
             { label: t('docAgent.button', language), icon: <DocumentIcon className="w-4 h-4" />, run: () => setDocAgentFor(null) },
           ]} />
           <span className="md:hidden"><SettingsMenu {...settingsProps} /></span>
@@ -500,9 +521,10 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
                 customers={customers}
                 language={language}
                 onOpenCustomer={openCustomer}
-                onComplete={id => setCompleteId(id)}
+                onComplete={openComplete}
                 onSnooze={handleSnooze}
-                onSetNextAction={handleSetNextAction}
+                onAddTodo={handleAddTodo}
+                onOpenTodo={setTodoDraft}
                 onOpenMeeting={setMeetingDraft}
                 onLogMeeting={openOutcome}
               />
@@ -530,14 +552,15 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
                 onOpenAIAssistant={() => setAiOpen(true)}
                 onCloseAIAssistant={() => setAiOpen(false)}
                 onMoveCustomer={handleMoveCustomer}
-                onSetNextAction={handleSetNextAction}
+                onAddTodo={handleAddTodo}
                 onSnooze={handleSnooze}
-                onCompleteAction={id => setCompleteId(id)}
+                onCompleteTodo={openComplete}
+                onOpenTodo={setTodoDraft}
                 onDeleteCustomers={handleDeleteCustomers}
                 onBulkUpdate={handleBulkUpdate}
               />
             )}
-            {mainView === 'calendar' && <CalendarPage customers={customers} language={language} onOpenCustomer={openCustomer} onOpenMeeting={setMeetingDraft} />}
+            {mainView === 'calendar' && <CalendarPage customers={customers} language={language} onOpenCustomer={openCustomer} onOpenMeeting={setMeetingDraft} onOpenTodo={setTodoDraft} />}
             {mainView === 'dashboard' && <AnalyticsDashboard customers={customers} language={language} />}
             </>)}
             </Suspense></ErrorBoundary>
@@ -584,7 +607,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         onScanCard={aiFilled ? undefined : () => setIsScanOpen(true)}
         onPasteText={aiFilled ? undefined : () => setIsCaptureOpen(true)}
         existing={customers}
-        onOpenExisting={id => { closeCustomerModal(); openCustomer(id); }}
+        onOpenExisting={id => { const chosen = customerFor.current; closeCustomerModal(); if (chosen) chosen(id); else openCustomer(id); }}
         language={language}
       />
       {isScanOpen && <CardScanModal onClose={() => setIsScanOpen(false)} onScanned={(data, photo) => handleExtracted(data, undefined, photo)} savesPhoto={!!drive.account} language={language} />}
@@ -596,6 +619,24 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
           onSave={(id, meeting) => { handleSaveMeeting(id, meeting); setMeetingDraft(null); }}
           onDelete={id => { handleDeleteMeeting(id); setMeetingDraft(null); }}
           onLog={openOutcome}
+          onCreateCustomer={createCustomerFor}
+        />
+      )}
+      {todoDraft && (
+        <TodoModal
+          draft={todoDraft} customers={customers} language={language}
+          onClose={() => setTodoDraft(null)}
+          onAdd={(id, todo) => { handleAddTodo(id, todo); setTodoDraft(null); }}
+          onUpdate={(id, key, patch) => { handleUpdateTodo(id, key, patch); setTodoDraft(null); }}
+          onComplete={openComplete}
+          onSnooze={(id, key, days) => {
+            handleSnooze(id, key, days);
+            toast(tf('todo.snoozed', language, { date: friendlyDate(snoozedTo(todoDraft.todo?.dueDate, days), language) }));
+            setTodoDraft(null);
+          }}
+          onDelete={(id, key) => { handleDeleteTodo(id, key); setTodoDraft(null); }}
+          onOpenCustomer={mainView === 'management' && selectedCustomerId === todoDraft.customerId ? undefined : id => { setTodoDraft(null); openCustomer(id); }}
+          onCreateCustomer={createCustomerFor}
         />
       )}
       {outcomeCustomer && outcomeFor && (
@@ -631,11 +672,11 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         language={language}
         onSkip={() => setClosePrompt(null)}
         onSave={reason => {
-          if (closePrompt) updateCustomer(closePrompt.id, c => ({ ...c, closedReason: reason, nextAction: undefined }));
+          if (closePrompt) updateCustomer(closePrompt.id, c => ({ ...c, closedReason: reason }));
           setClosePrompt(null);
         }}
       />
-      <CompleteActionModal customer={completeId ? customers.find(c => c.id === completeId) ?? null : null} onClose={() => setCompleteId(null)} onComplete={(id, log, next) => { completeAction(id, log, next); setCompleteId(null); }} language={language} />
+      <CompleteActionModal customer={completeCustomer ?? null} todo={completeCustomer && todosOf(completeCustomer).find(a => todoKey(a) === completing?.key)} onClose={() => setCompleting(null)} onComplete={(id, log, next) => { if (completing) completeTodo(id, completing.key, log, next); setCompleting(null); }} language={language} />
       <ShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} language={language} />
     </div>
   );

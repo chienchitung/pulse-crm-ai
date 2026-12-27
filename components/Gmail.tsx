@@ -26,8 +26,8 @@ export const GmailPanel: React.FC<{
   customer: Customer;
   language: Language;
   onAddInteraction: (customerId: string, interaction: Omit<Interaction, 'id'>) => void;
-  onSetNextAction: (customerId: string, action: NextAction) => void;
-}> = ({ customer, language, onAddInteraction, onSetNextAction }) => {
+  onAddTodo: (customerId: string, todo: NextAction) => void;
+}> = ({ customer, language, onAddInteraction, onAddTodo }) => {
   const gmail = useGmail();
   const toast = useToast();
   const [messages, setMessages] = useState<GmailMessage[] | null>(null);
@@ -78,7 +78,7 @@ export const GmailPanel: React.FC<{
         const action = { description: r.nextActionDescription, dueDate: r.nextActionDueDate || todayISO() };
         toast(`${t('gmail.loggedToast', language)} ${t('ai.nextStepTitle', language)}: ${action.description}`, {
           actionLabel: t('ai.setNext', language),
-          onAction: () => onSetNextAction(customer.id, action),
+          onAction: () => onAddTodo(customer.id, action),
         });
       } else {
         toast(t('gmail.loggedToast', language));
