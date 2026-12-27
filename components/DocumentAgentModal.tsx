@@ -8,6 +8,8 @@ import { ChangeKey, DocumentAnalysis, hasCounterparty, applyDocument, documentLo
 import { readAmount } from '../lib/currency';
 import { analyzeDocument } from '../services/geminiService';
 import { aiErrorMessage } from './Dialogs';
+import { AiUsageHint, resetText } from './AiUsage';
+import { readAiKey } from '../lib/aiKey';
 import { todayISO } from '../lib/dates';
 import { CheckIcon } from './icons';
 
@@ -16,11 +18,13 @@ type Step = 'pick' | 'reading' | 'analyzing' | 'review';
 const NEW = '__new__';
 
 const DOC_ERRORS = ['compdf_not_configured', 'compdf_unauthorized', 'compdf_unreadable', 'compdf_failed', 'compdf_timeout', 'unsupported_document', 'payload_too_large'];
-const SHARED_ERRORS = ['quota_exceeded', 'unauthorized', 'network', 'rate_limited', 'server_misconfigured', 'access_code_required', 'access_code_invalid'];
+const SHARED_ERRORS = ['quota_exceeded', 'site_quota_exceeded', 'google_sign_in_required', 'google_error', 'unauthorized', 'network', 'rate_limited', 'server_misconfigured', 'access_code_required', 'access_code_invalid'];
 
 /** During the reading step an unknown server error (e.g. a gateway timeout) is a ComPDF problem, not an AI one. */
 const errorText = (e: unknown, language: Language, reading: boolean) => {
   if (e instanceof ApiError && DOC_ERRORS.includes(e.code)) return t(`docAgent.errors.${e.code}`, language);
+  // Reading the file always uses this site's quota, also with the user's own Gemini key.
+  if (reading && readAiKey() && e instanceof ApiError && /quota_exceeded$/.test(e.code)) return tf('docAgent.errors.quota', language, { reset: resetText(language) });
   if (reading && !(e instanceof ApiError && SHARED_ERRORS.includes(e.code))) return t('docAgent.errors.compdf_failed', language);
   return aiErrorMessage(e, language);
 };
@@ -132,6 +136,7 @@ export const DocumentAgentModal: React.FC<{
               <input ref={inputRef} type="file" accept={ACCEPTED_DOCUMENTS} className="hidden" tabIndex={-1} aria-hidden="true"
                 onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(f); }} />
             </div>
+            <AiUsageHint language={language} />
           </>
         )}
 

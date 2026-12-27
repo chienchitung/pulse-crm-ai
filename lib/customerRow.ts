@@ -20,6 +20,8 @@ export interface CustomerRow {
   closed_reason: string | null;
   status_history: NonNullable<Customer['statusHistory']>;
   interactions: Customer['interactions'];
+  /** Fields without a column of their own. */
+  details?: Pick<Customer, 'phone' | 'jobTitle' | 'taxId' | 'address' | 'registry' | 'card'>;
   created_at?: string;
 }
 
@@ -41,10 +43,12 @@ export const toRow = (c: Customer): CustomerRow => ({
   closed_reason: c.closedReason ?? null,
   status_history: c.statusHistory ?? [],
   interactions: c.interactions,
+  details: { phone: c.phone, jobTitle: c.jobTitle, taxId: c.taxId, address: c.address, registry: c.registry, card: c.card },
   ...(c.createdAt ? { created_at: c.createdAt } : {}),
 });
 
 export const fromRow = (r: CustomerRow): Customer => ({
+  ...r.details,
   id: r.id,
   name: r.name,
   company: r.company,

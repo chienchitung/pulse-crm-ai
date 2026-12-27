@@ -1,15 +1,18 @@
 import { GoogleGenAI } from '@google/genai';
-import { Handler, HttpError, readJson, route, sendJson, queryParams } from './http.js';
+import { Handler, HttpError, Req, Res, readJson, route, sendJson, queryParams } from './http.js';
 import { ServerConfig, configFromEnv } from './config.js';
 import { ACCESS_CODE_USER, ANONYMOUS_USER, LOCAL_USER, createAdmin, requireUser } from './supabase.js';
 import { MAX_DOCUMENT_BYTES, DOCUMENT_TYPES, checkComPDFTask, signTask, startComPDFTask, verifyTask } from './compdf.js';
 import { GMAIL_SCOPES, getMessageText, getProfileEmail, listMessagesWith, listRecentInbox, refreshAccessToken, revokeToken, sendEmail } from './google.js';
 import { createGoogleSession } from './googleSession.js';
+import { createUsage } from './usage.js';
+import { findCompanies } from './companies.js';
 
 // All API routes, shared by Vercel functions (api/) and the Vite dev server.
 
 interface AIRequestBody {
-  contents: { role: 'user' | 'model'; text: string }[];
+  /** One picture at most, as base64: a business card. */
+  contents: { role: 'user' | 'model'; text: string; image?: { mimeType: string; data: string } }[];
   systemInstruction?: string;
   responseSchema?: unknown;
   stream?: boolean;
@@ -17,6 +20,8 @@ interface AIRequestBody {
 
 const MODEL = 'gemini-3.8-flash';
 const MAX_RETRIES = 3;
+const MAX_AI_BODY_BYTES = 2_500_000;
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -39,36 +44,40 @@ export const createRoutes = (config: ServerConfig, fetchImpl: typeof fetch = fet
   const ai = config.geminiApiKey ? new GoogleGenAI({ apiKey: config.geminiApiKey }) : null;
   const admin = createAdmin(config, fetchImpl);
 
-  // Access-code and open (anonymous) modes have no database, so their shared daily limit is counted
-  // per server instance. It is a rough cap (each warm instance counts separately), enough to stop a
-  // leaked code or a stranger from running up a bill.
-  const accessUsage = { day: '', count: 0 };
-  /** Counts one AI or document call against the user's daily limit; false when the limit is reached. */
-  const consumeQuota = async (userId: string) => {
-    if (userId === LOCAL_USER) return true;
-    if (userId === ACCESS_CODE_USER || userId === ANONYMOUS_USER) {
-      const day = new Date().toISOString().slice(0, 10);
-      if (accessUsage.day !== day) { accessUsage.day = day; accessUsage.count = 0; }
-      return ++accessUsage.count <= config.aiDailyLimit;
+  const usage = createUsage(config.aiUserDailyLimit, config.aiDailyLimit);
+  const isGoogleUser = (userId: string) => userId.startsWith('google:');
+  /** Counts one AI or document call against today's limits, or refuses it. */
+  const takeQuota = async (req: Req, res: Res, userId: string) => {
+    if (userId === LOCAL_USER) return;
+    if (isGoogleUser(userId)) {
+      const reached = usage.take(req, res, userId);
+      if (reached) throw new HttpError(429, reached);
+      return;
     }
-    return !admin.enabled || admin.consumeAiQuota(userId, config.aiDailyLimit);
+    const allowed = userId === ACCESS_CODE_USER || userId === ANONYMOUS_USER
+      ? usage.takeShared()
+      : !admin.enabled || await admin.consumeAiQuota(userId, config.aiDailyLimit);
+    if (!allowed) throw new HttpError(429, 'quota_exceeded');
   };
+  const giveBack = (res: Res, userId: string) => { if (isGoogleUser(userId) && !res.headersSent) usage.giveBack(res, userId); };
 
   const aiHandler: Handler = async (req, res) => {
     const userId = await requireUser(req, config, fetchImpl);
     if (!ai) throw new HttpError(500, 'missing_api_key');
 
-    const body = await readJson<AIRequestBody>(req);
+    const body = await readJson<AIRequestBody>(req, MAX_AI_BODY_BYTES);
     if (!Array.isArray(body?.contents) || body.contents.length === 0 || body.contents.length > 60) {
       throw new HttpError(400, 'bad_request');
     }
-    if (!(await consumeQuota(userId))) {
-      throw new HttpError(429, 'quota_exceeded');
+    const images = body.contents.flatMap(c => c.image ?? []);
+    if (images.length > 1 || images.some(i => !IMAGE_TYPES.includes(i.mimeType) || typeof i.data !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(i.data))) {
+      throw new HttpError(400, 'bad_request');
     }
+    await takeQuota(req, res, userId);
 
     const request = {
       model: MODEL,
-      contents: body.contents.map(c => ({ role: c.role === 'model' ? 'model' : 'user', parts: [{ text: String(c.text).slice(0, 20000) }] })),
+      contents: body.contents.map(c => ({ role: c.role === 'model' ? 'model' : 'user', parts: [...(c.image ? [{ inlineData: { mimeType: c.image.mimeType, data: c.image.data } }] : []), { text: String(c.text).slice(0, 20000) }] })),
       config: {
         ...(body.systemInstruction ? { systemInstruction: String(body.systemInstruction).slice(0, 30000) } : {}),
         ...(body.responseSchema ? { responseMimeType: 'application/json', responseSchema: body.responseSchema as any } : {}),
@@ -96,7 +105,8 @@ export const createRoutes = (config: ServerConfig, fetchImpl: typeof fetch = fet
           backoff = backoff * 2 + Math.random() * 1000;
           continue;
         }
-        console.error('[ai] Gemini call failed:', error);
+        console.error('[ai] Gemini call failed:', geminiReason(error));
+        giveBack(res, userId);
         if (isKeyProblem(error)) throw new HttpError(502, 'ai_key_invalid', geminiReason(error));
         throw new HttpError(isRateLimit(error) ? 429 : 502, isRateLimit(error) ? 'rate_limited' : 'upstream_error', geminiReason(error));
       }
@@ -197,10 +207,8 @@ export const createRoutes = (config: ServerConfig, fetchImpl: typeof fetch = fet
       const bytes = Buffer.from(dataBase64, 'base64');
       if (bytes.length === 0) throw new HttpError(400, 'bad_request');
       if (bytes.length > MAX_DOCUMENT_BYTES) throw new HttpError(413, 'payload_too_large');
-      if (!(await consumeQuota(userId))) {
-        throw new HttpError(429, 'quota_exceeded');
-      }
-      const taskId = await startComPDFTask(config, { fileName, contentType, bytes }, fetchImpl);
+      await takeQuota(req, res, userId);
+      const taskId = await startComPDFTask(config, { fileName, contentType, bytes }, fetchImpl).catch(e => { giveBack(res, userId); throw e; });
       sendJson(res, 200, { task: signTask(config, userId, taskId) });
     },
     GET: async (req, res) => {
@@ -212,8 +220,22 @@ export const createRoutes = (config: ServerConfig, fetchImpl: typeof fetch = fet
     },
   });
 
+  const company = route({
+    GET: async (req, res) => {
+      await requireUser(req, config, fetchImpl);
+      sendJson(res, 200, { companies: await findCompanies(queryParams(req).get('q') ?? '', fetchImpl) });
+    },
+  });
+
+  /** How much of today's free AI use is left. Only counted per user when they sign in with Google. */
+  const aiUsage: Handler = async (req, res) => {
+    const userId = await requireUser(req, config, fetchImpl);
+    sendJson(res, 200, { usage: isGoogleUser(userId) ? usage.read(req, userId) : null });
+  };
+
   return {
-    '/api/ai': route({ POST: aiHandler }),
+    '/api/ai': route({ POST: aiHandler, GET: aiUsage }),
+    '/api/company': company,
     '/api/documents/parse': documentParse,
     '/api/google/session': createGoogleSession(config, fetchImpl),
     '/api/google/connect': googleConnect,

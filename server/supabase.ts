@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'crypto';
 import { HttpError, Req, bearerToken } from './http.js';
 import { ServerConfig } from './config.js';
+import { requireGoogleUser } from './googleUser.js';
 
 // Minimal Supabase REST access for the server: verifying user tokens and
 // reading/writing server-only tables with the service role key.
@@ -8,7 +9,7 @@ import { ServerConfig } from './config.js';
 export const LOCAL_USER = 'local';
 /** Everyone who unlocked the API with APP_ACCESS_CODE shares this identity (and its daily limit). */
 export const ACCESS_CODE_USER = 'access-code';
-/** Visitors of a deployment with neither Supabase nor an access code: open, but under a shared daily cap. */
+/** Visitors of a deployment without any sign-in or access code: open, but under a shared daily cap. */
 export const ANONYMOUS_USER = 'anonymous';
 
 const sameText = (a: string, b: string) => {
@@ -22,16 +23,15 @@ const userCache = new Map<string, { id: string; expires: number }>();
 export const requireUser = async (req: Req, config: ServerConfig, fetchImpl: typeof fetch = fetch): Promise<string> => {
   if (!config.supabaseUrl || !config.supabaseAnonKey) {
     if (config.allowLocalMode) return LOCAL_USER;
-    // Without Supabase there is no login. Set APP_ACCESS_CODE to keep strangers from spending the
-    // Gemini and ComPDF keys behind this public URL; without it the API is open to anyone, limited
-    // only by the shared daily cap (AI_DAILY_LIMIT).
+    // APP_ACCESS_CODE or Google sign-in keeps strangers from spending the Gemini and ComPDF keys
+    // behind this public URL. With neither, the API is open, limited only by AI_DAILY_LIMIT.
     if (config.appAccessCode) {
       const given = String(req.headers['x-access-code'] ?? '').trim();
       if (!given) throw new HttpError(401, 'access_code_required');
       if (!sameText(given, config.appAccessCode)) throw new HttpError(401, 'access_code_invalid');
       return ACCESS_CODE_USER;
     }
-    return ANONYMOUS_USER;
+    return config.googleClientId ? requireGoogleUser(req, config.googleClientId, fetchImpl) : ANONYMOUS_USER;
   }
   const token = bearerToken(req);
   if (!token) throw new HttpError(401, 'unauthorized');

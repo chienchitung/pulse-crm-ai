@@ -13,7 +13,7 @@ vi.mock('../lib/api', () => ({
 const { WRITING_RULES, ANALYSIS_PROMPT, salesSystemInstruction, draftFollowUpEmail, analyzeClosedDeals, analyzeDocument } = await import('../services/geminiService');
 
 const customer: Customer = {
-  id: '1', name: 'Eleanor Vance', company: 'Innovate Corp', email: 'e@x.com',
+  id: '1', name: 'Sarah Miller', company: 'Greenfield Design', email: 'e@x.com',
   status: CustomerStatus.PROSPECT, lastContact: '2026-11-10', interactions: [], dealValue: 75000,
 };
 
@@ -30,7 +30,7 @@ describe('AI writing rules', () => {
     const si = salesSystemInstruction(customer, 'zh');
     expect(si).toContain(WRITING_RULES);
     expect(si).toContain('Traditional Chinese');
-    expect(si).toContain('Eleanor Vance');
+    expect(si).toContain('Sarah Miller');
     expect(si).toContain('75,000');
   });
 
@@ -70,7 +70,7 @@ describe('document agent request', () => {
   it('sends a schema Gemini accepts, the customer list, the document and the signature rule', async () => {
     await analyzeDocument('# Purchase Order PO-1', 'po.pdf', [customer], 'zh');
     expect(emptyEnums(calls[0].responseSchema)).toEqual([]);
-    expect(calls[0].contents[0].text).toContain(`${customer.id} | Eleanor Vance | Innovate Corp`);
+    expect(calls[0].contents[0].text).toContain(`${customer.id} | Sarah Miller | Greenfield Design`);
     expect(calls[0].contents[0].text).toContain('# Purchase Order PO-1');
     expect(calls[0].systemInstruction).toMatch(/still needs signatures means "Negotiation"/);
     expect(calls[0].systemInstruction).toContain(WRITING_RULES);

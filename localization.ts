@@ -132,7 +132,10 @@ export const translations = {
             copy: 'Copy', copied: 'Copied', saveNote: 'Save as note', saved: 'Saved', setNext: 'Set as next action', openEmail: 'Open in email & log', retry: 'Retry', stop: 'Stop',
             errors: {
                 rate_limited: 'The AI service is busy. Please retry in a moment.',
-                quota_exceeded: 'You have reached today\'s AI usage limit. It resets tomorrow. You can also add your own Gemini key in Settings > AI.',
+                quota_exceeded: 'Today\'s free AI uses are used up. They start over {reset}. To go on now, add your own Gemini key in Settings > AI.',
+                site_quota_exceeded: 'This site\'s AI has been used a lot today and is paused until {reset}. To go on now, add your own Gemini key in Settings > AI.',
+                google_sign_in_required: 'Your Google sign-in has expired. Reconnect to Google, then retry.',
+                google_error: 'Google could not confirm your sign-in. Please retry.',
                 unauthorized: 'Your session has expired. Please sign in again.',
                 missing_api_key: 'This site has no AI of its own yet. Add your own Gemini key in Settings > AI.',
                 access_code_required: 'An access code is needed to use AI on this site.',
@@ -147,7 +150,29 @@ export const translations = {
             },
             nextStepTitle: 'Suggested next step', emailTitle: 'Email draft', subject: 'Subject', due: 'Due',
         },
+        aiUsage: {
+            today: 'Used today', count: '{used} of {limit}', resets: 'The count starts over {reset}.', todayAt: 'today at {time}', tomorrowAt: 'tomorrow at {time}',
+            left: '{n} free AI uses left today', usedUp: 'Today\'s {limit} free AI uses are used up. They start over {reset}. To go on now, add your own Gemini key.', addKey: 'Add my Gemini key',
+        },
+        card: {
+            button: 'Scan a business card', title: 'Scan a business card', choose: 'Take or choose a photo',
+            help: 'The AI reads the card and fills in the customer form. You check it before it is saved.',
+            helpDrive: 'The AI reads the card and fills in the customer form. You check it before it is saved. The photo is kept on your Google Drive.',
+            reading: 'Reading the card...', unreadable: 'This picture cannot be opened. Try a JPG or PNG photo.', empty: 'No name or company was found. Try a sharper photo of the whole card.',
+            photo: 'Business card photo', check: 'Check the details against the card, then save.', checkDrive: 'Check the details against the card, then save. The photo goes to your Google Drive.',
+            saved: 'Card photo saved to Google Drive.', saveFailed: 'The customer is saved, but the card photo could not be saved to Google Drive.', view: 'View the card',
+        },
+        contact: {
+            title: 'Company details', phone: 'Phone', jobTitle: 'Job title', taxId: 'Tax ID', address: 'Address', call: 'Call',
+            status: 'Registration', capital: 'Capital', representative: 'Representative', foundedOn: 'Founded', card: 'Card',
+        },
+        registry: {
+            search: 'Look up in Taiwan\'s company register', searching: 'Looking up...', results: 'Companies found', source: 'Source: Ministry of Economic Affairs, Taiwan',
+            none: 'Nothing found. Try the full registered name in Chinese, or the 8-digit tax ID.',
+            errors: { registry_unavailable: 'The company register is not answering. Try again later, or fill it in yourself.', google_sign_in_required: 'Your Google sign-in has expired. Reconnect first.', network: 'Network error. Check your connection and retry.', bad_request: 'Enter at least two characters of the name, or the 8-digit tax ID.' },
+        },
         aiKey: {
+            introFree: 'You can use the AI on this site for free, up to a daily limit. Reading a document counts as 2 uses. With your own Google Gemini API key there is no such limit, and the AI uses your own quota.',
             introShared: 'The AI on this site is shared by everyone and has a daily limit. With your own Google Gemini API key, the AI uses your own quota.',
             introOwn: 'The AI uses your own Google Gemini API key and your own quota.',
             label: 'Gemini API key', save: 'Test and save', testing: 'Testing...', getKey: 'Get a key from Google AI Studio',
@@ -159,7 +184,7 @@ export const translations = {
             driveFailed: 'Google Drive could not be used for the key. Try again and allow the permission Google asks for.', removeFailed: 'The key could not be removed from Google Drive, so it was kept. Please try again.',
             notesTitle: 'How your key is used', noteDirect: 'Your browser sends AI requests straight to Google. The key and the content do not pass through this site\'s server.',
             notePlan: 'On Gemini\'s free plan, Google may use what you send to improve its products, and people may read it. On a paid plan it is not used that way.', terms: 'Gemini API terms',
-            noteDocuments: 'Reading a PDF or photo still goes through this site\'s server to ComPDF. The text it finds is then sent to Gemini with your key.',
+            noteDocuments: 'Reading a PDF or photo still goes through this site\'s server to ComPDF, and the daily limit still applies to it. The text it finds is then sent to Gemini with your key.',
             noteSignOut: 'Signing out removes the key from this browser. A key saved to Google Drive comes back when you sign in.',
         },
         capture: {
@@ -193,7 +218,7 @@ export const translations = {
             kinds: { meeting: 'Meeting', action: 'Follow-up', expiry: 'Product expiry' },
         },
         home: {
-            privacy: 'Privacy policy', readPrivacy: 'Read the full privacy policy', signIn: 'Sign in',
+            privacy: 'Privacy policy', terms: 'Terms of service', report: 'Report a problem', readPrivacy: 'Read the full privacy policy', signIn: 'Sign in',
             nav: { product: 'Product', data: 'Your data' },
             footerAbout: 'A CRM for solo salespeople. Data is saved to your own Google Drive.', rights: '© 2026 PulseCRM AI. All rights reserved.',
             title1: 'A CRM for', title2: '', title3: 'solo salespeople',
@@ -246,6 +271,7 @@ export const translations = {
             errors: {
                 compdf_not_configured: 'Document reading is not set up on this server yet (COMPDF_API_KEY is missing).',
                 compdf_unauthorized: 'ComPDF rejected the API key. Check COMPDF_API_KEY on the server.',
+                quota: 'Today\'s document reads are used up. They start over {reset}.',
                 compdf_unreadable: 'ComPDF could not read this file. Try a clearer scan or another format.',
                 compdf_failed: 'ComPDF is not responding. Please try again.',
                 compdf_timeout: 'ComPDF took more than 3 minutes. Try a shorter file or only the pages you need.',
@@ -298,7 +324,7 @@ export const translations = {
             fromInbox: 'Pick from recent Gmail', inboxEmpty: 'No recent emails found.', loadingInbox: 'Loading recent emails...',
             sentPrefix: 'Sent: ', receivedPrefix: 'Received: ',
         },
-        detailsMore: 'Contacts, pain points and competitors',
+        detailsMore: 'Job title, company details, contacts and background',
         dates: { today: 'Today', tomorrow: 'Tomorrow', yesterday: 'Yesterday', inDays: 'in {n} days', daysAgo: '{n} days ago' },
         moveTo: 'Move to...',
         backToBoard: 'Back to board',
@@ -455,7 +481,10 @@ export const translations = {
             copy: '複製', copied: '已複製', saveNote: '存成備註', saved: '已儲存', setNext: '設為下一步行動', openEmail: '開啟郵件並記錄', retry: '重試', stop: '停止',
             errors: {
                 rate_limited: 'AI 服務忙碌中，請稍後重試。',
-                quota_exceeded: '已達今日 AI 使用上限，明天會重置。也可以到「設定 > AI」加入自己的 Gemini 金鑰。',
+                quota_exceeded: '今天的 AI 免費額度已用完，{reset} 重新計算。要現在繼續使用，請到「設定 > AI」加入自己的 Gemini 金鑰。',
+                site_quota_exceeded: '網站今天的 AI 用量已達上限，{reset} 恢復。要現在繼續使用，請到「設定 > AI」加入自己的 Gemini 金鑰。',
+                google_sign_in_required: 'Google 登入已過期，請重新連線後再試。',
+                google_error: '無法向 Google 確認你的登入，請重試。',
                 unauthorized: '登入已過期，請重新登入。',
                 missing_api_key: '這個網站尚未提供 AI。請到「設定 > AI」加入自己的 Gemini 金鑰。',
                 access_code_required: '需要存取碼才能在這個網站使用 AI。',
@@ -470,7 +499,29 @@ export const translations = {
             },
             nextStepTitle: '建議的下一步', emailTitle: '郵件草稿', subject: '主旨', due: '期限',
         },
+        aiUsage: {
+            today: '今天已使用', count: '{used}／{limit} 次', resets: '{reset} 重新計算。', todayAt: '今天 {time}', tomorrowAt: '明天 {time}',
+            left: 'AI 免費額度今天還剩 {n} 次', usedUp: '今天的 {limit} 次 AI 免費額度已用完，{reset} 重新計算。要現在繼續使用，可以加入自己的 Gemini 金鑰。', addKey: '加入自己的金鑰',
+        },
+        card: {
+            button: '掃描名片', title: '掃描名片', choose: '拍照或選擇照片',
+            help: 'AI 會讀取名片並填好客戶表單，你檢查後再儲存。',
+            helpDrive: 'AI 會讀取名片並填好客戶表單，你檢查後再儲存。照片會存到你的 Google Drive。',
+            reading: '讀取名片中...', unreadable: '無法開啟這張圖片，請改用 JPG 或 PNG。', empty: '找不到姓名或公司，請換一張清楚、完整的名片照片。',
+            photo: '名片照片', check: '請對照名片檢查內容，再儲存。', checkDrive: '請對照名片檢查內容，再儲存。照片會存到你的 Google Drive。',
+            saved: '名片照片已存到 Google Drive。', saveFailed: '客戶已儲存，但名片照片無法存到 Google Drive。', view: '查看名片',
+        },
+        contact: {
+            title: '公司資料', phone: '電話', jobTitle: '職稱', taxId: '統一編號', address: '地址', call: '打電話',
+            status: '登記狀態', capital: '資本額', representative: '負責人', foundedOn: '設立日期', card: '名片',
+        },
+        registry: {
+            search: '查詢公司登記', searching: '查詢中...', results: '查到的公司', source: '資料來源：經濟部商工登記公示資料',
+            none: '查不到。請輸入登記的公司名稱，或 8 碼統一編號。',
+            errors: { registry_unavailable: '經濟部的查詢服務沒有回應，請稍後再試，或自行填寫。', google_sign_in_required: 'Google 登入已過期，請先重新連線。', network: '網路錯誤，請檢查連線後重試。', bad_request: '請輸入至少兩個字的公司名稱，或 8 碼統一編號。' },
+        },
         aiKey: {
+            introFree: '你可以免費使用網站提供的 AI，每天有次數上限，讀取文件一次算 2 次。加入自己的 Google Gemini API 金鑰後，會改用你自己的額度，不受這個上限限制。',
             introShared: '目前使用網站提供的 AI，由所有使用者共用，每天有次數上限。加入自己的 Google Gemini API 金鑰後，會改用你自己的額度。',
             introOwn: 'AI 目前使用你自己的 Google Gemini API 金鑰和額度。',
             label: 'Gemini API 金鑰', save: '測試並儲存', testing: '測試中...', getKey: '到 Google AI Studio 取得金鑰',
@@ -482,7 +533,7 @@ export const translations = {
             driveFailed: '無法用 Google Drive 存取金鑰，請再試一次，並同意 Google 詢問的權限。', removeFailed: '無法從 Google Drive 移除金鑰，所以先保留，請再試一次。',
             notesTitle: '金鑰的使用方式', noteDirect: 'AI 的內容由瀏覽器直接傳給 Google，金鑰和內容都不會經過本網站的伺服器。',
             notePlan: '使用 Gemini 免費方案時，Google 可能會用你送出的內容改善產品，也可能由人員審閱；付費方案不會。', terms: 'Gemini API 條款',
-            noteDocuments: '讀取 PDF 或照片時，檔案仍會經過本網站的伺服器傳給 ComPDF，讀出的文字再用你的金鑰交給 Gemini。',
+            noteDocuments: '讀取 PDF 或照片時，檔案仍會經過本網站的伺服器傳給 ComPDF，每天仍有次數上限。讀出的文字再用你的金鑰交給 Gemini。',
             noteSignOut: '登出會移除這個瀏覽器裡的金鑰。存到 Google Drive 的金鑰，下次登入會自動帶入。',
         },
         capture: {
@@ -516,7 +567,7 @@ export const translations = {
             kinds: { meeting: '會議', action: '待辦', expiry: '產品到期' },
         },
         home: {
-            privacy: '隱私權政策', readPrivacy: '閱讀完整的隱私權政策', signIn: '登入',
+            privacy: '隱私權政策', terms: '服務條款', report: '回報問題', readPrivacy: '閱讀完整的隱私權政策', signIn: '登入',
             nav: { product: '功能', data: '資料存放' },
             footerAbout: '獨立業務用的客戶管理工具，資料存在你自己的 Google Drive。', rights: '© 2026 PulseCRM AI 版權所有',
             title1: '獨立業務用的', title2: '', title3: '客戶管理工具',
@@ -569,6 +620,7 @@ export const translations = {
             errors: {
                 compdf_not_configured: '伺服器尚未設定文件讀取（缺少 COMPDF_API_KEY）。',
                 compdf_unauthorized: 'ComPDF 不接受這組 API key，請檢查伺服器上的 COMPDF_API_KEY。',
+                quota: '今天讀取文件的次數已用完，{reset} 重新計算。',
                 compdf_unreadable: 'ComPDF 讀不出這個檔案，請換清楚一點的掃描檔或其他格式。',
                 compdf_failed: 'ComPDF 沒有回應，請再試一次。',
                 compdf_timeout: 'ComPDF 處理超過 3 分鐘，請換短一點的檔案，或只上傳需要的頁面。',
@@ -621,7 +673,7 @@ export const translations = {
             fromInbox: '從最近的 Gmail 選擇', inboxEmpty: '沒有找到最近的郵件。', loadingInbox: '載入最近郵件中...',
             sentPrefix: '寄出：', receivedPrefix: '收到：',
         },
-        detailsMore: '聯絡人、痛點和競爭對手',
+        detailsMore: '職稱、公司資料、聯絡人和背景',
         dates: { today: '今天', tomorrow: '明天', yesterday: '昨天', inDays: '{n} 天後', daysAgo: '{n} 天前' },
         moveTo: '移動到...',
         backToBoard: '返回看板',

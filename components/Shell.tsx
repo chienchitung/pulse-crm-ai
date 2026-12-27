@@ -3,7 +3,7 @@ import { t } from '../localization';
 import { Wordmark } from './ui';
 import { SearchIcon, PlusIcon, PasteIcon, DocumentIcon } from './icons';
 
-import { CircleCheck, CalendarDays, Users, ChartNoAxesColumn, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ContactRound, CircleCheck, CalendarDays, Users, ChartNoAxesColumn, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 type Language = 'en' | 'zh';
 export type MainView = 'today' | 'management' | 'calendar' | 'dashboard';
 
@@ -27,8 +27,9 @@ export const Sidebar: React.FC<{
   onNewCustomer: () => void;
   onCapture: () => void;
   onReadDocument: () => void;
+  onScanCard: () => void;
   footer: React.ReactNode;
-}> = ({ collapsed, onToggle, view, onChange, todayCount, customerCount, language, onOpenSearch, onNewCustomer, onCapture, onReadDocument, footer }) => {
+}> = ({ collapsed, onToggle, view, onChange, todayCount, customerCount, language, onOpenSearch, onNewCustomer, onCapture, onReadDocument, onScanCard, footer }) => {
   const item = (v: MainView, key: string, count?: number, highlight?: boolean) => (
     <button
       key={v}
@@ -84,6 +85,7 @@ export const Sidebar: React.FC<{
       </nav>
 
       <div className="space-y-0.5 border-t border-border pt-3">
+        {extra(t('card.button', language), <ContactRound className="w-[18px] h-[18px]" aria-hidden="true" />, onScanCard)}
         {extra(t('capture.button', language), <PasteIcon className="w-[18px] h-[18px]" />, onCapture)}
         {extra(t('docAgent.button', language), <DocumentIcon className="w-[18px] h-[18px]" />, onReadDocument)}
       </div>

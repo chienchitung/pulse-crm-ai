@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
-import { t } from '../localization';
+import React, { useEffect, useState } from 'react';
+import { t, tf } from '../localization';
 import { cleanAiKey, saveAiKey, useAiKey } from '../lib/aiKey';
 import { KeyOwner, fetchKeyFromDrive, removeKey, storeKeyOnDrive } from '../lib/aiKeyDrive';
 import { GeminiError, testGeminiKey } from '../lib/gemini';
 import { readAppDataToken } from '../lib/googleAuth';
+import { AiUsage, saveAiUsage, useAiUsage } from '../lib/aiUsage';
+import { apiJson } from '../lib/api';
+import { resetText } from './AiUsage';
 import { useConfirm } from './ConfirmDialog';
 import { useToast } from './Toast';
 
@@ -22,6 +25,13 @@ export const AiSettings: React.FC<{ owner: KeyOwner | null; language: 'en' | 'zh
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const text = (key: string) => t(`aiKey.${key}`, language);
+  const usage = useAiUsage();
+  const signedIn = !!owner;
+  useEffect(() => {
+    if (!signedIn || saved) return;
+    // Without an answer, the line about today's use stays away.
+    apiJson<{ usage: AiUsage | null }>('/api/ai').then(r => { if (r.usage) saveAiUsage(r.usage); }).catch(() => {});
+  }, [signedIn, saved]);
 
   const run = async (what: Busy, action: () => Promise<void>, failed: string) => {
     if (busy) return;
@@ -55,7 +65,14 @@ export const AiSettings: React.FC<{ owner: KeyOwner | null; language: 'en' | 'zh
 
   return (
     <div className="max-w-2xl">
-      <p className="text-sm text-text-secondary leading-relaxed">{text(saved ? 'introOwn' : 'introShared')}</p>
+      <p className="text-sm text-text-secondary leading-relaxed">{text(saved ? 'introOwn' : signedIn ? 'introFree' : 'introShared')}</p>
+      {!saved && usage && (
+        <div className="mt-5">
+          <p className="flex items-baseline justify-between gap-4 text-sm"><span className="font-semibold">{t('aiUsage.today', language)}</span><span className="tabular-nums">{tf('aiUsage.count', language, { used: usage.used, limit: usage.limit })}</span></p>
+          <div className="mt-2 h-2 rounded-full bg-secondary overflow-hidden" aria-hidden="true"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, usage.used / usage.limit * 100)}%` }} /></div>
+          <p className="mt-2 text-xs text-text-secondary">{tf('aiUsage.resets', language, { reset: resetText(language) })}</p>
+        </div>
+      )}
 
       {saved && !editing ? (
         <div className="mt-5 rounded-lg border border-border p-4">

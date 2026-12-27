@@ -4,7 +4,7 @@ import { exportCSV } from '../lib/storage';
 import { Customer, CustomerStatus } from '../types';
 
 const existing: Customer[] = [{
-  id: 'x', name: 'Eleanor Vance', company: 'Innovate Corp', email: 'eleanor@innovate.com',
+  id: 'x', name: 'Sarah Miller', company: 'Greenfield Design', email: 'sarah@greenfield.com',
   status: CustomerStatus.PROSPECT, lastContact: '2026-09-01', interactions: [],
 }];
 
@@ -33,8 +33,8 @@ describe('buildImport', () => {
       'Bad Mail,Co,not-an-email,,',
       'Neg,Co,,-5,',
       'Bad Date,Co,,,2026-13-40',
-      'Eleanor Vance,Innovate Corp,,,',       // duplicate by name+company
-      'Someone,Other,ELEANOR@innovate.com,,', // duplicate by email (case-insensitive)
+      'Sarah Miller,Greenfield Design,,,',       // duplicate by name+company
+      'Someone,Other,SARAH@greenfield.com,,', // duplicate by email (case-insensitive)
       'Ok One,Co,ok@co.com,,',
       'Ok One,Co,,,',                         // duplicate within the file
     ].join('\n');

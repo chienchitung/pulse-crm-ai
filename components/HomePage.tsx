@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
-import { Wordmark } from './ui';
+import { GitHubMark, ISSUES_URL, Wordmark } from './ui';
 import { t } from '../localization';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { privacyUrl, type DriveActions } from './DriveAccount';
+import { privacyUrl, termsUrl, type DriveActions } from './DriveAccount';
 import { DeskScene } from './home/DeskScene';
 import { Heartbeat } from './home/Heartbeat';
 
@@ -89,7 +89,13 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
           </nav>
         </div>
         <div className={WRAP}>
-          <div className="footer-legal"><p>{t('home.rights', language)}</p><a href={privacy}>{t('home.privacy', language)}</a></div>
+          <div className="footer-legal"><p>{t('home.rights', language)}</p>
+            <ul>
+              <li><a href={privacy}>{t('home.privacy', language)}</a></li>
+              <li><a href={termsUrl(language)}>{t('home.terms', language)}</a></li>
+              <li><a href={ISSUES_URL} target="_blank" rel="noopener noreferrer"><GitHubMark />{t('home.report', language)}</a></li>
+            </ul>
+          </div>
         </div>
       </footer>
     </div>

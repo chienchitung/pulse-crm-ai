@@ -30,7 +30,7 @@ export const parseCsv = (text: string): string[][] => {
   return rows.filter(r => r.some(c => c.trim() !== ''));
 };
 
-type Field = 'name' | 'company' | 'email' | 'status' | 'dealValue' | 'currency' | 'lastContact' | 'nextAction' | 'dueDate' | 'painPoints' | 'competitors' | 'closedReason' | 'notes';
+type Field = 'name' | 'company' | 'email' | 'status' | 'dealValue' | 'currency' | 'lastContact' | 'nextAction' | 'dueDate' | 'painPoints' | 'competitors' | 'closedReason' | 'notes' | 'phone' | 'jobTitle' | 'taxId' | 'address';
 
 const HEADER_ALIASES: Record<Field, string[]> = {
   name: ['name', 'full name', 'contact', 'contact name', '姓名', '名稱', '客戶', '客戶名稱', '聯絡人', '全名'],
@@ -45,6 +45,10 @@ const HEADER_ALIASES: Record<Field, string[]> = {
   painPoints: ['pain points', 'pain point', '痛點', '客戶痛點'],
   competitors: ['competitors', 'competitor', '競爭對手'],
   closedReason: ['closed reason', 'close reason', '結案原因', '成交原因', '流失原因'],
+  phone: ['phone', 'phone number', 'mobile', 'tel', 'telephone', '電話', '手機', '聯絡電話', '手機號碼'],
+  jobTitle: ['job title', 'title', 'position', '職稱', '職位'],
+  taxId: ['tax id', 'company number', 'vat number', '統編', '統一編號'],
+  address: ['address', 'company address', '地址', '公司地址'],
   notes: ['notes', 'note', 'remarks', '備註', '筆記', '說明'],
 };
 
@@ -135,6 +139,10 @@ export const buildImport = (text: string, existing: Customer[], today = todayISO
     customers.push({
       id: generateId(),
       name, company, email, status,
+      phone: col(row, 'phone') || undefined,
+      jobTitle: col(row, 'jobTitle') || undefined,
+      taxId: col(row, 'taxId') || undefined,
+      address: col(row, 'address') || undefined,
       dealValue: amount,
       dealCurrency: currency,
       lastContact: created,

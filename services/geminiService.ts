@@ -16,11 +16,12 @@ export type Language = 'en' | 'zh';
 export interface ChatTurn {
   role: 'user' | 'model';
   text: string;
+  image?: { mimeType: string; data: string };
 }
 
-export type AIErrorCode = 'rate_limited' | 'quota_exceeded' | 'unauthorized' | 'missing_api_key' | 'ai_key_invalid' | 'server_misconfigured' | 'access_code_required' | 'access_code_invalid' | 'network' | 'upstream_error' | 'bad_response' | 'own_key_invalid' | 'own_key_quota';
+export type AIErrorCode = 'rate_limited' | 'quota_exceeded' | 'site_quota_exceeded' | 'google_sign_in_required' | 'google_error' | 'unauthorized' | 'missing_api_key' | 'ai_key_invalid' | 'server_misconfigured' | 'access_code_required' | 'access_code_invalid' | 'network' | 'upstream_error' | 'bad_response' | 'own_key_invalid' | 'own_key_quota';
 
-const KNOWN_CODES: AIErrorCode[] = ['rate_limited', 'quota_exceeded', 'unauthorized', 'missing_api_key', 'ai_key_invalid', 'server_misconfigured', 'access_code_required', 'access_code_invalid', 'network', 'bad_response'];
+const KNOWN_CODES: AIErrorCode[] = ['rate_limited', 'quota_exceeded', 'site_quota_exceeded', 'google_sign_in_required', 'google_error', 'unauthorized', 'missing_api_key', 'ai_key_invalid', 'server_misconfigured', 'access_code_required', 'access_code_invalid', 'network', 'bad_response'];
 
 export class AIError extends Error {
   constructor(public code: AIErrorCode, public detail?: string) {
@@ -53,8 +54,8 @@ const generateText = async (contents: ChatTurn[], systemInstruction: string): Pr
   return data.text as string;
 };
 
-const generateJson = async <T>(prompt: string, systemInstruction: string, responseSchema: object): Promise<T> => {
-  const contents: ChatTurn[] = [{ role: 'user', text: prompt }];
+const generateJson = async <T>(prompt: string, systemInstruction: string, responseSchema: object, image?: ChatTurn['image']): Promise<T> => {
+  const contents: ChatTurn[] = [{ role: 'user', text: prompt, ...(image ? { image } : {}) }];
   const key = readAiKey()?.key;
   const text = key
     ? await own(() => askGemini(key, { contents, systemInstruction, responseSchema }))
@@ -101,7 +102,7 @@ const languageName = (language: Language) => (language === 'zh' ? 'Traditional C
 
 export const buildCustomerContext = (customer: Customer): string => {
   const lines = [
-    `Name: ${customer.name}`,
+    `Name: ${customer.name}${customer.jobTitle ? `, ${customer.jobTitle}` : ''}`,
     `Company: ${customer.company}`,
     `Email: ${customer.email}`,
     `Current Status: ${customer.status}`,
@@ -198,16 +199,29 @@ const summaryKey = (c: Customer, language: Language) =>
 export const getCachedProactiveSummary = (customer: Customer, language: Language) =>
   summaryCache.get(summaryKey(customer, language));
 
-export const getProactiveSummary = async (customer: Customer, language: Language): Promise<string> => {
-  const key = summaryKey(customer, language);
-  const cached = summaryCache.get(key);
-  if (cached) return cached;
-  const text = await generateText(
-    [{ role: 'user', text: 'In ONE short sentence (max 30 words), tell me what to do with this customer today and why. No preamble.' }],
-    salesSystemInstruction(customer, language),
+/** One line of advice for each customer, in a single request. Passes each on as soon as it is known. */
+export const getProactiveSummaries = async (customers: Customer[], language: Language, onSummary: (id: string, text: string) => void) => {
+  const open = customers.filter(c => {
+    const cached = getCachedProactiveSummary(c, language);
+    if (cached) onSummary(c.id, cached);
+    return !cached;
+  });
+  if (!open.length) return;
+  const { tips } = await generateJson<{ tips: { customer: number; tip: string }[] }>(
+    `For each customer below, write ONE short sentence (max 30 words) saying what to do with them today and why. No preamble.\n\n${open.map((c, i) => `# Customer ${i + 1}\n${buildCustomerContext(c)}`).join('\n\n')}`,
+    `You are an expert B2B sales assistant helping a sales representative. Today is ${todayISO()}.\nWrite in ${languageName(language)}.\n\n${WRITING_RULES}`,
+    {
+      type: Type.OBJECT,
+      properties: { tips: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { customer: { type: Type.NUMBER, description: 'The number in the heading' }, tip: { type: Type.STRING } }, required: ['customer', 'tip'] } } },
+      required: ['tips'],
+    },
   );
-  summaryCache.set(key, text);
-  return text;
+  for (const { customer, tip } of tips ?? []) {
+    const c = open[customer - 1];
+    if (!c || !tip) continue;
+    summaryCache.set(summaryKey(c, language), tip);
+    onSummary(c.id, tip);
+  }
 };
 
 // ---------- Data capture ----------
@@ -216,6 +230,10 @@ export interface ExtractedCustomer {
   name: string;
   company: string;
   email: string;
+  phone?: string;
+  jobTitle?: string;
+  address?: string;
+  taxId?: string;
   dealValue?: number;
   dealCurrency?: string;
   keyContacts?: { name: string; title: string }[];
@@ -226,6 +244,40 @@ export interface ExtractedCustomer {
   interactionSummary?: string;
 }
 
+const CUSTOMER_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    name: { type: Type.STRING },
+    company: { type: Type.STRING },
+    email: { type: Type.STRING },
+    phone: { type: Type.STRING, description: 'The mobile number if there is one, otherwise the office number with its extension' },
+    jobTitle: { type: Type.STRING },
+    address: { type: Type.STRING, description: 'Company address' },
+    taxId: { type: Type.STRING, description: 'Taiwanese company number (統一編號), 8 digits' },
+    dealValue: { type: Type.NUMBER },
+    dealCurrency: { type: Type.STRING, description: 'ISO 4217 code, only if the text states the currency' },
+    keyContacts: {
+      type: Type.ARRAY,
+      items: { type: Type.OBJECT, properties: { name: { type: Type.STRING }, title: { type: Type.STRING } }, required: ['name', 'title'] },
+    },
+    customerPainPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
+    competitors: { type: Type.ARRAY, items: { type: Type.STRING } },
+    nextActionDescription: { type: Type.STRING },
+    nextActionDueDate: { type: Type.STRING, description: 'YYYY-MM-DD' },
+    interactionSummary: { type: Type.STRING, description: 'One-sentence summary of the text as an interaction note' },
+  },
+  required: ['name', 'company', 'email'],
+};
+
+const CARD_SCHEMA = {
+  type: Type.OBJECT,
+  properties: Object.fromEntries(Object.entries(CUSTOMER_SCHEMA.properties).filter(([key]) => ['name', 'company', 'email', 'phone', 'jobTitle', 'address', 'taxId'].includes(key))),
+  required: ['name', 'company', 'email'],
+};
+
+/** Leaves out what the model could not find or got wrong in form. */
+const cleanExtracted = (r: ExtractedCustomer): ExtractedCustomer => ({ ...r, taxId: /^\d{8}$/.test(r.taxId?.replace(/\s/g, '') ?? '') ? r.taxId!.replace(/\s/g, '') : undefined });
+
 export const extractCustomerFromText = (text: string, language: Language): Promise<ExtractedCustomer> =>
   generateJson<ExtractedCustomer>(
     `Extract CRM customer data from the following text (an email, business card, signature or notes). Use empty strings for unknown required fields. Do not invent data. Today is ${todayISO()}.
@@ -234,27 +286,17 @@ export const extractCustomerFromText = (text: string, language: Language): Promi
 ${text}
 ---`,
     `You extract structured data for a CRM. Free-text fields (pain points, next action, summary) must be written in ${languageName(language)}; keep names, company and email as written. Write free-text fields as short, plain notes: no adjectives the source does not support, no em dashes.`,
-    {
-      type: Type.OBJECT,
-      properties: {
-        name: { type: Type.STRING },
-        company: { type: Type.STRING },
-        email: { type: Type.STRING },
-        dealValue: { type: Type.NUMBER },
-        dealCurrency: { type: Type.STRING, description: 'ISO 4217 code, only if the text states the currency' },
-        keyContacts: {
-          type: Type.ARRAY,
-          items: { type: Type.OBJECT, properties: { name: { type: Type.STRING }, title: { type: Type.STRING } }, required: ['name', 'title'] },
-        },
-        customerPainPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
-        competitors: { type: Type.ARRAY, items: { type: Type.STRING } },
-        nextActionDescription: { type: Type.STRING },
-        nextActionDueDate: { type: Type.STRING, description: 'YYYY-MM-DD' },
-        interactionSummary: { type: Type.STRING, description: 'One-sentence summary of the text as an interaction note' },
-      },
-      required: ['name', 'company', 'email'],
-    },
-  );
+    CUSTOMER_SCHEMA,
+  ).then(cleanExtracted);
+
+/** Reads a photo of a business card. */
+export const extractCustomerFromCard = (image: { mimeType: string; data: string }, language: Language): Promise<ExtractedCustomer> =>
+  generateJson<ExtractedCustomer>(
+    `Read this business card. Fill in only what is printed on it, exactly as printed; use empty strings for what is not there. If the card is in two languages, use the ${language === 'zh' ? 'Chinese' : 'English'} text for the name, company, title and address. If the picture is not a business card, leave everything empty.`,
+    'You read business cards for a CRM. Check every digit and letter of phone numbers, emails and company numbers. Never guess what you cannot read.',
+    CARD_SCHEMA,
+    image,
+  ).then(cleanExtracted);
 
 export interface OrganizedNotes {
   type: InteractionType;

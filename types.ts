@@ -65,6 +65,13 @@ export interface Customer {
   name: string;
   company: string;
   email: string;
+  phone?: string;
+  jobTitle?: string;
+  // About the company
+  taxId?: string; // Taiwan's 8-digit company number
+  address?: string;
+  registry?: { status: string; representative?: string; capital?: number; foundedOn?: string }; // From Taiwan's company register
+  card?: { id: string; link: string }; // Photo of the business card on the user's Drive
   status: CustomerStatus;
   lastContact: string; // Stored as 'YYYY-MM-DD'
   interactions: Interaction[];

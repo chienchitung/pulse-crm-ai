@@ -9,8 +9,9 @@ import { downloadFile, exportJSON } from '../lib/storage';
 
 type Language = 'en' | 'zh';
 
-/** The policy page starts in Chinese and has the English version further down. */
+/** Each of these pages starts in Chinese and has the English version further down. */
 export const privacyUrl = (language: Language) => (language === 'zh' ? '/privacy/' : '/privacy/#en');
+export const termsUrl = (language: Language) => (language === 'zh' ? '/terms/' : '/terms/#en');
 
 /** Sign-in and sign-out with their questions and messages, shared by the menu, banner and settings. */
 export const useDriveActions = (drive: DriveSync, language: Language) => {

@@ -37,7 +37,7 @@ export default defineConfig(({ mode }) => {
       build: {
         // Font pieces stay separate files, so a browser downloads only the characters it shows.
         assetsInlineLimit: file => (file.endsWith('.woff2') ? false : undefined),
-        rollupOptions: { input: ['index.html', 'privacy/index.html'], output: { manualChunks: { react: ['react', 'react-dom', 'react-dom/client'] } } },
+        rollupOptions: { input: ['index.html', 'privacy/index.html', 'terms/index.html'], output: { manualChunks: { react: ['react', 'react-dom', 'react-dom/client'] } } },
       },
       resolve: {
         alias: {

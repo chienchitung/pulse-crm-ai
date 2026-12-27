@@ -9,7 +9,10 @@ export interface ServerConfig {
   /** Shared code that unlocks the API when Supabase login is not set up (e.g. a public demo). */
   appAccessCode?: string;
   compdfBaseUrl: string;
+  /** Uses per day: of each user with Supabase, otherwise of everyone together. */
   aiDailyLimit: number;
+  /** Uses per day of each Google account, when users sign in with Google. */
+  aiUserDailyLimit: number;
   /** When Supabase isn't configured outside production, requests run as a single local user. */
   allowLocalMode: boolean;
 }
@@ -29,5 +32,6 @@ export const configFromEnv = (env: Record<string, string | undefined>): ServerCo
   appAccessCode: cleanKey(env.APP_ACCESS_CODE),
   compdfBaseUrl: (env.COMPDF_API_BASE_URL || 'https://api-server.compdf.com/server').replace(/\/+$/, ''),
   aiDailyLimit: Number(env.AI_DAILY_LIMIT) > 0 ? Number(env.AI_DAILY_LIMIT) : 300,
+  aiUserDailyLimit: Number(env.AI_USER_DAILY_LIMIT) > 0 ? Number(env.AI_USER_DAILY_LIMIT) : 30,
   allowLocalMode: !env.VERCEL && env.NODE_ENV !== 'production',
 });

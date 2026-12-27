@@ -1,5 +1,5 @@
 import { t } from '../localization';
-import { DriveActions, DriveSettings, privacyUrl } from './DriveAccount';
+import { DriveActions, DriveSettings, privacyUrl, termsUrl } from './DriveAccount';
 import type { DriveSync } from '../hooks/useDriveSync';
 import type { Prefs } from '../lib/storage';
 import { ArrowLeft, Bell, Database, Mail, Sparkle, SlidersHorizontal, UserRound } from 'lucide-react';
@@ -118,7 +118,7 @@ export default function SettingsPage({ section, onSection, language, theme, user
           {section === 'data' && <>
             <Row title={zh ? '匯出' : 'Export'} note={zh ? 'JSON 是完整備份，可以再匯入；CSV 可用 Excel 開啟。' : 'JSON is a full backup you can import again; CSV opens in Excel.'}>{actions(exportJson, exportCsv)}</Row>
             <Row title={zh ? '匯入' : 'Import'} note={zh ? 'CSV 會新增客戶；JSON 備份會取代目前的客戶。' : 'CSV adds customers; a JSON backup replaces the current ones.'}>{actions(importCsv, importJson)}</Row>
-            <Row title={zh ? '儲存與隱私' : 'Storage and privacy'} note={storage}><a href={privacyUrl(language)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">{t('home.privacy', language)}</a></Row>
+            <Row title={zh ? '儲存與隱私' : 'Storage and privacy'} note={storage}><div className="flex flex-wrap gap-2"><a href={privacyUrl(language)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">{t('home.privacy', language)}</a><a href={termsUrl(language)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">{t('home.terms', language)}</a></div></Row>
             <Row title={zh ? '重設' : 'Reset'} note={zh ? `用示範客戶取代目前所有的客戶${drive.account ? '，Google Drive 上的資料也會一起更換' : ''}。請先匯出備份，執行前會再次確認。` : `Replaces all current customers with examples${drive.account ? ', on Google Drive too' : ''}. Export a backup first. You will be asked to confirm.`}>{dataItems.filter(item => item.danger).map(item => <button key={item.label} onClick={item.onClick} className="btn btn-secondary text-rose-600 dark:text-rose-400">{item.label}</button>)}</Row>
           </>}
         </div>

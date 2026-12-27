@@ -35,6 +35,7 @@
  ├─ 客戶資料 → Supabase（Row Level Security：只能存取自己的資料）
  └─ /api/*  → Vercel Functions（server/）
        ├─ /api/ai              Gemini 代理（驗證登入、每日用量上限）
+       ├─ /api/company         查詢公司登記（經濟部公開資料）
        ├─ /api/documents/parse ComPDF 文件轉文字（金鑰只在伺服器端）
        ├─ /api/google/connect  儲存 / 查詢 / 中斷 Gmail 授權
        └─ /api/gmail/*         讀取往來郵件、寄信
@@ -46,7 +47,7 @@
 - Google refresh token 存在 `google_tokens` 表，瀏覽器端無任何讀取權限。
 - **Google Drive 模式**：未設定 Supabase、但設定了 `VITE_GOOGLE_CLIENT_ID` 時，**必須用 Google 登入**才能使用。瀏覽器直接呼叫 Drive API（權限 `drive.file`，只能存取本網站建立的檔案），客戶資料不經過也不儲存於伺服器。存取權杖約一小時失效，由 `/api/google/session` 自動更新：Google 的更新權杖以 AES-256-GCM 加密後放在使用者自己瀏覽器的 HttpOnly Cookie，伺服器不保存（`server/googleSession.ts`）；更換 `GOOGLE_CLIENT_SECRET` 會讓所有人重新登入。兩台裝置同時修改會逐欄合併（`lib/driveSync.ts`）。AI 與文件讀取仍會將相關內容送到 Gemini／ComPDF。
 - Supabase 與 Google 用戶端 ID 都沒設定時（開發、試用）：不需登入、資料存於瀏覽器，適合試用與開發。
-- 正式環境（Vercel）未設定 Supabase 時，AI 與文件讀取**不需登入即可使用**，只有共用的每日上限（`AI_DAILY_LIMIT`，預設 300 次）防止暴量。要限制使用者時，設定 `APP_ACCESS_CODE`：第一次使用 AI 時輸入存取碼，瀏覽器會記住，沒有存取碼的人無法使用你的 Gemini／ComPDF 額度。Gmail 整合仍需 Supabase 登入。
+- 正式環境（Vercel）未設定 Supabase 時，但有設定 `VITE_GOOGLE_CLIENT_ID` 時，AI、文件讀取與公司登記查詢都**必須用 Google 登入**：伺服器向 Google 確認登入（`server/googleUser.ts`），每個帳號每天有 `AI_USER_DAILY_LIMIT` 次免費額度（預設 30），全站另有 `AI_DAILY_LIMIT` 上限（預設 300）。次數記在伺服器記憶體，沒有資料庫，所以是近似值；使用者加入自己的 Gemini 金鑰後，AI 不受此限。兩者都沒設定時，任何人都能使用，只受全站上限限制；要限制使用者時，設定 `APP_ACCESS_CODE`：第一次使用 AI 時輸入存取碼，瀏覽器會記住，沒有存取碼的人無法使用你的 Gemini／ComPDF 額度。Gmail 整合仍需 Supabase 登入。
 
 ## 部署步驟
 
@@ -63,7 +64,7 @@
    - 這兩個屬於 Google 的「受限範圍」：測試模式下最多 100 位測試使用者（需加入名單）；對外公開需通過 Google 驗證。
 
 #### 只使用 Google Drive 儲存（不需 Supabase）
-登入前的首頁（`components/HomePage.tsx`）與隱私權政策（`privacy/index.html`，網址 `/privacy/`）可填入 Google 同意畫面的「應用程式首頁」與「隱私權政策連結」。資料的存取、傳送或儲存方式有改變時，請同步更新隱私權政策。
+登入前的首頁（`components/HomePage.tsx`）、隱私權政策（`privacy/index.html`，網址 `/privacy/`）與服務條款（`terms/index.html`，網址 `/terms/`）可填入 Google 同意畫面的「應用程式首頁」「隱私權政策連結」與「服務條款連結」。服務條款改寫自 [Basecamp 公開條款](https://github.com/basecamp/policies)（CC BY 4.0）。資料的存取、傳送或儲存方式有改變時，請同步更新隱私權政策。
 
 1. 啟用 **Google Drive API**，OAuth 同意畫面加入 scope `drive.file`。
 2. 建立 OAuth 用戶端（Web application），**Authorized JavaScript origins** 填正式網址與 `http://localhost:3000`；不需要 redirect URI。

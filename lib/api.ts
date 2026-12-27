@@ -1,7 +1,9 @@
-import { getAccessToken } from './supabase';
+import { getAccessToken, isCloud } from './supabase';
+import { GOOGLE_CLIENT_ID, freshToken } from './googleAuth';
+import { noteUsage, usageHeader } from './aiUsage';
 import { askForAccessCode, getAccessCode, setAccessCode } from './accessCode';
 
-// Fetch wrapper for our /api routes: attaches the Supabase access token and
+// Fetch wrapper for our /api routes: attaches the Supabase or Google access token and
 // turns error responses into ApiError with the server's error code.
 
 export class ApiError extends Error {
@@ -11,17 +13,20 @@ export class ApiError extends Error {
 }
 
 const send = async (path: string, init: RequestInit, accessCode: string | null): Promise<Response> => {
-  const token = await getAccessToken();
+  const token = isCloud ? await getAccessToken() : GOOGLE_CLIENT_ID ? await freshToken() : null;
   try {
-    return await fetch(path, {
+    const res = await fetch(path, {
       ...init,
       headers: {
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(accessCode ? { 'X-Access-Code': accessCode } : {}),
+        ...usageHeader(),
         ...(init.headers ?? {}),
       },
     });
+    noteUsage(res);
+    return res;
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiError('network', 0);

@@ -10,7 +10,7 @@ import { Customer, NextAction, Meeting } from '../types';
 import { t, tf } from '../localization';
 import { buildWorkList, computeMetrics, TaskKind, WorkItem } from '../lib/insights';
 import { addDays } from '../lib/dates';
-import { getCachedProactiveSummary, getProactiveSummary } from '../services/geminiService';
+import { getCachedProactiveSummary, getProactiveSummaries } from '../services/geminiService';
 import { StatusBadge } from './ui';
 import { formatDate } from '../lib/format';
 import { aiErrorMessage } from './Dialogs';
@@ -54,17 +54,9 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
 
   const loadHints = async () => {
     setLoadingHints(true);
-    const top = items.slice(0, 5);
-    // Sequential to stay friendly to the rate limit; results are cached per customer state.
-    for (const item of top) {
-      try {
-        const text = await getProactiveSummary(item.customer, language);
-        setHints(h => ({ ...h, [item.customer.id]: text }));
-      } catch (e) {
-        setHints(h => ({ ...h, [item.customer.id]: aiErrorMessage(e, language) }));
-        break;
-      }
-    }
+    const top = items.slice(0, 5).map(i => i.customer);
+    try { await getProactiveSummaries(top, language, (id, text) => setHints(h => ({ ...h, [id]: text }))); }
+    catch (e) { setHints(h => ({ ...h, [top[0].id]: aiErrorMessage(e, language) })); }
     setLoadingHints(false);
   };
 

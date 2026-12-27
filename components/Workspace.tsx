@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ContactRound } from 'lucide-react';
 import { Customer, CustomerStatus, InteractionType, Meeting } from '../types';
 import CustomerDashboard from './CustomerDashboard';
 import { WelcomeScreen } from './customers/WelcomeScreen';
@@ -7,6 +7,9 @@ import AddCustomerModal from './AddCustomerModal';
 import TodayView from './TodayView';
 import { CloseReasonModal, CompleteActionModal, SmartCaptureModal, ShortcutsModal } from './Dialogs';
 import { DocumentAgentModal } from './DocumentAgentModal';
+import { CardScanModal } from './CardScanModal';
+import { onOpenAiSettings } from './AiUsage';
+import { saveCard } from '../lib/cards';
 import { AccessCodeDialog } from './AccessCodeDialog';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
@@ -107,6 +110,8 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   const [customerToEdit, setCustomerToEdit] = useState<Customer | null>(null);
   const [prefill, setPrefill] = useState<Partial<Customer> | null>(null);
   const pendingInteraction = useRef<string | undefined>(undefined);
+  const [isScanOpen, setIsScanOpen] = useState(false);
+  const [cardPhoto, setCardPhoto] = useState<File | null>(null);
   const [isCaptureOpen, setIsCaptureOpen] = useState(false);
   // undefined = closed; null = open without a customer; string = opened from that customer's page.
   const [docAgentFor, setDocAgentFor] = useState<string | null | undefined>(undefined);
@@ -164,6 +169,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     const stage = Object.values(CustomerStatus).includes(status as CustomerStatus) ? (status as CustomerStatus) : CustomerStatus.LEAD;
     setCustomerToEdit(null);
     setPrefill({ status: stage });
+    setCardPhoto(null);
     setSettingsSection(null);
     pendingInteraction.current = undefined;
     setIsCustomerModalOpen(true);
@@ -172,6 +178,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   const openEditModal = useCallback((customer: Customer) => {
     setCustomerToEdit(customer);
     setPrefill(null);
+    setCardPhoto(null);
     setIsCustomerModalOpen(true);
   }, []);
 
@@ -179,6 +186,19 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     setIsCustomerModalOpen(false);
     setCustomerToEdit(null);
     setPrefill(null);
+    setCardPhoto(null);
+  };
+
+  /** Saves the photo of a scanned card to the user's Drive, after the customer: that must not wait for it. */
+  const keepCard = async (id: string, name: string, photo: File) => {
+    try {
+      const card = await saveCard(photo, name);
+      updateCustomer(id, c => ({ ...c, card }));
+      toast(t('card.saved', language));
+    } catch (err) {
+      console.error('Saving the card photo failed:', err);
+      toast(t('card.saveFailed', language), { tone: 'error', actionLabel: t('ai.retry', language), onAction: () => void keepCard(id, name, photo) });
+    }
   };
 
   const handleSaveCustomer = (data: Partial<Customer>, customerId?: string) => {
@@ -203,12 +223,15 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
       setCustomers(prev => [newCustomer, ...prev]);
       setSelectedCustomerId(newCustomer.id);
       updatePrefs({ mainView: 'management' });
+      if (cardPhoto && drive.account) void keepCard(newCustomer.id, `${newCustomer.name} ${newCustomer.company}`, cardPhoto);
     }
     closeCustomerModal();
   };
 
-  const handleExtracted = (data: Partial<Customer>, interactionSummary?: string) => {
+  const handleExtracted = (data: Partial<Customer>, interactionSummary?: string, photo: File | null = null) => {
     setIsCaptureOpen(false);
+    setIsScanOpen(false);
+    setCardPhoto(photo);
     setCustomerToEdit(null);
     setPrefill(data);
     pendingInteraction.current = interactionSummary;
@@ -276,7 +299,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     { label: t('data.resetDemo', language), onClick: resetDemo, danger: true },
   ];
 
-  const anyModalOpen = isCustomerModalOpen || isCaptureOpen || docAgentFor !== undefined || !!meetingDraft || !!outcomeFor || !!closePrompt || !!completeId || isShortcutsOpen || isSearchOpen || isImportCsvOpen;
+  const anyModalOpen = isCustomerModalOpen || isCaptureOpen || isScanOpen || docAgentFor !== undefined || !!meetingDraft || !!outcomeFor || !!closePrompt || !!completeId || isShortcutsOpen || isSearchOpen || isImportCsvOpen;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -301,6 +324,12 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [anyModalOpen, selectedCustomerId, openAddModal, updatePrefs]);
+
+  // An AI dialog that ran out of free uses leads here.
+  useEffect(() => onOpenAiSettings(() => {
+    setIsCaptureOpen(false); setIsScanOpen(false); setDocAgentFor(undefined); setAiSheetOpen(false);
+    setSettingsSection('ai');
+  }), []);
 
   const outcomeCustomer = outcomeFor ? customers.find(c => c.id === outcomeFor.customerId) : undefined;
   const closeTarget = closePrompt ? customers.find(c => c.id === closePrompt.id) ?? null : null;
@@ -352,6 +381,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         onNewCustomer={openAddModal}
         onCapture={() => setIsCaptureOpen(true)}
         onReadDocument={() => setDocAgentFor(null)}
+        onScanCard={() => setIsScanOpen(true)}
         footer={
           <div className="space-y-2 border-t border-border pt-3">
             <div className={sidebarCollapsed ? 'hidden' : 'px-2 flex items-center justify-between'}><span className="text-xs font-medium text-text-secondary">{language === 'zh' ? '資料狀態' : 'Data status'}</span><SyncBadge status={store.status} drive={drive.account ? drive.status : undefined} onRetry={store.retry} language={language} /></div>
@@ -387,6 +417,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
           <AddMenu language={language} actions={[
             { label: t('shell.newCustomer', language), icon: <PlusIcon className="w-4 h-4" />, run: openAddModal },
             { label: t('meetings.schedule', language), icon: <CalendarIcon className="w-4 h-4" />, run: () => setMeetingDraft({}) },
+            { label: t('card.button', language), icon: <ContactRound className="w-4 h-4" />, run: () => setIsScanOpen(true) },
             { label: t('capture.button', language), icon: <PasteIcon className="w-4 h-4" />, run: () => setIsCaptureOpen(true) },
             { label: t('docAgent.button', language), icon: <DocumentIcon className="w-4 h-4" />, run: () => setDocAgentFor(null) },
           ]} />
@@ -500,10 +531,13 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         onSave={handleSaveCustomer}
         customerToEdit={customerToEdit}
         prefill={prefill}
+        cardPhoto={cardPhoto}
+        savesCard={!!drive.account}
         existing={customers}
         onOpenExisting={id => { closeCustomerModal(); openCustomer(id); }}
         language={language}
       />
+      {isScanOpen && <CardScanModal onClose={() => setIsScanOpen(false)} onScanned={(data, photo) => handleExtracted(data, undefined, photo)} savesPhoto={!!drive.account} language={language} />}
       <SmartCaptureModal isOpen={isCaptureOpen} onClose={() => setIsCaptureOpen(false)} onExtracted={handleExtracted} language={language} />
       {meetingDraft && (
         <MeetingModal
