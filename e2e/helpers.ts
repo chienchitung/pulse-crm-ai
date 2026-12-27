@@ -79,3 +79,20 @@ export const openView = async (page: Page, view: keyof typeof VIEW_KEYS = 'today
     await expect(page.getByRole('heading', { level: 1 })).toHaveText({ today: '今日工作台', customers: '客戶', calendar: '行事曆', dashboard: '儀表板' }[view], { timeout: 500 });
   }).toPass({ timeout: 10_000 });
 };
+
+/** A browser that hears what the test says. Like the real ones, it reports everything since the start each time. */
+export const fakeSpeech = (page: Page) => page.addInitScript(() => {
+  class Fake {
+    onresult: any; onend: any; onerror: any; lang = ''; results: any[] = [];
+    start() { (window as any).mic = this; }
+    stop() { if (!(window as any).neverEnds) this.onend?.(); }
+    abort() { (window as any).aborted = true; }
+    hear(transcript: string, isFinal: boolean) {
+      if (this.results.length && !this.results.at(-1).isFinal) this.results.pop();
+      this.results.push(Object.assign([{ transcript, confidence: isFinal ? 0.9 : 0 }], { isFinal }));
+      this.onresult?.({ resultIndex: this.results.length - 1, results: this.results });
+    }
+  }
+  (window as any).SpeechRecognition = (window as any).webkitSpeechRecognition = Fake;
+});
+export const say = (page: Page, text: string, isFinal = true) => page.evaluate(([said, final]) => (window as any).mic.hear(said, final), [text, isFinal] as const);

@@ -2,7 +2,7 @@ import { BrowserContext, Page } from '@playwright/test';
 
 /** A Google Drive shared by every browser context that uses it, and Google's sign-in window. */
 export class MockGoogle {
-  files: { id: string; name: string; kind: string; rev: number; content: string; created: number; trashed?: boolean; bytes?: number; parents?: string[] }[] = [];
+  files: { id: string; name: string; kind: string; rev: number; content: string; created: number; trashed?: boolean; bytes?: number; parents?: string[]; aiUse?: string }[] = [];
   user: { emailAddress: string; permissionId: string; displayName?: string; photoLink?: string } = { emailAddress: 'rep@example.com', permissionId: 'p1' };
   tokenOk = true;
   /** What the user allowed so far; Google adds it to every later token. */
@@ -38,7 +38,7 @@ export class MockGoogle {
         if (req.method() === 'PATCH') { this.settings = req.postDataBuffer()!.toString('utf8'); return r.fulfill({ headers: cors, json: { id: 'settings' } }); }
         return r.fulfill({ headers: cors, body: this.settings! });
       }
-      const view = (f: MockGoogle['files'][number]) => ({ id: f.id, name: f.name, headRevisionId: String(f.rev), webViewLink: 'https://drive.google.com/file/d/' + f.id, parents: f.parents });
+      const view = (f: MockGoogle['files'][number]) => ({ id: f.id, name: f.name, headRevisionId: String(f.rev), webViewLink: 'https://drive.google.com/file/d/' + f.id, parents: f.parents, appProperties: { pulse: f.kind, ...(f.aiUse ? { aiUse: f.aiUse } : {}) } });
       const add = (kind: string, name: string, content: string) => { const f = { id: `f${++this.n}`, name, kind, content, rev: ++this.n, created: this.n }; this.files.push(f); return f; };
       const id = url.pathname.match(/files\/([^/]+)/)?.[1];
       const file = this.files.find(f => f.id === id);
@@ -63,7 +63,7 @@ export class MockGoogle {
       if (!file) return r.fulfill({ status: 404, headers: cors, json: {} });
       if (url.searchParams.get('uploadType') === 'media') { this.save(file.id, req.postDataBuffer()!.toString('utf8')); return r.fulfill({ headers: cors, json: view(file) }); }
       if (url.searchParams.get('alt') === 'media') return r.fulfill({ headers: cors, contentType: 'application/json', body: file.content });
-      if (req.method() === 'PATCH') { const p = req.postDataJSON(); file.name = p.name ?? file.name; file.trashed = p.trashed ?? file.trashed; const to = url.searchParams.get('addParents'); if (to) file.parents = [...(file.parents ?? []).filter(x => x !== url.searchParams.get('removeParents')), to]; }
+      if (req.method() === 'PATCH') { const p = req.postDataJSON(); file.name = p.name ?? file.name; file.aiUse = p.appProperties?.aiUse ?? file.aiUse; file.trashed = p.trashed ?? file.trashed; const to = url.searchParams.get('addParents'); if (to) file.parents = [...(file.parents ?? []).filter(x => x !== url.searchParams.get('removeParents')), to]; }
       return r.fulfill({ headers: cors, json: view(file) });
     });
   }

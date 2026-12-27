@@ -1,5 +1,5 @@
 import { devices, Page } from '@playwright/test';
-import { expect, test } from './helpers';
+import { customer, expect, fakeSpeech, openView, say, seed, test } from './helpers';
 
 // Real phone behaviour: touch, and the layout width of the device.
 test.use({ hasTouch: true, isMobile: true });
@@ -81,4 +81,38 @@ test('Tab stays inside an open dialog', async ({ page }) => {
   await page.getByRole('button', { name: '貼上文字' }).click();
   for (let i = 0; i < 12; i++) await page.keyboard.press('Tab');
   expect(await page.evaluate(() => !!document.activeElement?.closest('[role=dialog]'))).toBe(true);
+});
+
+test.describe('speaking a log entry', () => {
+  test.use({ viewport: { width: 390, height: 664 } });
+  test('shows every word, keeps the last ones, and shows what was logged', async ({ page }) => {
+    await fakeSpeech(page);
+    await seed(page, [customer('a')]);
+    await openView(page, 'customers');
+    await page.getByRole('listitem').getByRole('button').first().click();
+    const form = page.getByRole('form');
+    const field = form.locator('#interaction-log-input');
+    await form.getByRole('button', { name: '語音輸入' }).tap();
+    await expect(form.getByText('正在聽')).toBeVisible();
+    await say(page, '下週二寄', false);
+    await expect(form.getByText('下週二寄')).toBeVisible();
+    for (let i = 1; i <= 5; i++) await say(page, `第${i}件事，下週二以前把報價單和導入時程寄給客戶確認。`);
+    expect(await field.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+    expect((await field.boundingBox())!.height).toBeGreaterThan(110);
+    await say(page, '最後一件', false);
+    await form.getByRole('button', { name: '記錄互動' }).tap();
+    await expect(form.getByText(/第1件事/)).toBeInViewport({ ratio: 0.99 });
+    await expect(field).toHaveValue('');
+    await expect(field).not.toBeFocused();
+    await expect(page.locator('[id^=record-]').first()).toContainText(/第5件事.*最後一件/);
+
+    // An iPhone that never says it has stopped.
+    await page.evaluate(() => { (window as any).neverEnds = true; });
+    const mic = form.locator('button[aria-pressed]');
+    await mic.tap();
+    await say(page, '再約時間', false);
+    await mic.tap();
+    await expect(field).toHaveValue('再約時間');
+    await expect(mic).toHaveAttribute('aria-pressed', 'false');
+  });
 });

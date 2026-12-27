@@ -112,6 +112,15 @@ body { margin: 0; background: rgb(var(--color-background)); }
   .composer .btn-icon { @apply flex-shrink-0 rounded-lg; }
   .composer.tall { @apply flex-wrap justify-end cursor-text; }
   .composer.tall textarea { flex: 0 0 100%; padding-bottom: 0; }
+
+  /* The microphone is on. Without motion, the bars simply stand still. */
+  .speech-wave { @apply flex items-center gap-[3px] h-6 min-w-0 overflow-hidden text-primary; }
+  .speech-wave i { flex: 0 0 3px; height: 100%; border-radius: 2px; background: currentColor; transform: scaleY(calc(var(--peak) * .25)); transition: transform .25s; }
+  .speech-wave.is-speaking i { transform: scaleY(var(--peak)); }
+  @media (prefers-reduced-motion: no-preference) {
+    .speech-wave i { animation: speechQuiet 1.8s ease-in-out infinite alternate; }
+    .speech-wave.is-speaking i { animation: speechWave .45s ease-in-out infinite alternate; }
+  }
   .suggestions { @apply grid grid-cols-2 gap-1.5; }
 
   /* A customer on the board; also the copy that follows the pointer while dragging. */
@@ -295,9 +304,10 @@ body { margin: 0; background: rgb(var(--color-background)); }
 }
 
 /* The microphone is on. */
-.mic-live { animation: micLive 1.6s ease-out infinite; }
 @keyframes micLive { from { box-shadow: 0 0 0 0 rgb(225 29 72 / .45); } to { box-shadow: 0 0 0 .5rem rgb(225 29 72 / 0); } }
 
 /* The log entry that was opened from the search. */
 .record-found { animation: recordFound 2.4s ease-out; }
 @keyframes recordFound { from, 40% { background-color: rgb(var(--color-marker-soft)); } }
+@keyframes speechQuiet { from { transform: scaleY(.1); } to { transform: scaleY(calc(var(--peak) * .3)); } }
+@keyframes speechWave { from { transform: scaleY(.15); } to { transform: scaleY(var(--peak)); } }

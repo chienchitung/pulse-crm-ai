@@ -124,7 +124,7 @@ export const translations = {
         nextActionCard: { complete: 'Mark done', snooze: 'Snooze 1 day', snoozeWeek: 'Snooze 1 week', edit: 'Edit', overdueBy: 'Overdue by {n} days', dueTodayLabel: 'Due today' },
         completeAction: { title: 'Complete next action', logAs: 'Log it as an interaction', result: 'Result / notes', next: 'Next action (optional)', save: 'Complete' },
         dictation: {
-            start: 'Dictate', stop: 'Stop', listening: 'Listening…', unsupported: 'Voice input is not supported in this browser.',
+            start: 'Dictate', stop: 'Stop', pause: 'Pause', resume: 'Keep talking', listening: 'Listening…', unsupported: 'Voice input is not supported in this browser.',
             noMicrophone: 'The microphone cannot be used. Allow it for this site in the browser, and check that one is connected.', failed: 'Voice input stopped working. Please try again.',
         },
         logger: {
@@ -492,7 +492,7 @@ export const translations = {
         nextActionCard: { complete: '標記完成', snooze: '延後 1 天', snoozeWeek: '延後 1 週', edit: '編輯', overdueBy: '已逾期 {n} 天', dueTodayLabel: '今天到期' },
         completeAction: { title: '完成下一步行動', logAs: '同時記錄為一筆互動', result: '結果 / 備註', next: '下一步行動（選填）', save: '完成' },
         dictation: {
-            start: '語音輸入', stop: '停止', listening: '正在聽，請說話…', unsupported: '此瀏覽器不支援語音輸入。',
+            start: '語音輸入', stop: '停止', pause: '暫停', resume: '繼續說', listening: '正在聽，請說話…', unsupported: '此瀏覽器不支援語音輸入。',
             noMicrophone: '無法使用麥克風。請在瀏覽器允許本網站使用麥克風，並確認麥克風已接上。', failed: '語音輸入中斷，請再試一次。',
         },
         logger: {

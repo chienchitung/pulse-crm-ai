@@ -10,7 +10,7 @@ import { readCustomers, readStoredCustomers } from '../lib/storage';
 import { isCloud } from '../lib/supabase';
 import { readAiKey, saveAiKey } from '../lib/aiKey';
 import { followKeyOnDrive } from '../lib/aiKeyDrive';
-import { saveAiUsage } from '../lib/aiUsage';
+import { saveAiUsage, shareUsage, subscribeUsage } from '../lib/aiUsage';
 
 const ACCOUNT_KEY = 'aicms.drive.account.v1';
 const BASE_KEY = 'aicms.drive.base.v1';
@@ -98,6 +98,9 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
       }
       saveAccount({ ...acc, ...profile, fileId: result.file.id, link: result.file.webViewLink, backupDay: result.backupDay, syncedAt: new Date().toISOString() });
       setStatus('saved');
+      // The free AI uses of today, so that every device shows the same number. Tried again at the next sync.
+      const use = shareUsage(result.file.appProperties?.aiUse);
+      if (use) await drive.noteAiUse(result.file.id, use).catch(err => console.error('Sharing the AI count failed:', err));
     } catch (err) {
       const problem = problemOf(err);
       if (problem === 'auth') {
@@ -148,6 +151,14 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
     const timer = setTimeout(() => void sync(), SAVE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [customers, accountId, sync, isSynced]);
+
+  // An AI use here is passed on soon, not only at the next check.
+  useEffect(() => {
+    if (!accountId) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = subscribeUsage(() => { clearTimeout(timer); timer = setTimeout(() => { if (isLeader.current) void sync(); }, SAVE_DELAY_MS); });
+    return () => { stop(); clearTimeout(timer); };
+  }, [accountId, sync]);
 
   // Picks up changes from other devices.
   useEffect(() => {

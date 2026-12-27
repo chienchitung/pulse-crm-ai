@@ -3,14 +3,14 @@
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
-const FIELDS = 'id,name,headRevisionId,webViewLink,trashed,parents';
+const FIELDS = 'id,name,headRevisionId,webViewLink,trashed,parents,appProperties';
 const SETTINGS = 'settings.json';
 const FOLDER = 'application/vnd.google-apps.folder';
 
 export type DriveProblem = 'auth' | 'full' | 'api' | 'network' | 'unreadable' | 'other';
 export class DriveError extends Error { constructor(public problem: DriveProblem, message: string = problem) { super(message); } }
 
-export interface DriveFile { id: string; name: string; headRevisionId: string; webViewLink?: string; trashed?: boolean; parents?: string[] }
+export interface DriveFile { id: string; name: string; headRevisionId: string; webViewLink?: string; trashed?: boolean; parents?: string[]; appProperties?: Record<string, string> }
 export type FileKind = 'customers' | 'backup' | 'folder' | Subfolder;
 export type Subfolder = 'cards' | 'documents' | 'backups';
 
@@ -27,6 +27,8 @@ export interface Drive {
   createDocument(file: File, folder: string): Promise<DriveFile>;
   write(id: string, content: string): Promise<DriveFile>;
   backup(id: string, name: string, folder: string): Promise<void>;
+  /** Notes today's AI use beside the file's marker. Its content and revision stay as they are. */
+  noteAiUse(id: string, use: string): Promise<void>;
   rename(id: string, name: string): Promise<void>;
   move(id: string, from: string, to: string): Promise<void>;
   trash(id: string): Promise<void>;
@@ -120,6 +122,7 @@ export const driveClient = (token: string): Drive & AppSettings => {
     async backup(id, name, folder) {
       await found(`${API}/files/${encodeURIComponent(id)}/copy?fields=id`, json('POST', { name, parents: [folder], appProperties: { pulse: 'backup' } }));
     },
+    async noteAiUse(id, use) { await found(`${API}/files/${encodeURIComponent(id)}?fields=id`, json('PATCH', { appProperties: { aiUse: use } })); },
     async rename(id, name) { await found(`${API}/files/${encodeURIComponent(id)}?fields=id`, json('PATCH', { name })); },
     async move(id, from, to) { await found(`${API}/files/${encodeURIComponent(id)}?addParents=${encodeURIComponent(to)}&removeParents=${encodeURIComponent(from)}&fields=id`, json('PATCH', {})); },
     async trash(id) { await call(`${API}/files/${encodeURIComponent(id)}?fields=id`, json('PATCH', { trashed: true })); },

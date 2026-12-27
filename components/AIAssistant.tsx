@@ -5,10 +5,11 @@ import {
   streamText, salesSystemInstruction, suggestNextStep, draftFollowUpEmail,
   MEETING_BRIEF_PROMPT, SUMMARY_PROMPT, ChatTurn, NextStepSuggestion, EmailDraft,
 } from '../services/geminiService';
-import { MicrophoneIcon, SendIcon, StopIcon, ClipboardIcon, CheckIcon, CalendarIcon } from './icons';
+import { MicrophoneIcon, PauseIcon, SendIcon, StopIcon, ClipboardIcon, CheckIcon, CalendarIcon } from './icons';
 import { t } from '../localization';
 import { todayISO } from '../lib/dates';
 import { aiErrorMessage } from './Dialogs';
+import { SpeechWave } from './SpeechWave';
 import { useDictation } from '../hooks/useDictation';
 import { useGmail } from '../hooks/useGmail';
 import { SendEmailModal } from './Gmail';
@@ -70,7 +71,10 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
   const [isLoading, setIsLoading] = useState(false);
   const [input, setInput] = useState('');
   const dictation = useDictation(setInput, language);
-  const { cancel: cancelDictation } = dictation;
+  const { listening, cancel: cancelDictation } = dictation;
+  // Text that was spoken can be spoken on; typed text only needs the send button.
+  const [spoken, setSpoken] = useState(false);
+  useEffect(() => { if (listening) setSpoken(true); else if (!input) setSpoken(false); }, [listening, input]);
   const [savedNotes, setSavedNotes] = useState<Set<string>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -101,10 +105,12 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
     if (!el?.form) return;
     el.style.height = 'auto';
     el.form.classList.remove('tall'); // always judged beside the button, so that the layout cannot flip back and forth
-    el.form.classList.toggle('tall', el.scrollHeight > el.clientHeight + 4);
+    // While listening, the row below the text belongs to the wave.
+    el.form.classList.toggle('tall', el.form.classList.contains('listening') || el.scrollHeight > el.clientHeight + 4);
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+    if (el.form.classList.contains('listening')) el.scrollTop = el.scrollHeight; // the newest words
   };
-  useLayoutEffect(fitField, [input]);
+  useLayoutEffect(fitField, [input, listening, spoken]);
   useEffect(() => {
     const form = textareaRef.current?.form;
     if (!form) return;
@@ -303,7 +309,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
           ))}
         </div>
         {dictation.error && <p role="alert" className="mb-2 text-sm text-rose-600 dark:text-rose-400">{dictation.error}</p>}
-        <form onSubmit={handleSubmit} onClick={e => { if (e.target === e.currentTarget) textareaRef.current?.focus(); }} className="composer">
+        <form onSubmit={handleSubmit} onClick={e => { if (e.target === e.currentTarget) textareaRef.current?.focus(); }} className={`composer ${listening ? 'listening' : ''}`}>
           <textarea
             ref={textareaRef}
             value={input}
@@ -314,27 +320,34 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
                 handleSubmit(e);
               }
             }}
-            placeholder={t(dictation.listening ? 'dictation.listening' : 'askAQuestion', language)}
+            placeholder={listening ? dictation.heard || t('dictation.listening', language) : t('askAQuestion', language)}
             aria-label={t('askAQuestion', language)}
             rows={1}
             enterKeyHint="send"
           />
-          {/* One button: speak while the field is empty, send once there is text. The keys keep a click on one from acting as the next. */}
+          {listening && input && dictation.heard && <p className="w-full px-2.5 text-sm text-text-secondary">{dictation.heard}</p>}
+          {listening && <SpeechWave speaking={dictation.speaking} className="flex-1 self-center mx-2.5" />}
+          {/* Speak while the field is empty, pause while speaking, then speak on or send. The keys keep a click on one button from acting as the next. */}
           {isLoading ? (
             <button key="stop" type="button" onClick={() => abortRef.current?.abort()} aria-label={t('ai.stop', language)} title={t('ai.stop', language)} className="btn btn-icon btn-primary">
               <StopIcon className="w-3.5 h-3.5" fill="currentColor" />
             </button>
-          ) : input.trim() && !dictation.listening ? (
-            <button key="send" type="submit" aria-label={t('ai.send', language)} title={t('ai.send', language)} className="btn btn-icon btn-primary">
-              <SendIcon className="w-[18px] h-[18px]" />
+          ) : listening ? (
+            <button key="pause" type="button" onClick={() => { dictation.toggle(); focusField(); }} aria-label={t('dictation.pause', language)} title={t('dictation.pause', language)} className="btn btn-icon btn-primary">
+              <PauseIcon className="w-4 h-4" fill="currentColor" strokeWidth={1} />
             </button>
-          ) : (
-            <button key="mic" type="button" onClick={() => { dictation.toggle(); focusField(); }} aria-pressed={dictation.listening}
-              aria-label={t('dictation.start', language)} title={t(dictation.listening ? 'dictation.stop' : 'dictation.start', language)}
-              className={`btn btn-icon ${dictation.listening ? 'bg-rose-600 text-white mic-live' : 'btn-ghost'}`}>
-              <MicrophoneIcon className="w-[18px] h-[18px]" />
-            </button>
-          )}
+          ) : (<>
+            {(!input.trim() || spoken) && (
+              <button key="mic" type="button" onClick={() => { dictation.toggle(); focusField(); }} aria-label={t(input.trim() ? 'dictation.resume' : 'dictation.start', language)} title={t(input.trim() ? 'dictation.resume' : 'dictation.start', language)} className="btn btn-icon btn-ghost">
+                <MicrophoneIcon className="w-[18px] h-[18px]" />
+              </button>
+            )}
+            {input.trim() && (
+              <button key="send" type="submit" aria-label={t('ai.send', language)} title={t('ai.send', language)} className="btn btn-icon btn-primary">
+                <SendIcon className="w-[18px] h-[18px]" />
+              </button>
+            )}
+          </>)}
         </form>
         <AiUsageHint language={language} className="mt-2" />
       </div>

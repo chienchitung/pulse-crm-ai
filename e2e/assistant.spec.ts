@@ -1,18 +1,6 @@
 import { devices, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { customer, expect, openView, seed, test } from './helpers';
-
-/** A browser that hears what the test says. */
-const fakeSpeech = (page: Page) => page.addInitScript(() => {
-  class Fake {
-    onresult: any; onend: any; onerror: any; lang = '';
-    start() { (window as any).mic = this; }
-    stop() { this.onend?.(); }
-    abort() { (window as any).aborted = true; }
-  }
-  (window as any).SpeechRecognition = (window as any).webkitSpeechRecognition = Fake;
-});
-const say = (page: Page, text: string) => page.evaluate(said => (window as any).mic.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: said }], { isFinal: true })] }), text);
+import { customer, expect, fakeSpeech, openView, say, seed, test } from './helpers';
 
 const open = async (page: Page, width: number) => {
   await page.setViewportSize({ width, height: 860 });
@@ -28,9 +16,10 @@ test('a question can be spoken, corrected and then sent', async ({ page }) => {
   await page.route('**/api/ai', r => { asked = r.request().postData() ?? ''; return r.fulfill({ status: 500, json: { error: 'x' } }); });
   const panel = await open(page, 1280);
   const mic = panel.getByRole('button', { name: '語音輸入' });
+  const pause = panel.getByRole('button', { name: '暫停' });
   const input = panel.getByRole('textbox');
   await mic.click();
-  await expect(mic).toHaveAttribute('aria-pressed', 'true');
+  await expect(pause).toBeVisible();
   expect(await page.evaluate(() => (window as any).mic.lang)).toBe('zh-TW');
   await say(page, '上次談到');
   await input.press('End');
@@ -38,15 +27,15 @@ test('a question can be spoken, corrected and then sent', async ({ page }) => {
   await say(page, '哪裡');
   await expect(input).toHaveValue('上次談到了哪裡');
   await input.press('Enter');
-  await expect(mic).toHaveAttribute('aria-pressed', 'false');
+  await expect(pause).toHaveCount(0);
   await say(page, '太晚的字'); // still being recognised when the question was sent
   await expect(input).toHaveValue('');
   await expect.poll(() => asked).toContain('上次談到了哪裡');
 
   // One microphone: starting it in the log stops it here.
   await mic.click();
-  await page.getByRole('form').getByRole('button', { name: /語音輸入/ }).click({ force: true });
-  await expect(mic).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('form').getByRole('button', { name: '語音輸入' }).click({ force: true });
+  await expect(pause).toHaveCount(0);
   await mic.click();
   await page.evaluate(() => { const m = (window as any).mic; m.onerror({ error: 'not-allowed' }); m.onend(); });
   await expect(panel.getByRole('alert').filter({ hasText: '無法使用麥克風' })).toBeVisible();
@@ -101,11 +90,23 @@ test.describe('on a phone', () => {
     await expect(panel.getByRole('button', { name: '生成會前簡報' })).toBeInViewport({ ratio: 0.99 });
     await mic.tap();
     await expect(panel.getByPlaceholder('正在聽')).toBeVisible();
-    await say(page, '上次談到哪裡');
+    const wave = panel.locator('.speech-wave');
+    await expect(wave).not.toHaveClass(/is-speaking/);
+    await say(page, '上次談到', false);
+    await expect(wave).toHaveClass(/is-speaking/);
+    await expect(panel.getByPlaceholder('上次談到')).toBeVisible();
+    await say(page, '上次談到');
     await expect(send).toHaveCount(0); // still listening
-    await mic.tap();
+    await expect(wave).not.toHaveClass(/is-speaking/); // no more words for a moment
+    const pause = panel.getByRole('button', { name: '暫停' });
+    await pause.tap();
+    await expect(wave).toHaveCount(0);
     await expect(send).toBeVisible();
     await expect(mic).toHaveCount(0);
+    await panel.getByRole('button', { name: '繼續說' }).tap();
+    await say(page, '哪裡');
+    await pause.tap();
+    await expect(panel.getByRole('textbox')).toHaveValue('上次談到哪裡');
     expect(asked).toBe(0); // stopping is not sending
     await expect(panel.getByRole('textbox')).not.toBeFocused(); // no keyboard over the conversation
     expect((await send.boundingBox())!).toEqual(box);
