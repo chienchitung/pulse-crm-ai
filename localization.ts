@@ -341,7 +341,7 @@ export const translations = {
 
         detail: { log: 'Log', meeting: 'Meeting', email: 'Email', background: 'Background' },
         shell: {
-            search: 'Search customers and notes', searchHint: 'Name, company, product or notes', recentCustomers: 'Recently contacted', noCustomers: 'No customers yet.', createNamed: 'Add "{name}" as a customer', newCustomer: 'New customer', quick: 'Quick actions', customers: 'Customers',
+            home: 'PulseCRM AI, go to Today', search: 'Search customers and notes', searchHint: 'Name, company, product or notes', recentCustomers: 'Recently contacted', noCustomers: 'No customers yet.', createNamed: 'Add "{name}" as a customer', newCustomer: 'New customer', quick: 'Quick actions', customers: 'Customers',
             noResults: 'Nothing found.', records: 'Log entries: {n}', recordsLatest: 'Log entries: the latest {max} of {n}', collapse: 'Collapse sidebar',
             titles: { today: 'Today', management: 'Customers', calendar: 'Calendar', dashboard: 'Dashboard' },
             overview: 'Overview', activity: 'Activity', recent: 'Recent activity', viewAll: 'View all',
@@ -708,7 +708,7 @@ export const translations = {
 
         detail: { log: '記錄', meeting: '會議', email: '寄信', background: '背景資料' },
         shell: {
-            search: '搜尋客戶與記錄', searchHint: '姓名、公司、產品或互動記錄', recentCustomers: '最近聯絡', noCustomers: '還沒有客戶。', createNamed: '新增客戶「{name}」', newCustomer: '新增客戶', quick: '快速動作', customers: '客戶',
+            home: 'PulseCRM AI，回到今日工作台', search: '搜尋客戶與記錄', searchHint: '姓名、公司、產品或互動記錄', recentCustomers: '最近聯絡', noCustomers: '還沒有客戶。', createNamed: '新增客戶「{name}」', newCustomer: '新增客戶', quick: '快速動作', customers: '客戶',
             noResults: '沒有符合的客戶或記錄。', records: '互動記錄 {n} 筆', recordsLatest: '互動記錄 {n} 筆，顯示最近 {max} 筆', collapse: '收合側邊欄',
             titles: { today: '今日工作台', management: '客戶', calendar: '行事曆', dashboard: '儀表板' },
             overview: '概覽', activity: '互動記錄', recent: '最近互動', viewAll: '查看全部',

@@ -99,7 +99,7 @@ export default function SettingsPage({ section, onSection, language, theme, user
   return <div className="h-full overflow-y-auto pb-10 max-w-5xl">
     <button onClick={onBack} className="btn btn-ghost -ml-3.5 mb-4"><ArrowLeft className="w-4 h-4" />{zh ? '返回工作區' : 'Back to workspace'}</button>
     <div className="flex flex-col md:flex-row gap-6 md:gap-12">
-      <nav aria-label={zh ? '設定分類' : 'Settings sections'} className="flex md:flex-col overflow-x-auto gap-1 -mx-1 px-1 md:w-44 flex-shrink-0">
+      <nav aria-label={zh ? '設定分類' : 'Settings sections'} className="flex md:flex-col overflow-x-auto gap-1 -ml-1 px-1 md:w-44 flex-shrink-0">
         {sections.map(([key, label, Icon]) => <button key={key} onClick={() => onSection(key)} aria-current={key === section ? 'page' : undefined} className={'btn justify-start md:gap-3 ' + (key === section ? 'bg-secondary text-text-primary font-semibold' : 'btn-ghost')}><Icon className="hidden md:block w-4 h-4" aria-hidden="true" />{label}</button>)}
       </nav>
       <section className="flex-grow min-w-0" aria-label={title}>

@@ -74,9 +74,17 @@ html {
 }
 
 strong, b { font-weight: 600; }
-body { margin: 0; background: rgb(var(--color-background)); }
+/* A long web or email address breaks instead of making the page wider than the screen. */
+body { margin: 0; background: rgb(var(--color-background)); overflow-wrap: anywhere; }
+
+@layer base {
+  /* Pinching still zooms; two quick taps do not. */
+  * { touch-action: manipulation; }
+}
 
 @layer components {
+  /* What scrolls up and down stays put sideways. */
+  .overflow-y-auto { overflow-x: hidden; }
   .btn {
     @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-md text-sm font-medium whitespace-nowrap
       transition-colors duration-150 select-none disabled:opacity-50 disabled:pointer-events-none;
@@ -220,6 +228,9 @@ body { margin: 0; background: rgb(var(--color-background)); }
   .btn-icon { min-width: 2.75rem; padding-inline: 0; }
   .btn-toggle { min-height: 2.25rem; min-width: 2.75rem; }
   /* A small text button inside a line: a bigger place to tap, without pushing the line apart. */
+  /* iPhones give dates and times a width of their own, which can stick out of a form. */
+  input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 2.75rem; }
+  ::-webkit-date-and-time-value { text-align: left; }
   .help-link { min-height: 2.75rem; padding-inline: .5rem; margin: -.75rem -.5rem; }
   /* iPhones zoom the page when a field with smaller text gets the focus. */
   input, select, textarea { font-size: 16px !important; }

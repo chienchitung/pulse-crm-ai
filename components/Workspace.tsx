@@ -370,6 +370,8 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     onSignOut: drive.account ? driveActions.signOut : onSignOut,
   };
 
+  const openView = (mainView: Prefs['mainView']) => { setSettingsSection(null); updatePrefs({ mainView }); };
+
   const pageTitle = settingsSection ? (language === 'zh' ? '設定' : 'Settings') : t(`shell.titles.${mainView}`, language);
   // Below 1024px a customer covers the list; the way back is in the page header.
   const showBack = mainView === 'management' && !settingsSection && !!selectedCustomer && (viewMode === 'list' || isPhone);
@@ -421,7 +423,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         collapsed={sidebarCollapsed}
         onToggle={isWideScreen ? () => updatePrefs({ sidebarCollapsed: !prefs.sidebarCollapsed }) : undefined}
         view={settingsSection ? undefined : mainView}
-        onChange={v => { setSettingsSection(null); updatePrefs({ mainView: v }); }}
+        onChange={openView}
         todayCount={todayCount}
         customerCount={customers.length}
         language={language}
@@ -441,7 +443,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
           {showBoardBack ? <button onClick={backToBoard} className="btn btn-ghost -ml-3 flex-shrink-0"><ArrowLeft className="w-4 h-4" />{t('backToBoard', language)}</button>
             : showBack && <button onClick={() => setSelectedCustomerId(null)} className="lg:hidden btn btn-ghost btn-icon -ml-3" aria-label={t('allCustomers', language)}><ArrowLeft className="w-5 h-5" /></button>}
           {/* From 768px on the logo is in the sidebar, except on a phone on its side. The way back takes its place. */}
-          {!showBack && <img src="/pulse-logo.svg" alt="PulseCRM AI" className="md:hidden [@media(max-height:500px)]:block w-7 h-7 flex-shrink-0 mr-1.5" />}
+          {!showBack && <button onClick={() => openView('today')} aria-label={t('shell.home', language)} className="md:hidden [@media(max-height:500px)]:flex w-11 h-11 -ml-2 -mr-0.5 flex-shrink-0 flex items-center justify-center rounded-md"><img src="/pulse-logo.svg" alt="" className="w-7 h-7" /></button>}
           <h1 className="flex-grow min-w-0 text-lg md:text-xl font-semibold truncate">{pageTitle}</h1>
           <span className="hidden sm:inline md:hidden"><SyncBadge status={store.status} drive={drive.account ? drive.status : undefined} onRetry={store.retry} language={language} /></span>
           {/* The dashboard and settings show the full controls, with the rate details. */}

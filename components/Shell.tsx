@@ -57,8 +57,12 @@ export const Sidebar: React.FC<{
   return (
     <aside className={`app-sidebar hidden md:flex ${collapsed ? 'w-16' : 'w-56'} transition-[width] duration-200 flex-shrink-0 flex-col px-2.5 py-3 gap-3`} aria-label={t('settings.menu', language)}>
       <div className={`flex items-center gap-2.5 h-9 flex-shrink-0 [@media(max-height:500px)]:hidden ${collapsed ? 'justify-center' : 'pl-2'}`}>
-        {(!collapsed || !onToggle) && <img src="/pulse-logo.svg" alt="" className="w-7 h-7 flex-shrink-0" aria-hidden="true" />}
-        {!collapsed && <span className="flex-grow font-semibold text-[15px]"><Wordmark /></span>}
+        {(!collapsed || !onToggle) && (
+          <button onClick={() => onChange('today')} aria-label={t('shell.home', language)} title={t('shell.home', language)} className={`min-h-9 flex items-center gap-2.5 text-left rounded-md ${collapsed ? '' : 'flex-grow'}`}>
+            <img src="/pulse-logo.svg" alt="" className="w-7 h-7 flex-shrink-0" />
+            {!collapsed && <span className="font-semibold text-[15px]"><Wordmark /></span>}
+          </button>
+        )}
         {onToggle && <button onClick={onToggle} aria-expanded={!collapsed} aria-label={toggleLabel} title={toggleLabel} className="btn btn-ghost btn-icon">{collapsed ? <PanelLeftOpen className="w-[18px] h-[18px]" /> : <PanelLeftClose className="w-[18px] h-[18px]" />}</button>}
       </div>
 
