@@ -101,13 +101,14 @@ export const endSession = async (accountId: string) => {
 
 /** Set when the server could not complete a sign-in, so that the next try works without it. */
 let serverFailed = false;
-const requestSession = async (api: GoogleOAuth, email: string | undefined, scope: string, accountId?: string): Promise<Token> => {
+const requestSession = async (api: GoogleOAuth, email: string | undefined, scope: string, accountId?: string, onAllowed?: () => void): Promise<Token> => {
   const code = await new Promise<string>((resolve, reject) => api.initCodeClient({
     client_id: GOOGLE_CLIENT_ID, scope, ux_mode: 'popup', select_account: !email,
     ...(email ? { login_hint: email } : {}),
     callback: r => (r.code ? resolve(r.code) : reject(new SignInError('denied'))),
     error_callback: e => reject(windowProblem(e)),
   }).requestCode());
+  onAllowed?.();
   const res = await callSession('POST', { code, account: accountId }).catch(() => null);
   if (res?.status === 403) throw new SignInError('denied');
   if (res?.status === 409) throw new SignInError('wrongAccount');
@@ -120,13 +121,14 @@ const requestSession = async (api: GoogleOAuth, email: string | undefined, scope
 /**
  * Opens Google's window. With `email` it goes straight to that account, usually without any question.
  * Google adds what the user allowed earlier, so the app folder is only asked for once.
+ * `onAllowed` runs when the user is done in that window, while the rest still takes a few seconds.
  */
-export const requestToken = async (email?: string, appData = false, accountId?: string): Promise<Token> => {
+export const requestToken = async (email?: string, appData = false, accountId?: string, onAllowed?: () => void): Promise<Token> => {
   if (!oauth()) await loadGoogleScript();
   const api = oauth();
   if (!api) throw new SignInError('script');
   const scope = appData ? `${DRIVE_SCOPE} ${APP_DATA_SCOPE}` : DRIVE_SCOPE;
-  if (import.meta.env.KEEP_SIGNED_IN && !serverFailed) return requestSession(api, email, scope, accountId);
+  if (import.meta.env.KEEP_SIGNED_IN && !serverFailed) return requestSession(api, email, scope, accountId, onAllowed);
   return new Promise((resolve, reject) => api.initTokenClient({
     client_id: GOOGLE_CLIENT_ID,
     scope,
@@ -136,6 +138,7 @@ export const requestToken = async (email?: string, appData = false, accountId?: 
       // The user can leave the Drive box unticked.
       const scopes = r.scope?.split(' ') ?? [];
       if (r.error || !r.access_token || !scopes.includes(DRIVE_SCOPE)) return reject(new SignInError('denied'));
+      onAllowed?.();
       resolve(tokenFrom(r.access_token, r.expires_in, scopes));
     },
     error_callback: e => reject(windowProblem(e)),

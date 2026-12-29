@@ -55,6 +55,29 @@ test('two devices share customers through Drive, and signing out clears the brow
   await other.close();
 });
 
+test('after the Google window the app loads at once, without showing the home page again', async ({ page, context }) => {
+  const google = new MockGoogle();
+  await google.install(context);
+  let answer = () => {};
+  const ready = new Promise<void>(done => { answer = done; });
+  await context.route('https://www.googleapis.com/drive/v3/about**', async r => { await ready; await r.fallback(); });
+  await signIn(page);
+  await expect(page.getByRole('status').filter({ hasText: '登入中' })).toBeVisible();
+  await expect(signInButton(page)).toHaveCount(0);
+  answer();
+  await expect(page.getByRole('button', { name: /rep/ }).last()).toBeVisible();
+
+  // A sign-in that fails goes back to the home page and says so.
+  const other = await context.browser()!.newContext({ locale: 'zh-TW', baseURL: DRIVE_URL });
+  await google.install(other);
+  await other.route('https://www.googleapis.com/drive/v3/about**', r => r.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, json: {} }));
+  const failed = await other.newPage();
+  await signIn(failed);
+  await expect(signInButton(failed)).toBeEnabled({ timeout: 15_000 });
+  await expect(failed.getByText('登入中')).toHaveCount(0);
+  await other.close();
+});
+
 test('backups go to their own folder, together with older ones', async ({ page, context }) => {
   const google = new MockGoogle();
   await google.install(context);
