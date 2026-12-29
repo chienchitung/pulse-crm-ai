@@ -2,7 +2,7 @@ import { t } from '../localization';
 import { DriveActions, DriveSettings, privacyUrl, termsUrl } from './DriveAccount';
 import type { DriveSync } from '../hooks/useDriveSync';
 import type { Prefs } from '../lib/storage';
-import { ArrowLeft, Bell, Database, Mail, Sparkle, SlidersHorizontal, UserRound } from 'lucide-react';
+import { Bell, Database, Mail, Sparkle, SlidersHorizontal, UserRound } from 'lucide-react';
 import { AiSettings } from './AiSettings';
 import { CurrencyControls } from './Currency';
 import React from 'react';
@@ -75,11 +75,10 @@ interface Props {
   onLanguage: (language: 'en' | 'zh') => void;
   onTheme: (theme: Prefs['theme']) => void;
   dataItems: MenuItem[];
-  onBack: () => void;
   dueReminders: boolean;
   onDueReminders: (on: boolean) => void;
 }
-export default function SettingsPage({ section, onSection, language, theme, userEmail, drive, driveActions, onLanguage, onTheme, dataItems, onBack, dueReminders, onDueReminders }: Props) {
+export default function SettingsPage({ section, onSection, language, theme, userEmail, drive, driveActions, onLanguage, onTheme, dataItems, dueReminders, onDueReminders }: Props) {
   const zh = language === 'zh';
   const gmail = useGmail();
   const sections: [SettingsSection, string, typeof Bell][] = [
@@ -97,7 +96,6 @@ export default function SettingsPage({ section, onSection, language, theme, user
   const actions = (...picked: MenuItem[]) => <div className="flex flex-wrap gap-2">{picked.map(item => <button key={item.label} onClick={item.onClick} className="btn btn-secondary">{item.label}</button>)}</div>;
   const [exportJson, exportCsv, importCsv, importJson] = dataItems;
   return <div className="h-full overflow-y-auto pb-10 max-w-5xl">
-    <button onClick={onBack} className="btn btn-ghost -ml-3.5 mb-4"><ArrowLeft className="w-4 h-4" />{zh ? '返回工作區' : 'Back to workspace'}</button>
     <div className="flex flex-col md:flex-row gap-6 md:gap-12">
       <nav aria-label={zh ? '設定分類' : 'Settings sections'} className="flex md:flex-col overflow-x-auto gap-1 -ml-1 px-1 md:w-44 flex-shrink-0">
         {sections.map(([key, label, Icon]) => <button key={key} onClick={() => onSection(key)} aria-current={key === section ? 'page' : undefined} className={'btn justify-start md:gap-3 ' + (key === section ? 'bg-secondary text-text-primary font-semibold' : 'btn-ghost')}><Icon className="hidden md:block w-4 h-4" aria-hidden="true" />{label}</button>)}

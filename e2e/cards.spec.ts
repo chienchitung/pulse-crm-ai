@@ -100,7 +100,7 @@ test.describe('free AI uses', () => {
     await page.getByRole('menuitem', { name: '設定' }).click();
     await page.getByRole('button', { name: 'AI', exact: true }).click();
     await expect(page.getByText('12／30 次')).toBeVisible();
-    await page.getByRole('button', { name: '返回工作區' }).click();
+    await page.getByRole('button', { name: '返回', exact: true }).click();
     await openView(page, 'customers');
     await page.getByRole('button', { name: 'AI 助理' }).click();
     const ask = () => page.getByRole('button', { name: '總結客戶關係' }).click();

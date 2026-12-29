@@ -9,8 +9,8 @@ export const translations = {
         buttons: {
             toggleLanguage: 'Toggle Language',
             toggleTheme: 'Toggle Theme',
-            listView: 'List View',
-            kanbanView: 'Kanban View',
+            listView: 'List View', listViewShort: 'List',
+            kanbanView: 'Kanban View', kanbanViewShort: 'Board',
             toggleAI: 'Toggle AI Assistant',
         },
         langName: 'EN',
@@ -118,7 +118,7 @@ export const translations = {
             overdue: 'Overdue', dueToday: 'Due today', stale: 'Going cold', noNextAction: 'No next action', undated: 'No date', upcoming: 'Coming up',
             daysOverdue: '{n} days overdue', daysSince: 'No contact for {n} days', inDays: 'Due in {n} days',
             showAll: 'Show all {n}', showLess: 'Show less', complete: 'Done', snooze: 'Snooze 1 day', defaultAction: 'Follow up with {name}', log: 'Log', open: 'Open', setAction: 'Set action',
-            aiHint: 'AI tip', aiHintLoad: 'Get AI tips for the top 5',
+            aiHint: 'AI tip', aiHintLoad: 'Get AI tips for the top 5', aiHintLoadAll: 'Get AI suggestions',
             statOverdue: 'Overdue', statToday: 'Due today', statStale: 'Going cold', statForecast: 'Expected sales',
         },
         todo: {
@@ -213,7 +213,7 @@ export const translations = {
             paste: 'Paste from clipboard', pasteFailed: 'The browser did not allow reading the clipboard. Click the box and press Ctrl/⌘ + V.',
             extract: 'Fill in the form', extracting: 'Reading...',
         },
-        addMenu: 'Add',
+        addMenu: 'Add', moreActions: 'More',
         crash: { message: 'This view could not be shown. Reloading usually fixes it, and your data is saved.', reload: 'Reload' },
         accessCode: {
             title: 'Enter the access code', help: 'This site needs an access code before it can use AI and document reading. Ask the site owner for it. This browser will remember it.',
@@ -227,7 +227,7 @@ export const translations = {
             expiring: 'Products expiring', renew: 'Plan renewal', renewAction: 'Contact {name} about renewing {product}', planned: 'Renewal planned',
         },
         meetings: {
-            schedule: 'Schedule meeting', edit: 'Meeting', next: 'Meetings', none: 'No meeting planned.', log: 'Record outcome', brief: 'AI briefing', join: 'Join',
+            schedule: 'Schedule meeting', edit: 'Meeting', next: 'Meetings', log: 'Record outcome', brief: 'AI briefing', join: 'Join',
             customer: 'Customer', title: 'Title', defaultTitle: 'Meeting with {company}', date: 'Date', start: 'Start', end: 'End',
             location: 'Place or video link', locationHint: 'Address, or a https:// link', notes: 'Agenda and notes', save: 'Save', delete: 'Delete meeting', deleted: 'Meeting deleted.',
             needCustomer: 'Choose a customer.', needTitle: 'Enter a title.', badTime: 'Enter a date, and an end after the start.', conflict: 'Overlaps with:',
@@ -308,12 +308,12 @@ export const translations = {
         },
         shortcuts: { title: 'Keyboard shortcuts', palette: 'Search customers and notes', newCustomer: 'New customer', goToday: 'Today', goManage: 'Management', goCalendar: 'Calendar', goDashboard: 'Dashboard', logFocus: 'Log interaction', help: 'Show shortcuts', close: 'Close dialog' },
         undo: 'Undo', deleted: 'Customer deleted.', deleteCustomer: 'Delete customer', confirmDeleteOne: 'Delete {name}?',
-        lastContactAgo: '{n}d ago',
+        lastContactAgo: 'Contacted {n}d ago', lastContactToday: 'Contacted today',
         dash: {
             weightedForecast: 'Expected sales',
             winRate: 'Win rate', winRateDesc: 'Won ÷ (won + lost).', wonValue: 'Won revenue', wonValueDesc: 'Total value of won deals.',
             conversion: 'Stage conversion', stage: 'Stage', rate: 'Rate', avgDays: 'Avg. days in stage', activity: 'Weekly activity (last 8 weeks)', weekOf: 'Week of', total: 'Total', showTable: 'Table', showChart: 'Chart', latest: 'this week',
-            closedReasons: 'Win / loss reasons', noReasons: 'No reasons recorded yet.', aiAnalyze: 'AI: find patterns', analyzing: 'Analyzing...', noData: 'Not enough data',
+            closedReasons: 'Win / loss reasons', noReasons: 'No reasons recorded yet.', noneClosed: 'No closed deals yet', noMoves: 'No customer has moved to a next stage yet.', noActivity: 'Nothing logged in the last 8 weeks.', aiAnalyze: 'AI: find patterns', analyzing: 'Analyzing...', noData: 'Not enough data',
         },
 
         auth: {
@@ -350,7 +350,7 @@ export const translations = {
             titles: { today: 'Today', management: 'Customers', calendar: 'Calendar', dashboard: 'Dashboard' },
             overview: 'Overview', activity: 'Activity', recent: 'Recent activity', viewAll: 'View all',
         },
-        sort: { label: 'Sort', count: '{n} customers', default: 'Default order', due: 'Next due date', value: 'Deal value (high→low)', lastContact: 'Least recently contacted', name: 'Name' },
+        sort: { label: 'Sort', count: '{n} customers', default: 'Recently added', due: 'Next due date', value: 'Deal value (high→low)', lastContact: 'Least recently contacted', name: 'Name' },
         demo: { banner: 'These {n} customers are examples.', clear: 'Clear', cleared: 'Removed {n} demo customers.', tag: 'Demo' },
         driveFiles: {
             alsoTrashed: '{n} file(s) on your Google Drive will move to its trash too. You can restore them there for 30 days.',
@@ -381,8 +381,8 @@ export const translations = {
         buttons: {
             toggleLanguage: '切換語言',
             toggleTheme: '切換主題',
-            listView: '列表視圖',
-            kanbanView: '看板視圖',
+            listView: '列表視圖', listViewShort: '列表',
+            kanbanView: '看板視圖', kanbanViewShort: '看板',
             toggleAI: '切換 AI 助理',
         },
         langName: '中文',
@@ -490,7 +490,7 @@ export const translations = {
             overdue: '已逾期', dueToday: '今天到期', stale: '客戶變冷', noNextAction: '未設下一步', undated: '未排日期', upcoming: '即將到期',
             daysOverdue: '逾期 {n} 天', daysSince: '已 {n} 天未聯絡', inDays: '{n} 天後到期',
             showAll: '顯示全部 {n} 筆', showLess: '收合', complete: '完成', snooze: '延後 1 天', defaultAction: '跟進 {name}', log: '記錄', open: '開啟', setAction: '設定行動',
-            aiHint: 'AI 建議', aiHintLoad: '為前 5 位取得 AI 建議',
+            aiHint: 'AI 建議', aiHintLoad: '為前 5 位取得 AI 建議', aiHintLoadAll: '取得 AI 建議',
             statOverdue: '已逾期', statToday: '今天到期', statStale: '客戶變冷', statForecast: '預估成交金額',
         },
         todo: {
@@ -585,7 +585,7 @@ export const translations = {
             paste: '貼上剪貼簿內容', pasteFailed: '瀏覽器不允許讀取剪貼簿，請點輸入框後按 Ctrl/⌘ + V。',
             extract: '填入表單', extracting: '讀取中...',
         },
-        addMenu: '新增',
+        addMenu: '新增', moreActions: '更多',
         crash: { message: '這個畫面無法顯示，重新載入通常就能解決，你的資料都已儲存。', reload: '重新載入' },
         accessCode: {
             title: '輸入存取碼', help: '這個網站需要存取碼才能使用 AI 與文件讀取，請向網站擁有者索取。這台瀏覽器會記住，之後不用再輸入。',
@@ -599,7 +599,7 @@ export const translations = {
             expiring: '產品到期提醒', renew: '安排續約', renewAction: '聯絡 {name} 續約 {product}', planned: '已安排續約',
         },
         meetings: {
-            schedule: '安排會議', edit: '會議', next: '會議', none: '還沒有安排會議。', log: '記錄結果', brief: 'AI 會前簡報', join: '加入會議',
+            schedule: '安排會議', edit: '會議', next: '會議', log: '記錄結果', brief: 'AI 會前簡報', join: '加入會議',
             customer: '客戶', title: '標題', defaultTitle: '與 {company} 的會議', date: '日期', start: '開始', end: '結束',
             location: '地點或視訊連結', locationHint: '地址，或 https:// 開頭的連結', notes: '議程與備註', save: '儲存', delete: '刪除會議', deleted: '已刪除會議。',
             needCustomer: '請選擇客戶。', needTitle: '請填寫標題。', badTime: '請填寫日期，且結束時間要晚於開始時間。', conflict: '時間重疊：',
@@ -680,12 +680,12 @@ export const translations = {
         },
         shortcuts: { title: '鍵盤快捷鍵', palette: '搜尋客戶與記錄', newCustomer: '新增客戶', goToday: '今日工作', goManage: '客戶管理', goCalendar: '行事曆', goDashboard: '儀表板', logFocus: '記錄互動', help: '顯示快捷鍵', close: '關閉視窗' },
         undo: '復原', deleted: '已刪除客戶。', deleteCustomer: '刪除客戶', confirmDeleteOne: '確定刪除 {name}？',
-        lastContactAgo: '{n} 天前',
+        lastContactAgo: '{n} 天前聯絡', lastContactToday: '今天聯絡',
         dash: {
             weightedForecast: '預估成交金額',
             winRate: '成交率', winRateDesc: '成交 ÷（成交 + 流失）。', wonValue: '已成交金額', wonValueDesc: '所有成交案件的金額總和。',
             conversion: '階段轉換率', stage: '階段', rate: '轉換率', avgDays: '平均停留天數', activity: '每週活動量（近 8 週）', weekOf: '週起始日', total: '合計', showTable: '表格', showChart: '圖表', latest: '本週',
-            closedReasons: '成交 / 流失原因', noReasons: '尚未記錄任何原因。', aiAnalyze: 'AI 找出規律', analyzing: '分析中...', noData: '資料不足',
+            closedReasons: '成交 / 流失原因', noReasons: '尚未記錄任何原因。', noneClosed: '還沒有結案的客戶', noMoves: '還沒有客戶進到下一個階段。', noActivity: '近 8 週沒有互動記錄。', aiAnalyze: 'AI 找出規律', analyzing: '分析中...', noData: '資料不足',
         },
 
         auth: {
@@ -722,7 +722,7 @@ export const translations = {
             titles: { today: '今日工作台', management: '客戶', calendar: '行事曆', dashboard: '儀表板' },
             overview: '概覽', activity: '互動記錄', recent: '最近互動', viewAll: '查看全部',
         },
-        sort: { label: '排序', count: '共 {n} 位', default: '預設順序', due: '下一步到期日', value: '交易金額（高→低）', lastContact: '最久未聯絡', name: '名稱' },
+        sort: { label: '排序', count: '共 {n} 位', default: '最近新增', due: '下一步到期日', value: '交易金額（高→低）', lastContact: '最久未聯絡', name: '名稱' },
         demo: { banner: '目前顯示 {n} 位示範客戶。', clear: '清除', cleared: '已移除 {n} 位示範客戶。', tag: '示範' },
         driveFiles: {
             alsoTrashed: 'Google Drive 裡的 {n} 個檔案也會一起移到垃圾桶，30 天內可以在 Google Drive 還原。',

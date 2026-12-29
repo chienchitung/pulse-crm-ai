@@ -250,10 +250,47 @@ test('long addresses do not make a phone page slide sideways, and the logo leads
     expect(await slides(), path).toEqual([]);
   }
   const logo = page.getByRole('button', { name: '回到今日工作台' }).filter({ visible: true });
+  // In Settings, as on a customer, the way back takes the logo's place.
+  await page.getByRole('button', { name: '返回', exact: true }).tap();
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('設定');
+  await page.goto('/dashboard');
   await logo.tap();
   await expect(page).toHaveURL(/\/today$/);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/dashboard');
   await logo.click();
   await expect(page).toHaveURL(/\/today$/);
+});
+
+test('Today on a phone leaves out counts of zero and starts each customer under the heading', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, [customer('a', { lastContact: new Date().toISOString().slice(0, 10) })]);
+  await openView(page);
+  const group = page.getByRole('region', { name: '未設下一步' });
+  const [heading, name] = await Promise.all([group.getByRole('heading').boundingBox(), group.getByText('Name a').boundingBox()]);
+  expect(Math.abs(heading!.x - name!.x)).toBeLessThan(2);
+  await expect(page.getByText('客戶變冷')).toBeHidden();
+  await expect(group.getByText('未設下一步')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '取得 AI 建議', exact: true })).toBeVisible();
+});
+
+test('with one customer and no records, pages leave out what has nothing to show', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, [customer('a')]);
+  await openView(page, 'customers');
+  await expect(page.getByText('共 1 位')).toBeVisible();
+  await expect(page.getByLabel('排序')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /天前聯絡/ })).toBeVisible();
+  await page.getByRole('button', { name: /天前聯絡/ }).click();
+  await expect(page.getByRole('heading', { name: '待辦事項' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '最近互動' })).toHaveCount(0);
+  // Deleting is named, and not next to editing.
+  await expect(page.getByRole('button', { name: '刪除客戶' })).toBeHidden();
+  await page.getByRole('button', { name: '更多' }).click();
+  await page.getByRole('menuitem', { name: '刪除客戶' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Name a');
+  await page.getByRole('dialog').getByRole('button', { name: '取消' }).click();
+  await openView(page, 'dashboard');
+  await expect(page.getByText('近 8 週沒有互動記錄。')).toBeVisible();
+  await expect(page.getByText('還沒有結案的客戶')).toBeVisible();
 });

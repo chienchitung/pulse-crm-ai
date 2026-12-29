@@ -2,7 +2,8 @@ import { MeetingDraft } from '../calendar/MeetingModal';
 import { MeetingsCard } from '../calendar/MeetingsCard';
 import { ChevronDown } from 'lucide-react';
 import React, { useState, useMemo, useEffect } from 'react';
-import { ArrowRight, CalendarPlus, Mail, MessageSquareText, NotebookPen, Phone } from 'lucide-react';
+import { ArrowRight, CalendarPlus, Mail, MessageSquareText, MoreHorizontal, NotebookPen, Phone } from 'lucide-react';
+import { DropdownMenu as Menu } from 'radix-ui';
 import { TodoDraft } from '../TodoModal';
 import { Customer, CustomerStatus, Interaction, InteractionType, NextAction, Meeting, Tier } from '../../types';
 import { t, tf, translateStatus, translateInteractionType } from '../../localization';
@@ -94,6 +95,7 @@ export const CustomerDetails: React.FC<{
         onRecordOpened();
     }, [openRecord, customer.id, onRecordOpened]);
 
+    const menuItem = 'flex items-center gap-3 px-3 py-3 text-sm rounded-md cursor-pointer outline-none data-[highlighted]:bg-secondary';
     const quickClass = 'h-14 rounded-md bg-secondary text-text-primary flex flex-col items-center justify-center gap-1 text-xs font-medium';
     const quick = (icon: React.ReactNode, label: string, run: () => void) => <button onClick={run} className={quickClass}>{icon}{label}</button>;
 
@@ -143,15 +145,25 @@ export const CustomerDetails: React.FC<{
                     </select>
                 </label>
                 <div className="flex flex-shrink-0 items-center gap-1.5">
-                    <button onClick={onReadDocument} className="btn btn-ghost px-2.5" title={t('docAgent.button', language)} aria-label={t('docAgent.button', language)}>
-                        <DocumentIcon className="w-4 h-4" /><span className="hidden sm:inline">{t('docAgent.button', language)}</span>
+                    <button onClick={onReadDocument} className="hidden sm:inline-flex btn btn-ghost px-2.5">
+                        <DocumentIcon className="w-4 h-4" />{t('docAgent.button', language)}
                     </button>
                     <button onClick={onEditCustomer} className="btn btn-ghost px-2.5" title={t('editCustomer', language)} aria-label={t('editCustomer', language)}>
                         <PencilIcon className="w-4 h-4" /><span className="hidden sm:inline">{t('editCustomer', language)}</span>
                     </button>
-                    <button onClick={onDelete} className="btn btn-ghost btn-icon hover:text-rose-600" title={t('deleteCustomer', language)} aria-label={t('deleteCustomer', language)}>
+                    <button onClick={onDelete} className="hidden sm:inline-flex btn btn-ghost btn-icon hover:text-rose-600" title={t('deleteCustomer', language)} aria-label={t('deleteCustomer', language)}>
                         <TrashIcon className="w-4 h-4" />
                     </button>
+                    {/* On a phone there is no room for their names, so they are in a menu. */}
+                    <Menu.Root>
+                        <Menu.Trigger asChild><button className="sm:hidden btn btn-ghost btn-icon" aria-label={t('moreActions', language)}><MoreHorizontal className="w-5 h-5" /></button></Menu.Trigger>
+                        <Menu.Portal>
+                            <Menu.Content align="end" sideOffset={8} collisionPadding={12} className="z-50 min-w-[12rem] rounded-lg border border-border bg-surface p-1.5 shadow-xl">
+                                <Menu.Item onSelect={onReadDocument} className={menuItem}><DocumentIcon className="w-4 h-4" />{t('docAgent.button', language)}</Menu.Item>
+                                <Menu.Item onSelect={onDelete} className={`${menuItem} text-rose-700 dark:text-rose-400`}><TrashIcon className="w-4 h-4" />{t('deleteCustomer', language)}</Menu.Item>
+                            </Menu.Content>
+                        </Menu.Portal>
+                    </Menu.Root>
                 </div>
             </div>
             {/* On a phone: the things done right after a call, within reach of a thumb. */}
@@ -177,7 +189,7 @@ export const CustomerDetails: React.FC<{
                         onOpenTodo={onOpenTodo}
                     />
                     <InteractionLogger customer={customer} onAddInteraction={onAddInteraction} onSummarize={onSummarize} onUpdateCustomer={onUpdateCustomer} onAddTodo={onAddTodo} language={language} />
-                    <section className="part">
+                    {customer.interactions.length > 0 && <section className="part">
                         <div className="flex items-center justify-between mb-1">
                             <h3 className="card-title">{t('shell.recent', language)}</h3>
                             {customer.interactions.length > 3 && (
@@ -185,7 +197,7 @@ export const CustomerDetails: React.FC<{
                             )}
                         </div>
                         <InteractionTable empty={t('noInteractionsYet', language)} interactions={customer.interactions.slice(0, 3)} language={language} onUpdate={(id, patch) => onUpdateInteraction(customer.id, id, patch)} onDelete={id => onDeleteInteraction(customer.id, id)} />
-                    </section>
+                    </section>}
                 </div>
                 <div className="space-y-6 min-w-0">
                     <MeetingsCard customer={customer} language={language} onOpenMeeting={onOpenMeeting} onLogMeeting={onLogMeeting} />

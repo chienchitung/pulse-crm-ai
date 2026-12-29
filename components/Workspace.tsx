@@ -427,9 +427,9 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
           aria-pressed={viewMode === mode}
           title={t(label, language)}
           aria-label={t(label, language)}
-          className={`h-7 w-8 flex items-center justify-center rounded transition-colors ${viewMode === mode ? 'bg-surface text-text-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'}`}
+          className={`h-7 min-w-8 lg:px-2.5 gap-1.5 text-[13px] flex items-center justify-center rounded transition-colors ${viewMode === mode ? 'bg-surface text-text-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'}`}
         >
-          {icon}
+          {icon}<span className="hidden lg:inline">{t(`${label}Short`, language)}</span>
         </button>
       ))}
     </div>
@@ -462,9 +462,10 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
       <div className="flex-grow min-w-0 flex flex-col bg-background overflow-hidden">
         <header className="h-14 md:h-16 flex-shrink-0 border-b border-border bg-surface pl-4 pr-2 md:px-8 flex items-center gap-1 sm:gap-2">
           {showBoardBack ? <button onClick={backToBoard} className="btn btn-ghost -ml-3 flex-shrink-0"><ArrowLeft className="w-4 h-4" />{t('backToBoard', language)}</button>
+            : settingsSection ? <button onClick={() => setSettingsSection(null)} className="btn btn-ghost btn-icon -ml-3" aria-label={language === 'zh' ? '返回' : 'Back'} title={language === 'zh' ? '返回' : 'Back'}><ArrowLeft className="w-5 h-5" /></button>
             : showBack && <button onClick={() => setSelectedCustomerId(null)} className="lg:hidden btn btn-ghost btn-icon -ml-3" aria-label={t('allCustomers', language)}><ArrowLeft className="w-5 h-5" /></button>}
           {/* From 768px on the logo is in the sidebar, except on a phone on its side. The way back takes its place. */}
-          {!showBack && <button onClick={() => openView('today')} aria-label={t('shell.home', language)} className="md:hidden [@media(max-height:500px)]:flex w-11 h-11 -ml-2 -mr-0.5 flex-shrink-0 flex items-center justify-center rounded-md"><img src="/pulse-logo.svg" alt="" className="w-7 h-7" /></button>}
+          {!showBack && !settingsSection && <button onClick={() => openView('today')} aria-label={t('shell.home', language)} className="md:hidden [@media(max-height:500px)]:flex w-11 h-11 -ml-2 -mr-0.5 flex-shrink-0 flex items-center justify-center rounded-md"><img src="/pulse-logo.svg" alt="" className="w-7 h-7" /></button>}
           <h1 className="flex-grow min-w-0 text-lg md:text-xl font-semibold truncate">{pageTitle}</h1>
           <span className="hidden sm:inline md:hidden"><SyncBadge status={store.status} drive={drive.account ? drive.status : undefined} onRetry={store.retry} language={language} /></span>
           {/* The dashboard and settings show the full controls, with the rate details. */}
@@ -512,7 +513,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         <main id="main-content" tabIndex={-1} className={`flex-grow min-h-0 outline-none ${isFlush(skeleton) && (customers.length > 0 || !store.loaded) ? 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0' : 'px-4 md:px-8 pt-5 md:pt-8 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0'}`}>
           <div key={mainView} className="animate-fade-in h-full">
             <ErrorBoundary language={language}><Suspense fallback={<ViewSkeleton view={skeleton} />}>
-            {settingsSection ? <SettingsPage section={settingsSection} onSection={setSettingsSection} language={language} theme={theme} userEmail={userEmail} drive={drive} driveActions={driveActions} onLanguage={language => updatePrefs({ language })} onTheme={theme => updatePrefs({ theme })} dueReminders={prefs.dueReminders} onDueReminders={on => updatePrefs({ dueReminders: on })} dataItems={dataItems} onBack={() => setSettingsSection(null)} /> : !store.loaded ? (
+            {settingsSection ? <SettingsPage section={settingsSection} onSection={setSettingsSection} language={language} theme={theme} userEmail={userEmail} drive={drive} driveActions={driveActions} onLanguage={language => updatePrefs({ language })} onTheme={theme => updatePrefs({ theme })} dueReminders={prefs.dueReminders} onDueReminders={on => updatePrefs({ dueReminders: on })} dataItems={dataItems} /> : !store.loaded ? (
               <ViewSkeleton view={skeleton} />
             ) : customers.length === 0 ? (
               <WelcomeScreen onOpenAddCustomerModal={openAddModal} language={language} />
