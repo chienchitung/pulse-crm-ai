@@ -201,7 +201,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({ customers, onMoveCustomer, on
                 <h3 className="font-medium text-sm truncate">{translateStatus(status, language)}</h3>
                 <span className="text-sm text-text-secondary tabular-nums">{inColumn.length}</span>
               </div>
-              <p className="mt-0.5 text-xs text-text-secondary tabular-nums truncate">{columnTotal(inColumn)}</p>
+              {inColumn.some(c => c.dealValue) && <p className="mt-0.5 text-xs text-text-secondary tabular-nums truncate">{columnTotal(inColumn)}</p>}
             </div>
             <ul
               ref={el => { if (el) lists.current.set(status, el); else lists.current.delete(status); }}

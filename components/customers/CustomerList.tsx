@@ -198,9 +198,11 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
             `}>
                 <PanelResizer panel="list" width={listWidth} onChange={setListWidth} language={language} />
                 <div className="px-4 py-2 border-b border-border">
-                  <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
+                  <div className="min-h-9 flex items-center justify-between gap-2 text-xs text-text-secondary">
                     <span aria-live="polite" className="flex-shrink-0">{tf('sort.count', language, { n: sortedCustomers.length })}</span>
                     <span className="flex-grow" />
+                    {/* Nothing to sort, filter or choose from with a single customer. */}
+                    {(customers.length > 1 || filtering || selecting) && <>
                     <button type="button" onClick={() => { setSelecting(!selecting); setSelectedIds(new Set()); }} aria-pressed={selecting} className="coarse-only flex-shrink-0 px-2 py-2 text-primary font-medium">{t(selecting ? 'bulk.done' : 'bulk.select', language)}</button>
                     <label className="flex items-center min-w-0">
                       <span className="sr-only">{t('sort.label', language)}</span>
@@ -217,6 +219,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                     >
                         <FilterIcon className="w-4 h-4" />
                     </button>
+                    </>}
                   </div>
                   {showAdvancedFilters && (
                     <div className="p-3 mt-3 space-y-3 rounded-md bg-secondary">
@@ -320,7 +323,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                                 <span className="flex-shrink-0 whitespace-nowrap text-[13px] text-text-secondary">
                                     {overdue ? <span className="text-rose-700 dark:text-rose-400 font-medium">{t('todayView.overdue', language)}</span>
                                     : dueToday ? <span className="marked font-medium">{t('todayView.dueToday', language)}</span>
-                                    : since !== null ? <span className={stale ? 'text-text-primary font-medium' : ''}>{since > 0 ? tf('lastContactAgo', language, { n: since }) : t('dates.today', language)}</span> : null}
+                                    : since !== null ? <span className={stale ? 'text-text-primary font-medium' : ''}>{since > 0 ? tf('lastContactAgo', language, { n: since }) : t('lastContactToday', language)}</span> : null}
                                 </span>
                             </span>
                             <span className="flex justify-between items-end gap-3 mt-0.5 text-[13px] text-text-secondary">

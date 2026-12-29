@@ -1,4 +1,5 @@
 import React from 'react';
+import { PlusIcon } from '../icons';
 import { Customer } from '../../types';
 import { t, tf } from '../../localization';
 import { formatMoney } from '../../lib/currency';
@@ -20,7 +21,7 @@ export const ProductsCard: React.FC<{ customer: Customer; language: 'en' | 'zh';
     <section className="part">
       <div className="flex items-center justify-between gap-2 mb-2">
         <h3 className="card-title">{t('products.title', language)}</h3>
-        <button onClick={onEdit} className="btn btn-ghost btn-sm -mr-2">{t(customer.products?.length ? 'products.edit' : 'products.add', language)}</button>
+        <button onClick={onEdit} className="btn btn-ghost btn-sm -mr-2">{!customer.products?.length && <PlusIcon className="w-4 h-4" />}{t(customer.products?.length ? 'products.edit' : 'products.add', language)}</button>
       </div>
       {!customer.products?.length ? <p className="text-sm text-text-secondary">{t('products.none', language)}</p> : (
         <ul className="divide-y divide-border">

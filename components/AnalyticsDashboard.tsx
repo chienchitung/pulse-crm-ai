@@ -68,6 +68,10 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
     const maxCount = Math.max(...funnel.map(f => f.count), 1);
     const maxWeek = Math.max(...m.activityByWeek.map(w => sum(w.counts)), 1);
 
+    // With hardly any data yet, a line of text says more than an empty table or chart.
+    const active = m.activityByWeek.some(w => sum(w.counts) > 0);
+    const moved = m.stageConversion.some(s => s.rate) || m.avgDaysInStage.some(s => s.days != null);
+
     const [activeWeek, setActiveWeek] = useState<number | null>(null);
     const [activityTable, setActivityTable] = useState(false);
     const [insight, setInsight] = useState<string | null>(null);
@@ -89,7 +93,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
             <div className="grid grid-cols-1 min-[320px]:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-5 lg:gap-6 pt-1">
                 <StatCard title={t('pipelineValue', language)} value={moneyShort(m.pipelineValue)} fullValue={money(m.pipelineValue)} second={secondShort(m.pipelineValue)} description={t('pipelineValueDesc', language)} />
                 <StatCard title={t('dash.weightedForecast', language)} value={moneyShort(m.weightedForecast)} fullValue={money(m.weightedForecast)} second={secondShort(m.weightedForecast)} help={!missing && <ForecastHelp metrics={m} money={n => money(Math.round(n))} language={language} />} />
-                <StatCard title={t('dash.winRate', language)} value={pct(m.winRate)} description={t('dash.winRateDesc', language)} />
+                <StatCard title={t('dash.winRate', language)} value={pct(m.winRate)} second={m.winRate === null ? t('dash.noneClosed', language) : undefined} description={t('dash.winRateDesc', language)} />
                 <StatCard title={t('dash.wonValue', language)} value={moneyShort(m.wonValue)} fullValue={money(m.wonValue)} second={secondShort(m.wonValue)} description={t('dash.wonValueDesc', language)} />
             </div>
 
@@ -104,7 +108,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
                                         {translateStatus(status, language)}
                                         <span className="text-text-secondary tabular-nums">{count}</span>
                                     </span>
-                                    <span className="text-xs text-text-secondary tabular-nums">{money(Math.round(value))}{secondShort(value) && ` · ${secondShort(value)}`}</span>
+                                    {value > 0 && <span className="text-xs text-text-secondary tabular-nums">{money(Math.round(value))}{secondShort(value) && ` · ${secondShort(value)}`}</span>}
                                 </div>
                                 <div className="h-2 bg-secondary">
                                     <div className={`h-full transition-all duration-500 ease-out ${status === CustomerStatus.CLOSED_WON ? 'bg-won' : status === CustomerStatus.CLOSED_LOST ? 'chart-neutral' : 'bg-ink'}`} style={{ width: `${(count / maxCount) * 100}%` }} />
@@ -115,7 +119,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
                 </Panel>
 
                 <Panel title={t('dash.conversion', language)}>
-                    <table className="w-full text-sm">
+                    {!moved ? <p className="text-sm text-text-secondary">{t('dash.noMoves', language)}</p> : <table className="w-full text-sm">
                         <thead className="text-xs text-text-secondary text-left">
                             <tr><th className="font-medium pb-2">{t('dash.stage', language)}</th><th className="font-medium pb-2 text-right">{t('dash.rate', language)}</th><th className="font-medium pb-2 text-right">{t('dash.avgDays', language)}</th></tr>
                         </thead>
@@ -128,12 +132,12 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
                                 </tr>
                             ))}
                         </tbody>
-                    </table>
+                    </table>}
                 </Panel>
 
                 <Panel
                     title={t('dash.activity', language)}
-                    action={
+                    action={active &&
                         <div className="flex rounded-md bg-secondary p-[3px] text-[13px]" role="group" aria-label={t('dash.activity', language)}>
                             {[false, true].map(table => (
                                 <button key={String(table)} type="button" aria-pressed={activityTable === table} onClick={() => setActivityTable(table)}
@@ -144,7 +148,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
                         </div>
                     }
                 >
-                    {activityTable ? (
+                    {!active ? <p className="text-sm text-text-secondary">{t('dash.noActivity', language)}</p> : activityTable ? (
                         <table className="w-full text-sm">
                             <thead className="text-xs text-text-secondary">
                                 <tr>
@@ -217,11 +221,11 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
                             </div>
                         </div>
                     )}
-                    <div className="flex flex-wrap gap-3 mt-3 text-xs text-text-secondary">
+                    {active && <div className="flex flex-wrap gap-3 mt-3 text-xs text-text-secondary">
                         {TYPES.map(type => (
                             <span key={type} className="flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-sm ${TYPE_COLORS[type]}`} />{translateInteractionType(type, language)}</span>
                         ))}
-                    </div>
+                    </div>}
                 </Panel>
 
                 <Panel

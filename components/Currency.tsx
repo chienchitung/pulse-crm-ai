@@ -5,8 +5,8 @@ import { CURRENCIES, Rate, convertMoney, formatMoney } from '../lib/currency';
 import { Customer } from '../types';
 
 const KEY = 'pulse.fx.v1';
-function cached(): { rates: Rate[]; fetched: string } { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || { rates: [], fetched: '' }; } catch { return { rates: [], fetched: '' }; } }
-const Context = createContext<{ currency: string; setCurrency: (s: string) => void; /** Shown next to the main currency; '' for none. */ second: string; setSecond: (s: string) => void; swap: () => void; rates: Rate[]; fetched: string; error: boolean; loading: boolean; /** Tells whether new rates came in. */ refresh: () => Promise<boolean> }>({ currency: 'USD', setCurrency: () => {}, second: '', setSecond: () => {}, swap: () => {}, rates: [], fetched: '', error: false, loading: false, refresh: async () => false });
+function cached(): { rates: Rate[] } { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || { rates: [] }; } catch { return { rates: [] }; } }
+const Context = createContext<{ currency: string; setCurrency: (s: string) => void; /** Shown next to the main currency; '' for none. */ second: string; setSecond: (s: string) => void; swap: () => void; rates: Rate[]; error: boolean; loading: boolean; /** Tells whether new rates came in. */ refresh: () => Promise<boolean> }>({ currency: 'USD', setCurrency: () => {}, second: '', setSecond: () => {}, swap: () => {}, rates: [], error: false, loading: false, refresh: async () => false });
 export const useCurrency = () => useContext(Context);
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrency] = useState(() => { try { const s = localStorage.getItem('pulse.currency'); return CURRENCIES.includes(s as typeof CURRENCIES[number]) ? s! : 'USD'; } catch { return 'USD'; } });
@@ -18,11 +18,12 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(async (): Promise<boolean> => {
     setLoading(true);
     try {
-      const response = await fetch('https://api.frankfurter.dev/v2/rates?base=USD&quotes=' + CURRENCIES.filter(c => c !== 'USD').join(','), { signal: AbortSignal.timeout(12000) });
+      // 'no-cache': the browser may otherwise answer with rates it got hours ago.
+      const response = await fetch('https://api.frankfurter.dev/v2/rates?base=USD&quotes=' + CURRENCIES.filter(c => c !== 'USD').join(','), { cache: 'no-cache', signal: AbortSignal.timeout(12000) });
       if (!response.ok) throw new Error('rates');
       const data: unknown = await response.json();
       if (!Array.isArray(data) || !data.length || !data.every(r => r.base === 'USD' && CURRENCIES.includes(r.quote) && Number.isFinite(r.rate) && r.rate > 0 && typeof r.date === 'string')) throw new Error('invalid rates');
-      const next = { rates: data as Rate[], fetched: new Date().toISOString() };
+      const next = { rates: data as Rate[] };
       setCache(next); setError(false);
       try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
       return true;
@@ -46,17 +47,14 @@ export function CurrencyControls({ language }: { language: 'zh' | 'en' }) {
     return () => clearTimeout(timer);
   }, [justUpdated]);
   const update = async () => { setJustUpdated(false); setJustUpdated(await fx.refresh()); };
-  const locale = zh ? 'zh-TW' : 'en-US';
-  const date = fx.rates.map(r => r.date).sort()[0];
   const rate = fx.second ? convertMoney(1, fx.currency, fx.second, fx.rates) : null;
-  const fetched = fx.fetched ? new Date(fx.fetched) : null;
-  const sameDay = fetched?.toDateString() === new Date().toDateString();
-  const at = fetched?.toLocaleString(locale, { ...(sameDay ? {} : { month: 'numeric', day: 'numeric' }), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const day = date?.split('-').slice(1).map(Number).join('/');
-  // The rates come out once a day, so the time of the last check is what tells that an update worked.
+  const shown = fx.rates.filter(r => r.quote === fx.currency || r.quote === fx.second);
+  const day = (shown.length ? shown : fx.rates).map(r => r.date).sort()[0]?.split('-').slice(1).map(Number).join('/');
+  // The rates come out once a day, so their own date is shown, not the time they were fetched.
   const status = fx.loading ? (zh ? '更新中…' : 'Updating…')
-    : fx.error ? (at ? (zh ? `更新失敗，沿用 ${at} 取得的匯率` : `Update failed. Using the rates from ${at}`) : (zh ? '拿不到匯率，暫時不換算' : 'No rates, so amounts are not converted'))
-    : date ? (zh ? `Frankfurter ${day} 匯率 · ${at} 更新` : `Frankfurter rates of ${day} · updated ${at}`) : '';
+    : fx.error ? (day ? (zh ? `更新失敗，沿用 ${day} 的匯率` : `Update failed. Using the rates of ${day}`) : (zh ? '拿不到匯率，暫時不換算' : 'No rates, so amounts are not converted'))
+    : !day ? '' : justUpdated ? (zh ? `已是最新：${day} 的匯率` : `Up to date: rates of ${day}`)
+    : (zh ? `${day} 的匯率，每天更新一次（Frankfurter）` : `Rates of ${day}, updated once a day (Frankfurter)`);
   const pick = 'input w-auto min-w-0 flex-1 sm:flex-none h-9 py-1 pl-2 pr-1';
   return (
     <div className="flex gap-x-3 gap-y-1 items-center flex-wrap">
@@ -72,7 +70,7 @@ export function CurrencyControls({ language }: { language: 'zh' | 'en' }) {
       </div>
       <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto text-xs text-text-secondary">
         <div className="min-w-0">
-          {rate != null && <p className="tabular-nums"><span className="text-text-primary font-medium">{`1 ${fx.currency} = ${Number(rate.toPrecision(4)).toLocaleString('en-US', { maximumSignificantDigits: 4 })} ${fx.second}`}</span>{zh ? '（非銀行成交價）' : ' (for reference, not a bank quote)'}</p>}
+          {rate != null && <p className="tabular-nums"><span className="text-text-primary font-medium">{`1 ${fx.currency} = ${Number(rate.toPrecision(4)).toLocaleString('en-US', { maximumSignificantDigits: 4 })} ${fx.second}`}</span>{zh ? '（參考用，非銀行牌告）' : ' (for reference, not a bank quote)'}</p>}
           <p role="status">{status}</p>
         </div>
         <button type="button" className="btn btn-ghost btn-icon btn-sm flex-shrink-0 -mr-2 sm:mr-0" onClick={() => void update()} disabled={fx.loading} aria-label={zh ? '更新匯率' : 'Refresh rates'} title={zh ? '更新匯率' : 'Refresh rates'}>

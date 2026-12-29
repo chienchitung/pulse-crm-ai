@@ -143,8 +143,6 @@ const CalendarPage: React.FC<{
               ))}
             </div>
           )}
-          <button onClick={() => onOpenTodo({ date: selected < today ? today : selected })} className="btn btn-secondary hidden md:inline-flex mr-1">{t('todo.add', language)}</button>
-          <button onClick={() => onOpenMeeting({ date: selected < today ? today : selected })} className="btn btn-primary hidden md:inline-flex">{t('meetings.schedule', language)}</button>
         </div>
         <div role="group" aria-label={t('meetings.show', language)} className="flex flex-wrap gap-x-1 -ml-2">
           {KINDS.map(k => (

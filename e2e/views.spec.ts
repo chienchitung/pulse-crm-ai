@@ -79,18 +79,16 @@ test('starts empty, and examples from an earlier version can be cleared without 
   await expect(later.getByText('位示範客戶。').first()).toContainText('已移除');
 });
 
-test('rates can be updated, and say when that was', async ({ page }) => {
+test('rates can be updated, and say of which day they are', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await seed(page, [customer('a')]);
-  await page.clock.setFixedTime(new Date('2026-01-02T09:05:00'));
   await openView(page, 'dashboard');
-  const status = page.getByRole('status').filter({ hasText: 'Frankfurter' });
+  const status = page.getByRole('status').filter({ hasText: '1/1 的匯率' });
   await expect(page.getByText('1 USD = 32 TWD')).toBeVisible();
-  await expect(status).toHaveText('Frankfurter 1/1 匯率 · 09:05 更新');
-  await page.clock.setFixedTime(new Date('2026-01-02T10:30:00'));
+  await expect(status).toHaveText('1/1 的匯率，每天更新一次（Frankfurter）');
   const update = page.getByRole('button', { name: '更新匯率' });
   await update.click();
-  await expect(status).toHaveText('Frankfurter 1/1 匯率 · 10:30 更新');
+  await expect(status).toHaveText('已是最新：1/1 的匯率');
   // On a phone the button is beside the text, not on a row of its own.
   const [text, button] = [(await status.boundingBox())!, (await update.boundingBox())!];
   expect(button.y).toBeLessThan(text.y + text.height);
@@ -98,5 +96,5 @@ test('rates can be updated, and say when that was', async ({ page }) => {
 
   await page.route('https://api.frankfurter.dev/**', r => r.fulfill({ status: 500 }));
   await update.click();
-  await expect(page.getByText('更新失敗，沿用 10:30 取得的匯率')).toBeVisible();
+  await expect(page.getByText('更新失敗，沿用 1/1 的匯率')).toBeVisible();
 });
