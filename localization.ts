@@ -118,7 +118,7 @@ export const translations = {
             overdue: 'Overdue', dueToday: 'Due today', stale: 'Going cold', noNextAction: 'No next action', undated: 'No date', upcoming: 'Coming up',
             daysOverdue: '{n} days overdue', daysSince: 'No contact for {n} days', inDays: 'Due in {n} days',
             showAll: 'Show all {n}', showLess: 'Show less', complete: 'Done', snooze: 'Snooze 1 day', defaultAction: 'Follow up with {name}', log: 'Log', open: 'Open', setAction: 'Set action',
-            aiHint: 'AI tip', aiHintLoad: 'Get AI tips for the top 5',
+            aiHint: 'AI tip', aiHintLoad: 'Get AI tips for the top 5', aiHintLoadAll: 'Get AI suggestions',
             statOverdue: 'Overdue', statToday: 'Due today', statStale: 'Going cold', statForecast: 'Expected sales',
         },
         todo: {
@@ -490,7 +490,7 @@ export const translations = {
             overdue: '已逾期', dueToday: '今天到期', stale: '客戶變冷', noNextAction: '未設下一步', undated: '未排日期', upcoming: '即將到期',
             daysOverdue: '逾期 {n} 天', daysSince: '已 {n} 天未聯絡', inDays: '{n} 天後到期',
             showAll: '顯示全部 {n} 筆', showLess: '收合', complete: '完成', snooze: '延後 1 天', defaultAction: '跟進 {name}', log: '記錄', open: '開啟', setAction: '設定行動',
-            aiHint: 'AI 建議', aiHintLoad: '為前 5 位取得 AI 建議',
+            aiHint: 'AI 建議', aiHintLoad: '為前 5 位取得 AI 建議', aiHintLoadAll: '取得 AI 建議',
             statOverdue: '已逾期', statToday: '今天到期', statStale: '客戶變冷', statForecast: '預估成交金額',
         },
         todo: {

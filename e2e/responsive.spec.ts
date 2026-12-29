@@ -257,3 +257,15 @@ test('long addresses do not make a phone page slide sideways, and the logo leads
   await logo.click();
   await expect(page).toHaveURL(/\/today$/);
 });
+
+test('Today on a phone leaves out counts of zero and starts each customer under the heading', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, [customer('a', { lastContact: new Date().toISOString().slice(0, 10) })]);
+  await openView(page);
+  const group = page.getByRole('region', { name: '未設下一步' });
+  const [heading, name] = await Promise.all([group.getByRole('heading').boundingBox(), group.getByText('Name a').boundingBox()]);
+  expect(Math.abs(heading!.x - name!.x)).toBeLessThan(2);
+  await expect(page.getByText('客戶變冷')).toBeHidden();
+  await expect(group.getByText('未設下一步')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '取得 AI 建議', exact: true })).toBeVisible();
+});

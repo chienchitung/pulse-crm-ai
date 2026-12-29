@@ -69,23 +69,20 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
       case 'overdue': return tf('todayView.daysOverdue', language, { n: item.days });
       case 'stale': return tf('todayView.daysSince', language, { n: item.days });
       case 'upcoming': return tf('todayView.inDays', language, { n: item.days });
-      default: return t(`todayView.${item.kind}`, language);
+      default: return ''; // the heading says it
     }
   };
 
   const GROUPS: TaskKind[] = ['overdue', 'dueToday', 'stale', 'noNextAction', 'undated', 'upcoming'];
-  const REASON_TONE: Record<TaskKind, string> = {
-    overdue: 'text-rose-700 dark:text-rose-400', dueToday: 'marked', stale: 'text-text-primary',
-    noNextAction: 'text-text-secondary', undated: 'text-text-secondary', upcoming: 'text-text-primary',
-  };
 
   /** One line of the day: what to do first, for whom second. */
   const row = ({ key, onOpen, done, title, who, note, amount, when, actions }: {
     key: string; onOpen: () => void; done?: { label: string; run: () => void }; title: React.ReactNode; who: React.ReactNode;
     note?: React.ReactNode; amount?: React.ReactNode; when?: React.ReactNode; actions?: React.ReactNode;
   }) => (
-    <li key={key} className="group grid grid-cols-[2.75rem_minmax(0,1fr)_auto] md:grid-cols-[2.5rem_minmax(0,1fr)_8rem_8.5rem] items-start gap-y-1 py-3 border-b border-border last:border-b-0">
-      <span className="-ml-2 -mt-1.5 md:-mt-1">
+    <li key={key} className={`group grid ${done ? 'grid-cols-[2.75rem_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'} md:grid-cols-[2.5rem_minmax(0,1fr)_8rem_8.5rem] items-start gap-y-1 py-3 border-b border-border last:border-b-0`}>
+      {/* On a phone a line without a tick box starts at the edge, under its heading. */}
+      <span className={`-ml-2 -mt-1.5 md:-mt-1 ${done ? '' : 'hidden md:block'}`}>
         {done && (
           <button onClick={done.run} aria-label={done.label} title={t('todayView.complete', language)} className="w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-md group/tick">
             <span className="w-5 h-5 rounded border-[1.5px] border-text-secondary flex items-center justify-center text-transparent group-hover/tick:border-primary group-hover/tick:text-primary transition-colors"><CheckIcon className="w-3.5 h-3.5" strokeWidth={3} /></span>
@@ -98,8 +95,8 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
         {note && <span className="block mt-2 pl-3 border-l-[3px] border-marker text-[13px] leading-relaxed text-text-primary">{note}</span>}
       </button>
       <span className="hidden md:block text-sm tabular-nums text-right pr-2">{amount}</span>
-      <span className="flex flex-col items-end gap-1 pl-3 text-right">
-        <span className="text-[13px] font-medium whitespace-nowrap leading-5">{when}</span>
+      <span className={`flex flex-col items-end gap-1 pl-3 text-right ${when ? '' : 'self-center'}`}>
+        {when && <span className="text-[13px] font-medium whitespace-nowrap leading-5">{when}</span>}
         <span className="flex items-center justify-end whitespace-nowrap -mr-2">{actions}</span>
       </span>
     </li>
@@ -133,7 +130,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
         who: <>{todo ? person(c) : <span>{c.company}</span>}<StatusBadge status={c.status} language={language} />{amount && <span className="md:hidden tabular-nums">{formatMoney(c.dealValue!, c.dealCurrency || 'USD')}</span>}</>,
         note: hint && hint.replace(/\*\*/g, ''),
         amount,
-        when: <span className={REASON_TONE[item.kind]} title={todo?.dueDate ? formatDate(todo.dueDate, language) : undefined}>{reason(item)}</span>,
+        when: reason(item) && <span className={item.kind === 'overdue' ? 'text-rose-700 dark:text-rose-400' : ''} title={todo?.dueDate ? formatDate(todo.dueDate, language) : undefined}>{reason(item)}</span>,
         actions: todo
           ? item.kind === 'undated'
             ? <button onClick={() => onOpenTodo({ customerId: c.id, todo })} className="btn btn-ghost btn-sm">{t('todo.setDate', language)}</button>
@@ -173,10 +170,11 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
       : <button onClick={() => onAddTodo(c.id, { description: renewal(c, p), dueDate: today })} className="btn btn-secondary btn-sm mr-2">{t('products.renew', language)}</button>,
   })));
 
-  const figure = (label: string, value: string | number, tone = '', note?: string, box = '', help?: React.ReactNode) => (
-    <div className={`metric-card min-w-0 ${box}`}>
+  /** Large on a computer. On a phone a short line, without the ones that are zero. */
+  const figure = (label: string, value: string | number, { tone = '', note, box = '', help, zero = !value }: { tone?: string; note?: string; box?: string; help?: React.ReactNode; zero?: boolean } = {}) => (
+    <div className={`metric-card min-w-0 items-baseline gap-x-1.5 sm:block ${zero ? 'hidden' : 'flex flex-wrap'} ${box}`}>
       <dt className="text-[13px] text-text-secondary">{label}{help && <span className="ml-2">{help}</span>}</dt>
-      <dd className="mt-0.5 text-2xl leading-8 font-semibold tabular-nums"><span className={value ? tone : 'text-text-secondary'}>{value}</span></dd>
+      <dd className="sm:mt-0.5 text-base sm:text-2xl sm:leading-8 font-semibold tabular-nums"><span className={zero ? 'text-text-secondary' : tone}>{value}</span></dd>
       {note && <dd className="text-[13px] text-text-secondary tabular-nums">{note}</dd>}
     </div>
   );
@@ -186,14 +184,16 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
   return (
     <div className="h-full overflow-y-auto -mx-4 md:-mx-8 px-4 md:px-8">
       <div className="max-w-5xl mx-auto pb-10">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-x-10 gap-y-5 pt-1 pb-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-x-10 gap-y-2 sm:gap-y-5 pt-1 pb-5 sm:pb-6">
           <p className="text-[28px] leading-9 font-semibold">{longDate} <span className="font-normal text-text-secondary whitespace-nowrap">{weekday}</span></p>
-          <dl className="grid grid-cols-3 sm:flex gap-x-6 sm:gap-x-9 gap-y-3">
-            {figure(t('todayView.statOverdue', language), count('overdue'), 'text-rose-700 dark:text-rose-400')}
-            {figure(t('todayView.statToday', language), count('dueToday'), 'marked')}
+          <dl className="flex flex-wrap sm:flex-nowrap gap-x-5 sm:gap-x-9 gap-y-1">
+            {figure(t('todayView.statOverdue', language), count('overdue'), { tone: 'text-rose-700 dark:text-rose-400' })}
+            {figure(t('todayView.statToday', language), count('dueToday'), { tone: 'marked' })}
             {figure(t('todayView.statStale', language), count('stale'))}
-            {figure(t('todayView.statForecast', language), missing ? '—' : formatMoney(Math.round(metrics.weightedForecast), fx.currency), '', missing ? '' : second(metrics.weightedForecast), 'col-span-3 sm:border-l sm:border-border sm:pl-9',
-              !missing && <ForecastHelp metrics={metrics} money={n => formatMoney(Math.round(n), fx.currency)} language={language} />)}
+            {figure(t('todayView.statForecast', language), missing ? '—' : formatMoney(Math.round(metrics.weightedForecast), fx.currency), {
+              zero: !missing && !metrics.weightedForecast, note: missing ? '' : second(metrics.weightedForecast), box: 'basis-full sm:basis-auto sm:border-l sm:border-border sm:pl-9',
+              help: !missing && <ForecastHelp metrics={metrics} money={n => formatMoney(Math.round(n), fx.currency)} language={language} />,
+            })}
           </dl>
         </div>
 
@@ -202,9 +202,9 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
         ) : <div className="space-y-4">{meetingSection('meetings.today', meetingsToday)}{meetingSection('meetings.toLog', toLog, true)}{GROUPS.slice(0, 2).map(renderGroup)}{expirySection}{GROUPS.slice(2).map(renderGroup)}</div>}
 
         {items.length > 0 && (
-          <div className="mt-8 pt-4 border-t border-border flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-text-secondary">
-            <span className="flex-grow basis-60">{t('todayView.subtitle', language)}</span>
-            <button onClick={loadHints} disabled={loadingHints} className="btn btn-secondary">{loadingHints ? t('generating', language) : t('todayView.aiHintLoad', language)}</button>
+          <div className="mt-4 sm:mt-8 pt-4 border-t border-border flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-text-secondary">
+            {items.length > 1 && <span className="flex-grow basis-60">{t('todayView.subtitle', language)}</span>}
+            <button onClick={loadHints} disabled={loadingHints} className="btn btn-secondary">{loadingHints ? t('generating', language) : t(new Set(items.map(i => i.customer.id)).size > 5 ? 'todayView.aiHintLoad' : 'todayView.aiHintLoadAll', language)}</button>
           </div>
         )}
       </div>
