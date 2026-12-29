@@ -27,6 +27,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useDueReminders } from '../hooks/useDueReminders';
 import { DriveActions, DriveBanner, useDriveActions } from './DriveAccount';
 import { HomePage } from './HomePage';
+import { AppSkeleton, ViewSkeleton, isFlush } from './Skeletons';
 import { DriveSync, driveAvailable, useDriveSync } from '../hooks/useDriveSync';
 import { useCustomerStore } from '../hooks/useCustomerStore';
 import { isCloud } from '../lib/supabase';
@@ -47,12 +48,6 @@ const CalendarPage = lazy(() => import('./calendar/CalendarPage'));
 const SettingsPage = lazy(() => import('./SettingsPage'));
 const ImportCsvModal = lazy(() => import('./ImportCsvModal'));
 
-
-const ViewSkeleton = () => (
-  <div className="space-y-3 max-w-5xl mx-auto" aria-busy="true">
-    {[0, 1, 2, 3].map(i => <div key={i} className="h-16 rounded-lg bg-secondary animate-pulse" />)}
-  </div>
-);
 
 const isTypingTarget = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
@@ -77,6 +72,8 @@ interface WorkspaceProps {
   onSignOut: () => void;
 }
 
+const skeletonOf = ({ mainView, viewMode }: Prefs) => (mainView === 'management' && viewMode === 'kanban' && innerWidth >= 768 ? 'board' : mainView);
+
 /** Owns the customer data. With Google sign-in set up, nothing but the sign-in page shows until the user is signed in. */
 export const Workspace: React.FC<WorkspaceProps> = props => {
   const { prefs: { language }, updatePrefs, userId } = props;
@@ -91,6 +88,8 @@ export const Workspace: React.FC<WorkspaceProps> = props => {
     wasSignedIn.current = signedIn;
   }, [signedIn]);
   if (driveAvailable && !drive.account) {
+    // Back from Google's window: the app is on its way, so the home page would look like a failed sign-in.
+    if (drive.signingIn) return <AppSkeleton view={skeletonOf(props.prefs)} collapsed={props.prefs.sidebarCollapsed} label={t('signInDialog.signingIn', language)} />;
     return <HomePage actions={driveActions} language={language} onToggleLanguage={() => updatePrefs({ language: language === 'en' ? 'zh' : 'en' })} />;
   }
   return <WorkspaceView {...props} store={{ ...store, loaded: store.loaded && drive.ready }} drive={drive} driveActions={driveActions} />;
@@ -398,6 +397,8 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   const showBoardBack = showBack && !isPhone && viewMode === 'list' && boardCustomerId === selectedCustomerId;
   const showBoard = mainView === 'management' && !settingsSection && viewMode === 'kanban' && !isPhone;
 
+  const skeleton = settingsSection ? 'settings' : skeletonOf(prefs);
+
   // While customers are still loading, the one in the address may not be here yet.
   const isKnown = (id?: string | null) => !store.loaded || customers.some(c => c.id === id);
   usePageAddress(
@@ -508,11 +509,11 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
           </div>
         )}
 
-        <main id="main-content" tabIndex={-1} className={`flex-grow min-h-0 outline-none ${mainView === 'management' && !settingsSection && customers.length > 0 ? 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0' : 'px-4 md:px-8 pt-5 md:pt-8 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0'}`}>
+        <main id="main-content" tabIndex={-1} className={`flex-grow min-h-0 outline-none ${isFlush(skeleton) && (customers.length > 0 || !store.loaded) ? 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0' : 'px-4 md:px-8 pt-5 md:pt-8 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0'}`}>
           <div key={mainView} className="animate-fade-in h-full">
-            <ErrorBoundary language={language}><Suspense fallback={<ViewSkeleton />}>
+            <ErrorBoundary language={language}><Suspense fallback={<ViewSkeleton view={skeleton} />}>
             {settingsSection ? <SettingsPage section={settingsSection} onSection={setSettingsSection} language={language} theme={theme} userEmail={userEmail} drive={drive} driveActions={driveActions} onLanguage={language => updatePrefs({ language })} onTheme={theme => updatePrefs({ theme })} dueReminders={prefs.dueReminders} onDueReminders={on => updatePrefs({ dueReminders: on })} dataItems={dataItems} onBack={() => setSettingsSection(null)} /> : !store.loaded ? (
-              <ViewSkeleton />
+              <ViewSkeleton view={skeleton} />
             ) : customers.length === 0 ? (
               <WelcomeScreen onOpenAddCustomerModal={openAddModal} language={language} />
             ) : (<>

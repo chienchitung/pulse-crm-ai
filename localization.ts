@@ -203,7 +203,7 @@ export const translations = {
         },
         signInDialog: {
             title: 'Sign in to PulseCRM AI', why: 'Your customers are kept on your own Google Drive, not with us. That is why you sign in with a Google account.',
-            button: 'Sign in with Google', waiting: 'Continue in the Google window...', tick: 'Google will ask about access to Drive: please tick that box. PulseCRM AI can only open the files it creates.',
+            button: 'Sign in with Google', waiting: 'Continue in the Google window...', signingIn: 'Signing in…', tick: 'Google will ask about access to Drive: please tick that box. PulseCRM AI can only open the files it creates.',
             noAccount: 'No Google account?', create: 'Create one free with any email address', agree: 'By signing in you agree to the', and: 'and the',
         },
         capture: {
@@ -575,7 +575,7 @@ export const translations = {
         },
         signInDialog: {
             title: '登入 PulseCRM AI', why: '客戶資料會存在你自己的 Google Drive，我們不會保存，所以需要用 Google 帳號登入。',
-            button: '使用 Google 帳號登入', waiting: '請在 Google 視窗繼續...', tick: 'Google 會詢問是否允許存取 Drive，請勾選。PulseCRM AI 只能存取它自己建立的檔案。',
+            button: '使用 Google 帳號登入', waiting: '請在 Google 視窗繼續...', signingIn: '登入中…', tick: 'Google 會詢問是否允許存取 Drive，請勾選。PulseCRM AI 只能存取它自己建立的檔案。',
             noAccount: '沒有 Google 帳號？', create: '用任何信箱都能免費建立', agree: '登入即表示同意', and: '和',
         },
         capture: {

@@ -45,6 +45,8 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
     return read<DriveAccount>(ACCOUNT_KEY);
   });
   const [status, setStatusState] = useState<DriveStatus>(() => (readToken() || (account && canRenew(account.id)) ? 'saved' : 'expired'));
+  /** The user has said yes in Google's window; what follows takes a few seconds. */
+  const [signingIn, setSigningIn] = useState(false);
   const latest = useRef(customers);
   latest.current = customers;
   const isLeader = useRef(false);
@@ -194,7 +196,7 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
   const connect = useCallback(async (askAboutLocal: (own: Customer[], email: string) => Promise<'upload' | 'discard' | 'cancel'>): Promise<ConnectProblem | null> => {
     const known = read<DriveAccount>(ACCOUNT_KEY);
     try {
-      const token = await requestToken(known?.email, !!known && !!readAiKey()?.onDrive, known?.id);
+      const token = await requestToken(known?.email, !!known && !!readAiKey()?.onDrive, known?.id, () => setSigningIn(true));
       const user = await driveClient(token.token).user();
       if (known) {
         // Another account's Drive must not receive this one's customers.
@@ -215,7 +217,7 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
       setStatus('syncing');
       saveAccount(user);
       return null;
-    } catch (err) { return problemOf(err); }
+    } catch (err) { return problemOf(err); } finally { setSigningIn(false); }
   }, [saveAccount, setCustomers, setStatus, sync]);
 
   /**
@@ -257,7 +259,7 @@ export const useDriveSync = (customers: Customer[], setCustomers: React.Dispatch
   /** False on a new device until the first answer from Drive, when an empty list does not mean there are no customers. */
   const ready = !account || !!account.fileId || status !== 'syncing';
 
-  return { account, status, ready, sync, connect, signOut };
+  return { account, status, ready, signingIn, sync, connect, signOut };
 };
 
 export type DriveSync = ReturnType<typeof useDriveSync>;

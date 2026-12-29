@@ -10,6 +10,7 @@ import { Prefs, loadPrefs, savePrefs } from './lib/storage';
 import { readPath, withPage } from './lib/pages';
 import { CurrencyProvider } from './components/Currency';
 import { FeedbackDialog } from './components/FeedbackDialog';
+import { AppSkeleton } from './components/Skeletons';
 import { Workspace } from './components/Workspace';
 
 /**
@@ -34,7 +35,7 @@ const App: React.FC = () => {
 
   let content: React.ReactNode;
   if (isCloud && auth.loading) {
-    content = <div className="h-screen flex items-center justify-center text-text-secondary">{t('auth.loading', language)}</div>;
+    content = <AppSkeleton view={prefs.mainView} collapsed={prefs.sidebarCollapsed} label={t('auth.loading', language)} />;
   } else if (isCloud && !auth.userId) {
     content = <AuthScreen language={language} onToggleLanguage={() => updatePrefs({ language: language === 'en' ? 'zh' : 'en' })} />;
   } else {
