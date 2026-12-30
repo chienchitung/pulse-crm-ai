@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useState } from 'react';
+import React, { useRef, useLayoutEffect, useState } from 'react';
+import { ArrowRight, Cloud, KeyRound, Maximize2, X } from 'lucide-react';
 import { GitHubMark, REPO_URL, Wordmark } from './ui';
 import { t } from '../localization';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -21,6 +22,13 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
   const privacy = privacyUrl(language);
   const [signingIn, setSigningIn] = useState(false);
   const signIn = () => { if (signedInBefore()) void actions.connect(); else setSigningIn(true); };
+  const preview = useRef<HTMLDialogElement>(null);
+  const [feature, setFeature] = useState<string>();
+  const start = (
+    <button type="button" className="btn btn-primary home-start" onClick={signIn} disabled={actions.busy}>
+      {t('home.start', language)} <ArrowRight aria-hidden="true" size={18} />
+    </button>
+  );
   useLayoutEffect(() => {
     const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
     if (visit?.type !== 'reload') {
@@ -50,13 +58,26 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
 
       <main>
         <div className="app-sidebar bg-background overflow-hidden">
-          <div className={`${WRAP} pt-10 md:pt-14 pb-10 md:pb-14`}>
-            <h1 className="text-[2.5rem] sm:text-6xl xl:text-7xl font-semibold tracking-tight leading-[1.2]">
-              <span className="block [text-wrap:balance]">{t('home.title1', language)}</span>
-              <span className="block [text-wrap:balance]">{t('home.title2', language)}<mark className="home-stroke">{t('home.title3', language)}</mark></span>
-            </h1>
-            <p className="mt-5 md:mt-6 max-w-2xl text-base md:text-lg text-text-secondary leading-relaxed">{t('home.lead', language)}</p>
-            <div className="mt-10 md:mt-12"><DeskScene language={language} still={still} /></div>
+          <div className={`${WRAP} home-hero`}>
+            <div>
+              <h1 className="font-semibold tracking-tight leading-[1.25]" lang={language === 'zh' ? 'zh-Hant' : 'en'}>
+                <span className="block">{t('home.title1', language)}</span>
+                <mark className="home-stroke">{t('home.title3', language)}</mark>
+              </h1>
+              <p className="mt-6 max-w-lg text-base md:text-lg text-text-secondary leading-relaxed">{t('home.lead', language)}</p>
+              <div className="mt-8 flex items-center flex-wrap gap-5">
+                {start}
+                <a href="#home-features" className="font-medium hover:underline">{t('home.explore', language)} ↓</a>
+              </div>
+            </div>
+            <DeskScene language={language} still={still} />
+          </div>
+          <div className={WRAP}>
+            <div className="home-trust">
+              <a href="#home-data"><Cloud size={19} aria-hidden="true" />{t('home.drive', language)}</a>
+              <a href="#home-data"><KeyRound size={18} aria-hidden="true" />{t('home.key', language)}</a>
+              <a href={REPO_URL}><GitHubMark />{t('home.license', language)}</a>
+            </div>
           </div>
         </div>
 
@@ -67,9 +88,12 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
               <article key={key} className={`home-feature ${wide ? 'is-wide lg:col-span-3' : 'lg:col-span-2'}`} aria-labelledby={`home-${key}`}>
                 <h3 id={`home-${key}`} className="scroll-mt-24 text-xl md:text-2xl font-semibold">{t(`home.features.${key}.title`, language)}</h3>
                 <p className="mt-2 max-w-md text-text-secondary leading-relaxed">{t(`home.features.${key}.text`, language)}</p>
-                <div className="home-feature-screen">
+                <button type="button" className="home-feature-screen" aria-haspopup="dialog"
+                  aria-label={`${t('home.zoom', language)} · ${t(`home.features.${key}.nav`, language)}`}
+                  onClick={() => { setFeature(key); preview.current?.showModal(); }}>
+                  <span className="home-expand"><Maximize2 size={17} aria-hidden="true" /></span>
                   <img src={`/home/${key}-${language}.webp`} alt={t(`home.features.${key}.alt`, language)} width={wide ? 1640 : 816} height={wide ? 1120 : 1000} loading="lazy" />
-                </div>
+                </button>
               </article>
             ))}
           </div>
@@ -87,6 +111,17 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
           </dl>
           <p className="mt-10"><a href={privacy} className="font-medium underline underline-offset-4">{t('home.readPrivacy', language)}</a></p>
         </section>
+        <div className="app-sidebar">
+          <div className={`${WRAP} pt-14 flex flex-wrap items-center justify-between gap-6`}>
+            <h2 className={H2}>{t('home.closing', language)}</h2>
+            {start}
+          </div>
+        </div>
+        <dialog ref={preview} className="home-preview" aria-label={t('home.zoom', language)}
+          onClick={e => { if (e.target === e.currentTarget) preview.current?.close(); }}>
+          <button type="button" aria-label={t('home.close', language)} onClick={() => preview.current?.close()}><X size={22} aria-hidden="true" /></button>
+          {feature && <img src={`/home/${feature}-${language}.webp`} alt={t(`home.features.${feature}.alt`, language)} />}
+        </dialog>
       </main>
 
       <footer className="app-sidebar bg-background">
@@ -98,7 +133,7 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
           </div>
           <nav aria-label={t('home.nav.product', language)}>
             <ul className="footer-links">
-              {FEATURES.map(([key]) => <li key={key}><a href={`#home-${key}`}>{t(`home.features.${key}.title`, language)}</a></li>)}
+              {FEATURES.map(([key]) => <li key={key}><a href={`#home-${key}`}>{t(`home.features.${key}.nav`, language)}</a></li>)}
               <li><a href="#home-data">{t('home.nav.data', language)}</a></li>
               <li><button type="button" onClick={signIn} disabled={actions.busy}>{t('home.signIn', language)}</button></li>
             </ul>
