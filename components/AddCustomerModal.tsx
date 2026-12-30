@@ -325,7 +325,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
                   <input type="tel" id="customer-phone" name="phone" value={formData.phone} onChange={handleInputChange} className="input" />
                 </div>
         </div>
-        <details className="group border-t border-border" open={isEditMode || !!prefill}>
+        <details className="group border-t border-border" open={isEditMode || prefill?.dealValue != null || !!prefill?.nextAction || (!!prefill?.status && prefill.status !== CustomerStatus.LEAD)}>
           <summary className="cursor-pointer list-none flex items-center gap-2 py-3 text-sm font-semibold">
             <ChevronRight className="w-4 h-4 group-open:rotate-90" aria-hidden="true" />
             {language === 'zh' ? '商機與跟進' : 'Deal and follow-up'}
