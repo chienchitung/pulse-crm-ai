@@ -80,7 +80,7 @@ test('asks for the access code, retries a wrong one, then remembers it', async (
 
 test('voice capture keeps an undated follow-up and lets the user review it', async ({ page }) => {
   await fakeSpeech(page);
-  await mockAI(page, { name: 'Sarah', company: 'Bright', nextActionDescription: '寄報價單' });
+  await mockAI(page, { name: 'Sarah', company: 'Bright', phone: '02-5555-1111', phoneChoices: ['02-5555-1111', '02-5555-2222'], nextActionDescription: '寄報價單' });
   await seed(page, [customer('a')]);
   await openView(page);
   await page.keyboard.press('n');
@@ -93,6 +93,8 @@ test('voice capture keeps an undated follow-up and lets the user review it', asy
   await capture.getByRole('button', { name: '填入表單' }).click();
   await expect(page.locator('#customer-description')).toHaveValue('寄報價單');
   await expect(page.locator('#customer-dueDate')).toHaveValue('');
+  await page.getByRole('button', { name: '02-5555-2222' }).click();
+  await expect(page.locator('#customer-phone')).toHaveValue('02-5555-2222');
   await expect(page.locator('label[for=customer-name]')).toContainText('AI');
   await page.locator('#customer-name').fill('Sarah Chen');
   await expect(page.locator('label[for=customer-name]')).not.toContainText('AI');

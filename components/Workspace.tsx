@@ -1,3 +1,4 @@
+import type { CustomerDraft } from '../types';
 import React, { Suspense, lazy, useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { ArrowLeft, CalendarPlus, FileScan, ListPlus, UserRoundPlus } from 'lucide-react';
 import { Customer, CustomerStatus, InteractionType, Meeting } from '../types';
@@ -119,7 +120,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   useEffect(() => setAiSheetOpen(false), [selectedCustomerId, mainView]);
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
   const [customerToEdit, setCustomerToEdit] = useState<Customer | null>(null);
-  const [prefill, setPrefill] = useState<Partial<Customer> | null>(null);
+  const [prefill, setPrefill] = useState<CustomerDraft | null>(null);
   const pendingInteraction = useRef<{ summary: string; document?: File } | undefined>(undefined);
   const [isScanOpen, setIsScanOpen] = useState(false);
   /** The new-customer form holds what the AI read, so it no longer offers to read something. */
@@ -292,7 +293,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     closeCustomerModal();
   };
 
-  const handleExtracted = (data: Partial<Customer>, interactionSummary?: string, photo: File | null = null, document?: File) => {
+  const handleExtracted = (data: CustomerDraft, interactionSummary?: string, photo: File | null = null, document?: File) => {
     setIsCaptureOpen(false);
     setIsScanOpen(false);
     setCardPhoto(photo);

@@ -1,3 +1,4 @@
+import type { CustomerDraft } from '../types';
 import React, { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import { useDictation } from '../hooks/useDictation';
@@ -145,7 +146,7 @@ export const CompleteActionModal: React.FC<{
 export const SmartCaptureModal: React.FC<{
   isOpen: boolean;
   onClose: () => void;
-  onExtracted: (prefill: Partial<Customer>, interactionSummary?: string) => void;
+  onExtracted: (prefill: CustomerDraft, interactionSummary?: string) => void;
   language: Language;
 }> = ({ isOpen, onClose, onExtracted, language }) => {
   const [text, setText] = useState('');
@@ -200,7 +201,7 @@ export const SmartCaptureModal: React.FC<{
       const amount = readAmount(r.dealValue, r.dealCurrency, defaultDealCurrency(language));
       onExtracted({
         name: r.name, company: r.company, email: r.email, phone: r.phone, jobTitle: r.jobTitle, address: r.address, taxId: r.taxId,
-        dealValue: amount.value, dealCurrency: amount.currency,
+        dealValue: amount.value, dealCurrency: amount.currency, phoneChoices: r.phoneChoices, checkCurrency: !!amount.value && !r.dealCurrency?.trim(),
         keyContacts: (r.keyContacts ?? []).filter(c => c.name).map(c => ({ ...c, id: generateId() })),
         customerPainPoints: r.customerPainPoints ?? [],
         competitors: r.competitors ?? [],
@@ -216,7 +217,7 @@ export const SmartCaptureModal: React.FC<{
   return (
     <Modal size="md" isOpen={isOpen} onClose={onClose} confirmClose={text.trim() ? t('modal.discard', language) : undefined} title={language === 'zh' ? 'AI 智慧輸入' : 'AI capture'}>
       <div className="space-y-3">
-        <p className="text-sm text-text-secondary">{t('capture.help', language)}</p>
+        <p className="text-sm text-text-secondary">{language === 'zh' ? '貼上文字或使用語音輸入，確認內容後再讓 AI 填入表單。' : 'Paste or dictate customer details. Review the text before AI fills in the form.'}</p>
         {gmail.status.connected && !inbox && (
           <button type="button" onClick={loadInbox} disabled={inboxLoading} className="btn btn-sm btn-secondary">
             {inboxLoading ? t('gmail.loadingInbox', language) : `✉ ${t('gmail.fromInbox', language)}`}

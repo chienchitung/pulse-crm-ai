@@ -1,8 +1,8 @@
+import type { CustomerDraft } from '../types';
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera } from 'lucide-react';
 import Modal from './Modal';
 import { t } from '../localization';
-import { Customer } from '../types';
 import { prepareCard } from '../lib/driveFiles';
 import { toBase64 } from '../lib/documents';
 import { extractCustomerFromCard } from '../services/geminiService';
@@ -24,7 +24,7 @@ export const usePhotoUrl = (photo: File | null) => {
 /** Takes or picks a photo of a business card, and hands over what it says. */
 export const CardScanModal: React.FC<{
   onClose: () => void;
-  onScanned: (prefill: Partial<Customer>, photo: File) => void;
+  onScanned: (prefill: CustomerDraft, photo: File) => void;
   savesPhoto: boolean;
   language: 'en' | 'zh';
 }> = ({ onClose, onScanned, savesPhoto, language }) => {
@@ -46,7 +46,7 @@ export const CardScanModal: React.FC<{
       if (closed.current) return;
       if (!found.name && !found.company) { setError(t('card.empty', language)); return setPhoto(null); }
       const { name, company, email, phone, jobTitle, address, taxId } = found;
-      onScanned({ name, company, email, phone, jobTitle, address, taxId }, small);
+      onScanned({ name, company, email, phone, phoneChoices: found.phoneChoices, jobTitle, address, taxId }, small);
     } catch (e) {
       if (closed.current) return;
       setError(aiErrorMessage(e, language));

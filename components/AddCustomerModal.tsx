@@ -1,4 +1,5 @@
 import { ProductFields, ProductRow, rowsMissingName, toProducts, toRows } from './ProductFields';
+import type { CustomerDraft } from '../types';
 import React, { useState, useEffect, useRef } from 'react';
 import { CURRENCIES, defaultDealCurrency, rememberDealCurrency } from '../lib/currency';
 import { DealAmount } from './Currency';
@@ -27,7 +28,7 @@ interface AddCustomerModalProps {
   customerToEdit: Customer | null;
   /** Pre-filled values for a new customer (e.g. from smart capture). */
   aiFilled: boolean;
-  prefill?: Partial<Customer> | null;
+  prefill?: CustomerDraft | null;
   /** The business card the values were read from, shown for checking. */
   /** Ways to have the AI fill in the form of a new customer; they open on top of it. */
   onScanCard?: () => void;
@@ -126,9 +127,10 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
   const today = todayISO();
   const monday = addDays(today, 7 - ((new Date(today + 'T12:00:00').getDay() + 6) % 7));
   const { nextAction, dealValue, dealCurrency, status } = formData;
-  const moreCount = [formData.taxId, formData.address, formData.internalNote, ...formData.keyContacts.map(c => c.name)].filter(v => v.trim()).length;
+  const moreCount = [formData.taxId, formData.address, formData.internalNote, ...formData.keyContacts.map(c => c.name)].filter(v => v?.trim()).length;
   const dealSummary = [translateStatus(status, language), dealValue && dealCurrency + ' ' + Number(dealValue).toLocaleString('en-US')].filter(Boolean).join(' · ');
   const fromAI = !isEditMode && aiFilled ? prefill : null;
+  const phoneChoices = fromAI?.phoneChoices ?? [];
   const mark = (key: keyof FormState) => {
     const source = fromAI?.[key];
     if (source == null || source === '' || (Array.isArray(source) && !source.length) || formData[key] !== initial[key]) return null;
@@ -366,6 +368,10 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
                 <div>
                   <label htmlFor="customer-phone" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.phone', language)}{mark('phone')}</label>
                   <input type="tel" id="customer-phone" autoComplete="tel" name="phone" value={formData.phone} onChange={handleInputChange} className="input" />
+                  {phoneChoices.length > 1 && <div className="mt-2 text-xs">
+                    <p className="bg-marker-soft px-2 py-1">{zh ? '辨識到多支電話，請確認主要號碼' : 'Check the primary phone number'}</p>
+                    {phoneChoices.map(phone => <button key={phone} type="button" className="btn btn-ghost btn-sm aria-pressed:font-semibold" aria-pressed={phone === formData.phone} onClick={() => setFormData(prev => ({ ...prev, phone }))}>{phone}</button>)}
+                  </div>}
                 </div>
         </div>
         <details className="border-t border-border" open>
@@ -390,7 +396,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
               <button key={label} type="button" aria-pressed={nextAction.dueDate === date} className="btn btn-ghost btn-sm aria-pressed:bg-marker-soft" onClick={() => setFormData(prev => ({ ...prev, nextAction: { ...prev.nextAction, dueDate: date } }))}>{label}</button>)}
           </div>
           {suggestionContext.name && suggestionContext.company && <FollowUpSuggestion
-            key={JSON.stringify([suggestionContext.name, suggestionContext.company, status, dealValue, dealCurrency, formData.customerPainPoints, formData.products, nextAction])}
+            key={JSON.stringify([suggestionContext.name, suggestionContext.company, status, dealValue, dealCurrency, formData.jobTitle, formData.competitors, formData.customerPainPoints, formData.products, nextAction])}
             language={language} customer={suggestionContext} apply={action => {
               setFormData(prev => ({ ...prev, nextAction: action }));
               setFieldErrors(prev => ({ ...prev, description: undefined }));
@@ -411,6 +417,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
                     <input type="number" min="0" step="any" id="customer-dealValue" name="dealValue" placeholder="0.00" value={formData.dealValue} onChange={handleInputChange} aria-invalid={!!fieldErrors.dealValue} aria-describedby={fieldErrors.dealValue ? 'customer-dealValue-error' : undefined} className={`input flex-1 min-w-0 ${fieldErrors.dealValue ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : ''}`} />
                     <select id="deal-currency" name="dealCurrency" aria-label={language === 'zh' ? '交易原幣' : 'Original currency'} className="input w-24 flex-shrink-0" value={formData.dealCurrency} onChange={handleInputChange}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select>
                   </div>
+                  {fromAI?.checkCurrency && dealCurrency === initial.dealCurrency && <p className="bg-marker-soft px-2 py-1 mt-1 text-xs">{zh ? '原文未指定幣別，請確認預設幣別。' : 'Currency not specified. Check the default.'}</p>}
                   <FieldError id="customer-dealValue-error" message={fieldErrors.dealValue} />
                   {formData.dealValue !== '' && !fieldErrors.dealValue && <p className="mt-1 text-xs text-text-secondary"><DealAmount also="all" customer={{ dealValue: Number(formData.dealValue), dealCurrency: formData.dealCurrency } as Customer} /></p>}
                 </div>
