@@ -1,5 +1,5 @@
 import React, { useRef, useLayoutEffect, useState } from 'react';
-import { ArrowRight, Cloud, KeyRound, Maximize2, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, FileScan, HardDrive, KeyRound, ListChecks, MessageSquareText, Maximize2, X } from 'lucide-react';
 import { GitHubMark, REPO_URL, Wordmark } from './ui';
 import { t } from '../localization';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -11,7 +11,7 @@ import { Heartbeat } from './home/Heartbeat';
 type Language = 'en' | 'zh';
 
 // Wide screens and narrow panels alternate, so each picture shows its feature at a readable size.
-const FEATURES = [['today', true], ['document', false], ['ai', false], ['calendar', true]] as const;
+const FEATURES = [['today', true, ListChecks], ['document', false, FileScan], ['ai', false, MessageSquareText], ['calendar', true, CalendarDays]] as const;
 const DATA = ['where', 'who', 'ai'] as const;
 const WRAP = 'max-w-[76rem] mx-auto px-5 md:px-8';
 const H2 = 'text-2xl md:text-[2.5rem] font-semibold tracking-tight leading-snug md:leading-tight [text-wrap:balance] [word-break:keep-all] [overflow-wrap:anywhere]';
@@ -67,16 +67,19 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
               <p className="mt-6 max-w-lg text-base md:text-lg text-text-secondary leading-relaxed">{t('home.lead', language)}</p>
               <div className="mt-8 flex items-center flex-wrap gap-5">
                 {start}
-                <a href="#home-features" className="font-medium hover:underline">{t('home.explore', language)} ↓</a>
+                <a href="#home-features" className="font-medium hover:underline underline-offset-4">{t('home.explore', language)}</a>
               </div>
             </div>
             <DeskScene language={language} still={still} />
           </div>
           <div className={WRAP}>
             <div className="home-trust">
-              <a href="#home-data"><Cloud size={19} aria-hidden="true" />{t('home.drive', language)}</a>
-              <a href="#home-data"><KeyRound size={18} aria-hidden="true" />{t('home.key', language)}</a>
-              <a href={REPO_URL}><GitHubMark />{t('home.license', language)}</a>
+              {([['drive', HardDrive], ['key', KeyRound], ['license', GitHubMark]] as const).map(([id, Icon]) => (
+                <a key={id} href={id === 'license' ? REPO_URL : '#home-data'}>
+                  <Icon />
+                  <span><strong>{t(`home.${id}Title`, language)}</strong>{t(`home.${id}`, language)}</span>
+                </a>
+              ))}
             </div>
           </div>
         </div>
@@ -84,8 +87,9 @@ export const HomePage: React.FC<{ actions: DriveActions; language: Language; onT
         <section className={`${WRAP} pt-16 md:pt-28`} aria-labelledby="home-features">
           <h2 id="home-features" className={`scroll-mt-24 ${H2}`}>{t('home.featuresTitle', language)}</h2>
           <div className="mt-8 md:mt-12 grid gap-4 md:gap-6 lg:grid-cols-5">
-            {FEATURES.map(([key, wide]) => (
+            {FEATURES.map(([key, wide, Icon]) => (
               <article key={key} className={`home-feature ${wide ? 'is-wide lg:col-span-3' : 'lg:col-span-2'}`} aria-labelledby={`home-${key}`}>
+                <Icon size={28} strokeWidth={1.7} className="mb-4 text-primary" aria-hidden="true" />
                 <h3 id={`home-${key}`} className="scroll-mt-24 text-xl md:text-2xl font-semibold">{t(`home.features.${key}.title`, language)}</h3>
                 <p className="mt-2 max-w-md text-text-secondary leading-relaxed">{t(`home.features.${key}.text`, language)}</p>
                 <button type="button" className="home-feature-screen" aria-haspopup="dialog"

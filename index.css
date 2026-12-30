@@ -254,32 +254,46 @@ body { margin: 0; background: rgb(var(--color-background)); overflow-wrap: anywh
   .home-hero h1:lang(en) { font-size: min(4.2vw, 3.3rem); }
 }
 .btn.home-start { min-height: 3rem; padding: .8rem 1.25rem; font-size: 1rem; }
-.home-trust { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 1rem; padding-block: 1.6rem; border-top: 1px solid #385049; }
-.home-trust a { display: flex; align-items: center; gap: .6rem; font-size: .9375rem; }
-.home-trust svg { color: #ffde59; }
-.home-trust a:hover { text-decoration: underline; }
+.home-trust { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; padding-block: 1.8rem; border-top: 1px solid #385049; }
+.home-trust a { display: flex; align-items: center; justify-content: center; gap: .9rem; color: #c0cec9; font-size: .875rem; }
+.home-trust strong { display: block; font-size: 1rem; color: white; margin-bottom: .15rem; }
+.home-trust svg { color: #ffde59; width: 1.5rem; height: 1.5rem; flex: none; }
+.home-trust a:hover strong { text-decoration: underline; text-underline-offset: 4px; }
 .desk { width: 100%; min-width: 0; max-width: 38rem; justify-self: center; }
-.desk-sources { display: flex; align-items: stretch; gap: .35rem; margin-bottom: .6rem; }
-.desk-sources > * { display: flex; align-items: center; justify-content: center; min-height: 2.6rem; gap: .25rem; border-radius: 6px; background: #233c35; }
-.desk-sources span { flex: 1; font-size: .85rem; text-align: center; }
-.desk-sources button { width: 2.6rem; }
-.desk-sources .current { background: #ffde59; color: #10201c; }
-.desk-slips { display: grid; padding: 1rem 1.25rem; background: #fff9df; color: #141c1a; border-radius: 9px; margin-bottom: 1rem; line-height: 1.65; }
+.desk-sources { display: flex; gap: .35rem; margin-bottom: .65rem; }
+.desk-sources button { display: flex; align-items: center; justify-content: center; min-height: 2.8rem; gap: .4rem; border-radius: 6px; background: #233c35; width: 2.75rem; }
+.desk-sources button[aria-pressed] { flex: 1; position: relative; overflow: hidden; font-size: .875rem; padding: .35rem .1rem; }
+.desk-sources button:hover { background: #36544b; }
+.desk-sources button[aria-pressed=true] { background: #ffde59; color: #10201c; }
+.desk-progress { position: absolute; bottom: 0; left: 0; width: 100%; height: 3px; background: #805d00; transform-origin: left; animation: deskProgress 5.5s linear; }
+@keyframes deskProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.desk-pulse { margin: auto; width: 12.5rem; height: 2.25rem; color: #ffde59; }
+.desk[data-paused=true] .desk-progress { animation-play-state: paused; }
+@media (max-width: 767px), (min-width: 960px) and (max-width: 1120px) {
+  .desk-sources button[aria-pressed] { flex-direction: column; font-size: .75rem; gap: .25rem; line-height: 1.15; min-height: 3.75rem; }
+}
+@media (max-width: 767px) {
+  .home-trust { grid-template-columns: 1fr; gap: 1.25rem; }
+  .home-trust a { justify-content: flex-start; }
+}
+.desk-slips { display: grid; padding: 1rem 1.25rem; background: #fff9df; color: #141c1a; border-radius: 9px; line-height: 1.65; }
 .desk-slip, .desk-slip[hidden] { display: block; grid-area: 1 / 1; align-self: center; }
 .desk-slip[hidden] { visibility: hidden; }
 .desk-list { color: #141c1a; background: white; box-shadow: 0 14px 32px #0002; }
-.desk-list li:has(.desk-row:not(.is-filed)) { background: linear-gradient(#e9eeec 0 0) left center / 45% 8px no-repeat, linear-gradient(#e9eeec 0 0) right center / 12% 8px no-repeat; }
 @media (max-width: 639px) {
-  .home-trust { flex-direction: column; }
-  .desk-sources span { font-size: .75rem; }
-  .desk-sources span svg { display: none; }
   .desk-slips { font-size: .875rem; padding: .875rem; }
   .desk .desk-list { padding: .875rem .875rem .25rem; }
   .desk .desk-row { gap: .45rem; font-size: .875rem; }
+  .desk .desk-row .truncate { white-space: normal; line-height: 1.25; }
+  .desk .desk-list li { height: auto; min-height: 3.75rem; padding-block: .4rem; }
 }
 .home-feature-screen { position: relative; cursor: zoom-in; display: flex; align-items: flex-start; }
 .home-expand, .home-preview button { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; background: #10201c; color: white; border-radius: 50%; }
 .home-expand { position: absolute; right: .75rem; top: .75rem; }
+@media (hover: hover) and (pointer: fine) and (min-width: 768px) {
+  .home-expand { opacity: 0; transition: opacity .2s; }
+  .home-feature-screen:is(:hover, :focus-visible) .home-expand { opacity: 1; }
+}
 .home-preview { margin: auto; max-width: 96vw; max-height: 95dvh; border-radius: 10px; background: white; }
 .home-preview::backdrop { background: #061310cf; }
 .home-preview button { margin: .4rem .4rem .4rem auto; }
@@ -311,17 +325,20 @@ body:has(.home-preview[open]) { overflow: hidden; }
 }
 .desk-slip mark.is-on { background-size: 100% 100%; }
 .desk-list { padding: 1.25rem 1.25rem .5rem; border-radius: 6px; }
-.desk-row { opacity: 0; border-radius: 4px; }
-.desk-row.is-filed { opacity: 1; transition: opacity .3s .7s; }
-
+.desk-row { border-radius: 4px; }
+.desk-row.is-filed { background: #fff6cc; box-shadow: 0 0 0 .3rem #fff6cc; }
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-  /* On opening: the highlighter runs over the headline, drawing attention to the second line. */
-  @keyframes homeStroke { from { background-size: 0% 76%; color: rgb(var(--color-text-primary)); } 65% { color: rgb(var(--color-text-primary)); } }
-  .home-stroke { animation: homeStroke .8s .4s cubic-bezier(.5, 0, .2, 1) backwards; }
-  @keyframes rowLand { from { background-color: #ffde59; box-shadow: 0 0 0 .375rem #ffde59; } }
-  .desk-row.is-filed { animation: rowLand .8s .7s ease-out backwards; }
+  /* Move the highlight and its text together to preserve contrast. */
+  @keyframes homeStroke { from { transform: translateX(-.25em); } }
+  .home-stroke { display: inline-block; animation: homeStroke .5s cubic-bezier(.5, 0, .2, 1) backwards; }
+  .home-start svg { transition: transform .2s; }
+  .home-start:hover svg { transform: translateX(3px); }
+  @keyframes deskTrace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  .desk[data-paused=false] .desk-pulse path { stroke-dasharray: 1; animation: deskTrace .75s .9s backwards; }
+  @keyframes rowLand { from { background: transparent; box-shadow: none; } 45% { background: #ffde59; } }
+  .desk[data-paused=false] .desk-row.is-filed { animation: rowLand .85s 1.55s backwards; }
 }
 
 /* The microphone is on. */

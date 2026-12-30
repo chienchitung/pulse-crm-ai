@@ -201,7 +201,12 @@ test('the home page plays by itself, and starts at the top after a reload', asyn
   await new MockGoogle().install(context);
   await page.setViewportSize({ width: 900, height: 420 }); // the example is below the fold
   await page.goto('/');
-  await expect(page.locator('.desk-row.is-filed')).not.toHaveCount(0, { timeout: 8000 });
+  const demo = page.locator('.desk');
+  await expect(demo.getByRole('button', { name: '郵件' })).toHaveAttribute('aria-pressed', 'true', { timeout: 9000 });
+  await demo.getByRole('button', { name: '合約' }).click();
+  await expect(demo.locator('.is-filed')).toContainText('Michael');
+  await demo.getByRole('button', { name: '繼續示範' }).click();
+  await expect(demo.getByRole('button', { name: '暫停示範' })).toBeVisible();
   const top = () => page.evaluate(() => scrollY);
   await page.getByRole('link', { name: '功能', exact: false }).first().click();
   await expect.poll(top).toBeGreaterThan(300);
@@ -230,6 +235,8 @@ test('the public page explains the app and links to a privacy policy that needs 
   await expect(signInButton(page)).toBeInViewport();
   // Without motion the example shows its result at once.
   await expect(page.getByRole('listitem').filter({ hasText: '寄報價單' }).locator('> div')).toHaveCSS('opacity', '1');
+  await page.locator('.desk').getByRole('button', { name: '名片' }).click();
+  await expect(page.locator('.desk-row.is-filed')).toContainText('Emily');
   await page.getByRole('button', { name: /放大截圖.*今日工作台/ }).click();
   await expect(page.getByRole('dialog').getByRole('img')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -274,16 +281,23 @@ test('the public page explains the app and links to a privacy policy that needs 
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 });
 
-test('the example on the public page files the notes one by one, over and over', async ({ page, context }) => {
+test('the public demo cycles through all sources and highlights the matching follow-up', async ({ page, context }) => {
   await new MockGoogle().install(context);
   await page.setViewportSize({ width: 1440, height: 1200 });
   await page.goto('/');
   const scene = page.getByRole('group', { name: /示範/ });
-  const row = (text: string) => scene.getByRole('listitem').filter({ hasText: text }).locator('> div');
-  await expect(row('寄報價單')).toHaveCSS('opacity', '1', { timeout: 10_000 });
-  await expect(row('打電話')).toHaveCSS('opacity', '1', { timeout: 15_000 });
-  await expect(row('寄報價單')).toHaveCSS('opacity', '0', { timeout: 10_000 });
-  await expect(row('寄報價單')).toHaveCSS('opacity', '1', { timeout: 10_000 });
+  const active = scene.locator('.desk-row.is-filed');
+  const sources = ['通話筆記', '郵件', '合約', '名片', '通話筆記'];
+  const tasks = ['寄報價單', '約工程師開會', '談車隊系統續約', '打電話', '寄報價單'];
+  for (const [i, source] of sources.entries()) {
+    await expect(scene.getByRole('button', { name: source, pressed: true })).toBeVisible({ timeout: 9000 });
+    await expect(active).toContainText(tasks[i]);
+    await expect(scene.getByRole('listitem')).toHaveCount(4);
+    // Speed up only the progress bar, keeping the actual animationend event.
+    await scene.locator('.desk-progress').evaluate(el => {
+      for (const animation of el.getAnimations()) animation.playbackRate = 4;
+    });
+  }
 });
 
 test('the account shows the Google name and photo, or an initial without one', async ({ page, context }) => {
