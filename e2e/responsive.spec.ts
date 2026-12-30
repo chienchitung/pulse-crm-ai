@@ -44,7 +44,7 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
     await page.getByRole('button', { name: '進階篩選' }).click();
     expect(await problems(page)).toEqual([]);
     await page.getByRole('button', { name: '進階篩選' }).click();
-    await page.getByRole('button', { name: /張家豪/ }).click();
+    await page.getByRole('button', { name: /Michael/ }).click();
     await page.getByRole('button', { name: '編輯客戶' }).click();
     await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 0.99 });
     expect(await problems(page)).toEqual([]);
@@ -59,7 +59,7 @@ test('on a phone the assistant covers the screen, and Back returns to the list',
   await seed(page, exampleCustomers());
   await page.goto('/');
   await page.locator('nav').getByRole('button', { name: '客戶' }).filter({ visible: true }).click();
-  await page.getByRole('button', { name: /張家豪/ }).click();
+  await page.getByRole('button', { name: /Michael/ }).click();
   await page.getByRole('button', { name: 'AI 助理' }).click();
   const assistant = page.getByRole('complementary', { name: 'AI 助理' });
   await expect(assistant).toBeInViewport({ ratio: 0.99 });
@@ -68,7 +68,7 @@ test('on a phone the assistant covers the screen, and Back returns to the list',
   await page.getByRole('button', { name: '記錄', exact: true }).click();
   await expect(page.locator('#interaction-log-input')).toBeFocused();
   await page.getByRole('button', { name: '所有客戶' }).click();
-  await expect(page.getByRole('button', { name: /林雅婷/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Sarah/ })).toBeVisible();
 
   // Ticking several customers is a mode here, so the boxes do not take room from every row.
   await expect(page.getByRole('checkbox').first()).toBeHidden();
