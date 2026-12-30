@@ -97,11 +97,11 @@ export default function SettingsPage({ section, onSection, language, theme, user
   const [exportJson, exportCsv, importCsv, importJson] = dataItems;
   return <div className="h-full overflow-y-auto pb-10 max-w-5xl">
     <div className="flex flex-col md:flex-row gap-6 md:gap-12">
-      <nav aria-label={zh ? '設定分類' : 'Settings sections'} className="flex md:flex-col overflow-x-auto gap-1 -ml-1 px-1 md:w-44 flex-shrink-0">
-        {sections.map(([key, label, Icon]) => <button key={key} onClick={() => onSection(key)} aria-current={key === section ? 'page' : undefined} className={'btn justify-start md:gap-3 ' + (key === section ? 'bg-secondary text-text-primary font-semibold' : 'btn-ghost')}><Icon className="hidden md:block w-4 h-4" aria-hidden="true" />{label}</button>)}
+      <nav aria-label={zh ? '設定分類' : 'Settings sections'} className="flex md:flex-col overflow-x-auto gap-1 -ml-1 px-1 md:w-48 flex-shrink-0 md:bg-secondary/50 md:p-3 md:min-h-[65vh]">
+        {sections.map(([key, label, Icon]) => <button key={key} onClick={() => onSection(key)} aria-current={key === section ? 'page' : undefined} className={'btn justify-start md:gap-3 ' + (key === section ? 'bg-emerald-100/60 dark:bg-emerald-900 text-text-primary font-semibold' : 'btn-ghost')}><Icon className="hidden md:block w-4 h-4" aria-hidden="true" />{label}</button>)}
       </nav>
       <section className="flex-grow min-w-0" aria-label={title}>
-        <h2 className="text-xl font-semibold border-b border-text-primary pb-3 mb-5">{title}</h2>
+        <h2 className="text-xl font-semibold pb-3 mb-5">{title}</h2>
         <div>
           {section === 'account' && (userEmail
             ? <div className="flex items-center gap-4"><AccountPhoto size="lg" name={userEmail} /><div className="min-w-0"><p className="font-semibold truncate">{userEmail.split('@')[0]}</p><p className="text-sm text-text-secondary truncate">{userEmail}</p></div></div>

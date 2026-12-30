@@ -17,6 +17,8 @@ import { MEETING_BRIEF_PROMPT, salesSystemInstruction, streamText } from '../../
 /** What the dialog opens with: an existing meeting, or a customer and day to start from. */
 export interface MeetingDraft { customerId?: string; meeting?: Meeting; date?: string }
 
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
 const calendarEvent = (customer: Customer, m: Meeting) => ({
   title: `${m.title} · ${customer.name}`,
   details: [customer.company, m.notes].filter(Boolean).join('\n'),
@@ -106,7 +108,7 @@ export const MeetingModal: React.FC<{
   const label = 'block text-xs font-medium text-text-secondary mb-1';
   const isUrl = /^https?:\/\//i.test(saved?.location ?? '');
   return (
-    <Modal size="md" isOpen onClose={onClose} confirmClose={form !== initial ? t('modal.discard', language) : undefined} title={t(saved ? 'meetings.edit' : 'meetings.schedule', language)}>
+    <Modal drawer isOpen onClose={onClose} confirmClose={form !== initial ? t('modal.discard', language) : undefined} title={t(saved ? 'meetings.edit' : 'meetings.schedule', language)}>
       <form onSubmit={submit} noValidate className="space-y-4">
         <CustomerPicker id="meeting-customer" customers={customers} value={form.customerId} language={language} autoFocus={!form.customerId} error={errors.customer} onCreate={onCreateCustomer} onChange={pickCustomer} />
         <div>
@@ -114,8 +116,8 @@ export const MeetingModal: React.FC<{
           <input id="meeting-title" value={form.title} onChange={e => set({ title: e.target.value })} className="input" aria-invalid={!!errors.title} aria-describedby={errors.title ? 'meeting-title-error' : undefined} />
           <FieldError id="meeting-title-error" message={errors.title} />
         </div>
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-[1fr,9rem,9rem] gap-3">
-          <label className="min-[380px]:col-span-2 sm:col-span-1"><span className={label}>{t('meetings.date', language)}</span>
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
+          <label className="min-[380px]:col-span-2"><span className={label}>{t('meetings.date', language)}</span>
             {/* A time nobody chose follows the day: later today, or 10:00 on another day. */}
             <input id="meeting-date" type="date" value={form.date} className="input" onChange={e => {
               const date = e.target.value;
@@ -127,13 +129,18 @@ export const MeetingModal: React.FC<{
             <input type="time" value={form.start} className="input" onChange={e => {
               const start = e.target.value;
               setTimeChosen(true);
-              const [a, b] = [form.start, form.end].map(x => Number(x.slice(0, 2)) * 60 + Number(x.slice(3)));
+              const [a, b] = [form.start, form.end].map(minutes);
               set({ start, ...(start && b > a ? { end: addMinutes(start, b - a) } : {}) });
             }} /></label>
           <label><span className={label}>{t('meetings.end', language)}</span>
             <input id="meeting-end" type="time" value={form.end} onChange={e => { setTimeChosen(true); set({ end: e.target.value }); }} className="input" aria-invalid={!!errors.time} aria-describedby={errors.time ? 'meeting-time-error' : undefined} /></label>
           {errors.time && <div className="col-span-full -mt-2"><FieldError id="meeting-time-error" message={errors.time} /></div>}
         </div>
+        {form.start && form.end && form.end > form.start && (
+          <p className="text-sm text-text-secondary" aria-live="polite">
+            {minutes(form.end) - minutes(form.start)} {language === 'zh' ? '分鐘' : 'min'}
+          </p>
+        )}
         {conflicts.length > 0 && (
           <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
             {t('meetings.conflict', language)} {conflicts.map(({ customer: c, meeting: m }) => `${m.start}–${m.end} ${m.title} (${c.name})`).join('; ')}

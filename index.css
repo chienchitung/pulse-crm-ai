@@ -126,7 +126,7 @@ body { margin: 0; background: rgb(var(--color-background)); overflow-wrap: anywh
   .suggestions { @apply grid grid-cols-2 gap-1.5; }
 
   /* A customer on the board; also the copy that follows the pointer while dragging. */
-  .board-card { @apply bg-surface p-3 rounded-md border border-border select-none text-text-primary; }
+  .board-card { @apply bg-surface p-3 rounded-md select-none text-text-primary; }
 
   /* Save and Cancel of a long form stay in view at the bottom of its dialog. */
   .form-actions {
@@ -347,3 +347,17 @@ body:has(.home-preview[open]) { overflow: hidden; }
 /* The log entry that was opened from the search. */
 .record-found { animation: recordFound 2.4s ease-out; }
 @keyframes recordFound { from, 40% { background-color: rgb(var(--color-marker-soft)); } }
+
+@layer components {
+  .workspace-avatar {
+    @apply inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100 text-sm font-semibold;
+  }
+  .workspace-drawer .input:not([aria-invalid=true]):not(:focus) {
+    @apply border-transparent bg-secondary;
+  }
+  .workspace-drawer > :last-child { flex: 1 1 0%; }
+  .workspace-drawer form { display: flex; flex-direction: column; min-height: 100%; }
+  .workspace-drawer form > * { flex-shrink: 0; }
+  .workspace-drawer form::before { content: ''; order: 1; flex-grow: 1; }
+  .workspace-drawer .form-actions { order: 2; border-radius: 0; }
+}

@@ -8,6 +8,7 @@ interface ModalProps {
   onClose: () => void;
   title: string;
   children: React.ReactNode;
+  drawer?: boolean;
   size?: 'sm' | 'md' | 'lg';
   /** Set while there is unsaved work: asked before Esc, the X or a click outside throws it away. */
   confirmClose?: string;
@@ -15,7 +16,7 @@ interface ModalProps {
 
 const SIZES = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl' };
 
-const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, size = 'lg', confirmClose }) => {
+const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, drawer = false, size = 'lg', confirmClose }) => {
   const confirm = useConfirm();
   const requestClose = async () => { if (!confirmClose || await confirm(confirmClose, { danger: true, discard: true })) onClose(); };
   const closeRef = useRef(requestClose);
@@ -50,7 +51,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, size = 
   // Render the modal using a portal to attach it to the body, ensuring it's on top of other content.
   return ReactDOM.createPortal(
     <div
-      className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:p-4"
+      className={`fixed inset-0 flex z-50 ${drawer ? 'justify-end bg-black/25' : 'bg-black/50 items-end sm:items-center justify-center sm:p-4'}`}
       onMouseDown={e => { pressedOutside.current = e.target === e.currentTarget; }}
       onClick={() => { if (pressedOutside.current) void requestClose(); }}
     >
@@ -59,7 +60,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, size = 
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`sheet bg-surface rounded-t-xl sm:rounded-lg shadow-2xl w-full ${SIZES[size]} flex flex-col dialog-height`}
+        className={`bg-surface shadow-2xl w-full flex flex-col ${drawer ? 'workspace-drawer max-w-xl h-full' : `sheet rounded-t-xl sm:rounded-lg ${SIZES[size]} dialog-height`}`}
         onClick={e => e.stopPropagation()} // Prevent closing when clicking inside the modal content.
       >
         <div className="flex justify-between items-center h-14 pl-4 pr-2 sm:px-5 border-b border-border flex-shrink-0">
@@ -68,7 +69,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, size = 
             <CloseIcon className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-4 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-5 overflow-y-auto">
+        <div className="p-4 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-5 overflow-y-auto flex-auto">
           {children}
         </div>
       </div>

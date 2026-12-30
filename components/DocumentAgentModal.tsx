@@ -118,7 +118,7 @@ export const DocumentAgentModal: React.FC<{
   }, [busy]);
 
   return (
-    <Modal size="md" isOpen={isOpen} onClose={onClose} confirmClose={step !== 'pick' ? t('docAgent.discard', language) : undefined} title={t('docAgent.title', language)}>
+    <Modal size="lg" isOpen={isOpen} onClose={onClose} confirmClose={step !== 'pick' ? t('docAgent.discard', language) : undefined} title={t('docAgent.title', language)}>
       <div className="space-y-4">
         {step === 'pick' && (
           <>
@@ -127,7 +127,7 @@ export const DocumentAgentModal: React.FC<{
               onDragOver={e => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={e => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files[0]; if (f) void run(f); }}
-              className={`rounded-lg border-2 border-dashed px-4 py-8 flex flex-col items-center gap-2 transition-colors ${dragOver ? 'border-primary bg-secondary/60' : 'border-border'}`}
+              className={`rounded-lg border border-dashed px-4 py-8 flex flex-col items-center gap-2 transition-colors ${dragOver ? 'border-primary bg-secondary/60' : 'border-border'}`}
             >
               <button type="button" onClick={() => inputRef.current?.click()} className="btn btn-primary">{t('docAgent.choose', language)}</button>
               <span className="text-xs text-text-secondary">{t('docAgent.drop', language)} · {t('docAgent.limits', language)}</span>
@@ -189,7 +189,7 @@ export const DocumentAgentModal: React.FC<{
             )}
 
             {(analysis.watchItems?.length ?? 0) > 0 && (
-              <div className="rounded-md border border-border bg-secondary/50 p-3">
+              <div className="py-3 border-y border-border">
                 <p className="text-xs font-medium text-text-secondary mb-1">{t('docAgent.watch', language)}</p>
                 <ul className="text-sm list-disc pl-5 space-y-0.5">{analysis.watchItems!.map((w, i) => <li key={i}>{w}</li>)}</ul>
               </div>
@@ -201,17 +201,20 @@ export const DocumentAgentModal: React.FC<{
                 {changes.length === 0 ? (
                   <p className="text-sm text-text-secondary">{t('docAgent.noChanges', language)}</p>
                 ) : (
-                  <ul className="divide-y divide-border border border-border rounded-md">
+                  <ul className="divide-y divide-border border-y border-border">
+                    <li aria-hidden="true" className="hidden sm:grid grid-cols-[8rem_1fr_1fr] gap-1 pl-7 py-2 text-xs text-text-secondary">
+                      { (language === 'zh' ? ['欄位', '原始值', '更新後'] : ['Field', 'Before', 'After']).map(label => <span key={label}>{label}</span>) }
+                    </li>
                     {changes.map(ch => (
                       <li key={ch.key}>
-                        <label className="flex items-start gap-3 p-2.5 cursor-pointer">
+                        <label className="flex items-start gap-3 py-3 cursor-pointer hover:bg-secondary/50">
                           <input type="checkbox" className="mt-0.5" checked={selected.has(ch.key)}
                             onChange={e => setSelected(prev => { const next = new Set(prev); if (e.target.checked) next.add(ch.key); else next.delete(ch.key); return next; })} />
-                          <span className="min-w-0">
+                          <span className="min-w-0 flex-1 grid sm:grid-cols-[8rem_1fr] gap-1">
                             <span className="block text-sm font-medium">{t(`docAgent.change.${ch.key}`, language)}</span>
-                            <span className="block text-sm text-text-secondary break-words">
-                              {ch.from && <><span className="line-through">{changeValue(ch.key, ch.from)}</span>{' → '}</>}
-                              <span className="text-text-primary">{changeValue(ch.key, ch.to)}</span>
+                            <span className="grid sm:grid-cols-2 gap-1 text-sm text-text-secondary break-words">
+                              <span><span className="sr-only">{language === 'zh' ? '原始值' : 'Before'}</span>{ch.from ? changeValue(ch.key, ch.from) : '—'}</span>
+                              <span className="text-text-primary font-semibold"><span className="sr-only">{language === 'zh' ? '更新後' : 'After'}</span>{changeValue(ch.key, ch.to)}</span>
                             </span>
                           </span>
                         </label>

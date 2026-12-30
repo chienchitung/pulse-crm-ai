@@ -62,7 +62,7 @@ export const SettingsMenu: React.FC<{
 export const AddMenu: React.FC<{ actions: { label: string; icon: React.ReactNode; run: () => void }[]; language: Language }> = ({ actions, language }) => (
   <Menu.Root>
     <Menu.Trigger asChild>
-      <button className="btn btn-primary btn-icon md:hidden" aria-label={t('addMenu', language)}><PlusIcon className="w-5 h-5" /></button>
+      <button className="bg-marker text-on-marker w-11 h-11 rounded-full grid place-items-center self-center shrink-0" aria-label={t('addMenu', language)}><PlusIcon className="w-5 h-5" /></button>
     </Menu.Trigger>
     <Menu.Portal>
       <Menu.Content align="end" sideOffset={8} collisionPadding={12} className="z-50 min-w-[12rem] rounded-lg border border-border bg-surface p-1.5 shadow-xl">
@@ -75,28 +75,31 @@ export const AddMenu: React.FC<{ actions: { label: string; icon: React.ReactNode
 );
 
 export const BottomNav: React.FC<{
+  add: React.ReactNode;
   /** Undefined while Settings is open (no main tab is active). */
   view?: 'today' | 'management' | 'calendar' | 'dashboard';
   onChange: (v: 'today' | 'management' | 'calendar' | 'dashboard') => void;
   todayCount: number;
   language: Language;
-}> = ({ view, onChange, todayCount, language }) => {
+}> = ({ add, view, onChange, todayCount, language }) => {
   const items = (['today', 'management', 'calendar', 'dashboard'] as const).map(key => ({ key, label: t(`shell.titles.${key}`, language) }));
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-border flex pb-[env(safe-area-inset-bottom)]" aria-label="Mobile">
+    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 app-sidebar flex pb-[env(safe-area-inset-bottom)]" aria-label="Mobile">
       {items.map(i => (
+        <React.Fragment key={i.key}>
+        {i.key === 'calendar' && add}
         <button
-          key={i.key}
           onClick={() => onChange(i.key)}
           aria-current={view === i.key ? 'page' : undefined}
-          className={`flex-1 h-14 flex flex-col items-center justify-center gap-0.5 text-[11px] relative ${view === i.key ? 'text-text-primary font-semibold' : 'text-text-secondary'}`}
+          className={`flex-1 h-14 flex flex-col items-center justify-center gap-0.5 text-[11px] relative ${view === i.key ? 'text-marker font-semibold' : 'text-text-secondary'}`}
         >
-          <span className={`w-12 h-7 rounded-full flex items-center justify-center ${view === i.key ? 'bg-marker text-on-marker' : ''}`}><NavIcon view={i.key} className="w-[22px] h-[22px]" /></span>
+          <span className="w-12 h-7 flex items-center justify-center"><NavIcon view={i.key} className="w-[22px] h-[22px]" /></span>
           {i.label}
           {i.key === 'today' && todayCount > 0 && (
             <span className="absolute top-0.5 left-1/2 ml-3 min-w-[17px] h-[17px] px-1 rounded bg-rose-600 text-white text-[11px] leading-none font-semibold flex items-center justify-center">{todayCount}</span>
           )}
         </button>
+        </React.Fragment>
       ))}
     </nav>
   );

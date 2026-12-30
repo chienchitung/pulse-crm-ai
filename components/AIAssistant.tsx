@@ -242,7 +242,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
           <div className="space-y-2 text-sm">
             <p className="font-semibold">{t('ai.emailTitle', language)}</p>
             <p><span className="text-text-secondary">{t('ai.subject', language)}:</span> {m.data.subject}</p>
-            <p className="whitespace-pre-wrap bg-surface/60 rounded-md p-2 border border-border">{m.data.body}</p>
+            <p className="whitespace-pre-wrap bg-surface rounded-md p-3">{m.data.body}</p>
             <div className="flex flex-wrap gap-1 -ml-2 text-text-secondary">
               <CopyButton text={full} language={language} />
 {gmail.status.connected ? (
@@ -281,7 +281,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
   };
 
   return (
-    <div className="bg-surface flex flex-col h-full">
+    <div className="bg-secondary/40 flex flex-col h-full">
       <div className="flex items-center gap-3 h-14 pl-4 pr-14 border-b border-border flex-shrink-0">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-text-primary">{t('aiAssistant', language)}</h3>
@@ -289,7 +289,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ customer, language, onAddInte
         </div>
       </div>
 
-      <div className="flex-grow p-4 space-y-3 overflow-y-auto" aria-live="polite">
+      <div className="flex-grow p-4 space-y-5 overflow-y-auto" aria-live="polite">
         {messages.map(msg => (
           <div key={msg.id} className={`flex items-start gap-2 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div className={`min-w-0 break-words ${msg.role === 'user' ? 'max-w-[88%] px-3 py-2 rounded-md bg-secondary text-text-primary' : 'w-full py-1 text-text-primary'}`}>
