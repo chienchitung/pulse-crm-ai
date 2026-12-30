@@ -201,7 +201,12 @@ test('the home page plays by itself, and starts at the top after a reload', asyn
   await new MockGoogle().install(context);
   await page.setViewportSize({ width: 900, height: 420 }); // the example is below the fold
   await page.goto('/');
-  await expect(page.locator('.desk-row.is-filed')).not.toHaveCount(0, { timeout: 8000 });
+  const demo = page.locator('.desk');
+  await expect(demo.getByRole('button', { name: '郵件' })).toHaveAttribute('aria-pressed', 'true', { timeout: 9000 });
+  await demo.getByRole('button', { name: '合約' }).click();
+  await expect(demo.locator('.is-filed')).toContainText('Michael');
+  await demo.getByRole('button', { name: '繼續示範' }).click();
+  await expect(demo.getByRole('button', { name: '暫停示範' })).toBeVisible();
   const top = () => page.evaluate(() => scrollY);
   await page.getByRole('link', { name: '功能', exact: false }).first().click();
   await expect.poll(top).toBeGreaterThan(300);
@@ -230,6 +235,8 @@ test('the public page explains the app and links to a privacy policy that needs 
   await expect(signInButton(page)).toBeInViewport();
   // Without motion the example shows its result at once.
   await expect(page.getByRole('listitem').filter({ hasText: '寄報價單' }).locator('> div')).toHaveCSS('opacity', '1');
+  await page.locator('.desk').getByRole('button', { name: '名片' }).click();
+  await expect(page.locator('.desk-row.is-filed')).toContainText('Emily');
   await page.getByRole('button', { name: /放大截圖.*今日工作台/ }).click();
   await expect(page.getByRole('dialog').getByRole('img')).toBeVisible();
   await page.keyboard.press('Escape');
