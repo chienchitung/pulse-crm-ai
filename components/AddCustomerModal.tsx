@@ -212,7 +212,10 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
     setFieldErrors(errors);
     const firstInvalid = (['name', 'company', 'email', 'dealValue', 'description'] as const).find(k => errors[k]);
     if (firstInvalid) {
-      document.getElementById(`customer-${firstInvalid}`)?.focus();
+      const field = document.getElementById(`customer-${firstInvalid}`);
+      const group = field?.closest('details');
+      if (group) group.open = true;
+      field?.focus();
       return;
     }
 
@@ -269,7 +272,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
 
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} confirmClose={formData !== initial || (!isEditMode && prefill?.name) ? t('modal.discard', language) : undefined} title={t(isEditMode ? 'modal.editTitle' : 'modal.addTitle', language)}>
+    <Modal drawer isOpen={isOpen} onClose={onClose} confirmClose={formData !== initial || (!isEditMode && prefill?.name) ? t('modal.discard', language) : undefined} title={t(isEditMode ? 'modal.editTitle' : 'modal.addTitle', language)}>
       <form onSubmit={handleSubmit} noValidate className="space-y-6">
         {duplicate && (
           <div role="alert" className="rounded-lg border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 p-3 text-sm space-y-2">
@@ -284,9 +287,10 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
         )}
         {!isEditMode && onScanCard && onPasteText && (
           <div>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={onScanCard} className="btn btn-secondary h-11"><ContactRound className="w-4 h-4" aria-hidden="true" />{t('card.button', language)}</button>
-              <button type="button" onClick={onPasteText} className="btn btn-secondary h-11"><PasteIcon className="w-4 h-4" />{t('capture.button', language)}</button>
+            <div className="flex flex-wrap gap-x-2 items-center border-b border-border">
+              <span className="px-2 py-3 text-sm font-semibold border-b-2 border-primary">{language === 'zh' ? '手動輸入' : 'Manual entry'}</span>
+              <button type="button" onClick={onScanCard} className="btn btn-ghost h-11"><ContactRound className="w-4 h-4" aria-hidden="true" />{t('card.button', language)}</button>
+              <button type="button" onClick={onPasteText} className="btn btn-ghost h-11"><PasteIcon className="w-4 h-4" />{t('capture.button', language)}</button>
             </div>
             <p className="mt-2 text-xs text-text-secondary">{t('modal.aiFill', language)}</p>
           </div>
@@ -320,6 +324,13 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
                   <label htmlFor="customer-phone" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.phone', language)}</label>
                   <input type="tel" id="customer-phone" name="phone" value={formData.phone} onChange={handleInputChange} className="input" />
                 </div>
+        </div>
+        <details className="group border-t border-border" open={isEditMode || prefill?.dealValue != null || !!prefill?.nextAction || (!!prefill?.status && prefill.status !== CustomerStatus.LEAD)}>
+          <summary className="cursor-pointer list-none flex items-center gap-2 py-3 text-sm font-semibold">
+            <ChevronRight className="w-4 h-4 group-open:rotate-90" aria-hidden="true" />
+            {language === 'zh' ? '商機與跟進' : 'Deal and follow-up'}
+          </summary>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                 <div><label htmlFor="customer-status" className="block text-xs font-medium text-text-secondary mb-1">{language === 'zh' ? '商機階段' : 'Deal stage'}</label><select id="customer-status" name="status" value={formData.status} onChange={handleInputChange} className="input">{Object.values(CustomerStatus).map(status => <option key={status} value={status}>{translateStatus(status, language)}</option>)}</select></div>
                 <div>
                   <label htmlFor="customer-dealValue" className="block text-xs font-medium text-text-secondary mb-1">{language === 'zh' ? '交易金額' : 'Deal amount'}</label>
@@ -350,15 +361,16 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
 
         <ProductFields rows={formData.products} onChange={products => setFormData(prev => ({ ...prev, products }))} currency={formData.dealCurrency} dealValue={formData.dealValue}
           onUseTotal={total => setFormData(prev => ({ ...prev, dealValue: String(total) }))} language={language} />
+        </details>
         {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
 
         {/* Optional details, collapsed unless the AI has just filled them in */}
-        <details open={showDetails} className="group rounded-lg border border-border">
-        <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium text-text-primary list-none flex items-center gap-2 hover:bg-secondary/50 rounded-lg">
+        <details open={showDetails} className="group border-t border-border">
+        <summary className="cursor-pointer select-none py-3 text-sm font-medium text-text-primary list-none flex items-center gap-2 hover:bg-secondary/50 rounded-lg">
             <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90 text-text-secondary" />{t('detailsMore', language)}
             {detailCount(customerToEdit) > 0 && <span className="text-text-secondary font-normal tabular-nums">{detailCount(customerToEdit)}</span>}
         </summary>
-        <div className="px-4 pb-4 space-y-6">
+        <div className="pb-4 space-y-6">
         <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
             {(['jobTitle', 'taxId', 'address'] as const).map(key => (
                 <div key={key} className={key === 'address' ? 'sm:col-span-2' : ''}>

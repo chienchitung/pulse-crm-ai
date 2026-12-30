@@ -98,3 +98,13 @@ test('rates can be updated, and say of which day they are', async ({ page }) => 
   await update.click();
   await expect(page.getByText('更新失敗，沿用 1/1 的匯率')).toBeVisible();
 });
+
+test('the dashboard opens the priority customer and switches pipeline units', async ({ page }) => {
+  await seed(page, [customer('a', { nextAction: { description: 'Call Alex', dueDate: '2020-01-01' } })]);
+  await openView(page, 'dashboard');
+  const count = page.getByRole('button', { name: '人數', exact: true });
+  await count.click();
+  await expect(count).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /Call Alex.*查看客戶/ }).click();
+  await expect(page).toHaveURL(/\/customers\/a$/);
+});

@@ -297,8 +297,8 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                     return (
                     <li
                         key={customer.id}
-                        className={`group relative pl-4 pr-4 border-b border-border transition-colors flex items-center gap-2 ${
-                            selectedCustomer?.id === customer.id ? 'bg-secondary before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-marker' : 'hover:bg-secondary/60'
+                        className={`group relative pl-4 pr-4 rounded-md transition-colors flex items-center gap-2 ${
+                            selectedCustomer?.id === customer.id ? 'bg-emerald-50 dark:bg-emerald-950' : 'hover:bg-secondary/60'
                         }`}
                     >
                         <label className="select-box flex-shrink-0 flex items-center justify-center w-7 h-11 -ml-1.5 cursor-pointer" onClick={e => e.stopPropagation()}>
@@ -319,7 +319,7 @@ export const CustomerList: React.FC<CustomerDashboardProps> = ({
                             className="flex-grow min-w-0 py-3 text-left"
                         >
                             <span className="flex justify-between items-baseline gap-3">
-                                <span className="min-w-0 flex items-center gap-1.5"><span className="text-[15px] font-medium text-text-primary truncate">{customer.name}</span>{customer.tier && <span className="tier-mark"><span className="sr-only">{t('tier.label', language)} </span>{customer.tier}</span>}</span>
+                                <span className="min-w-0 flex items-center gap-1.5"><span className="workspace-avatar hidden xl:inline-flex" aria-hidden="true">{Array.from(customer.name)[0]}</span><span className="text-[15px] font-medium text-text-primary truncate">{customer.name}</span>{customer.tier && <span className="tier-mark"><span className="sr-only">{t('tier.label', language)} </span>{customer.tier}</span>}</span>
                                 <span className="flex-shrink-0 whitespace-nowrap text-[13px] text-text-secondary">
                                     {overdue ? <span className="text-rose-700 dark:text-rose-400 font-medium">{t('todayView.overdue', language)}</span>
                                     : dueToday ? <span className="marked font-medium">{t('todayView.dueToday', language)}</span>

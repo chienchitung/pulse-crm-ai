@@ -15,11 +15,11 @@ import { MonthPicker } from './MonthPicker';
 const KINDS: CalendarKind[] = ['meeting', 'action', 'expiry'];
 const TONE: Record<CalendarKind, string> = {
   meeting: 'bg-ink text-surface hover:bg-ink/90',
-  action: 'bg-surface text-text-primary border border-border hover:border-text-secondary',
-  expiry: 'bg-marker-soft text-text-primary border border-marker hover:border-text-secondary',
+  action: 'bg-emerald-50 text-emerald-950 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-100 dark:hover:bg-emerald-900',
+  expiry: 'bg-marker-soft text-text-primary hover:underline',
 };
-/** The same three looks as small marks: solid, outlined, yellow. */
-const MARK: Record<CalendarKind, string> = { meeting: 'bg-ink border border-ink', action: 'border border-text-secondary', expiry: 'bg-marker border border-marker' };
+/** The same three looks as small marks: ink, green, yellow. */
+const MARK: Record<CalendarKind, string> = { meeting: 'bg-ink border border-ink', action: 'bg-emerald-600 dark:bg-emerald-400', expiry: 'bg-marker border border-marker' };
 const MAX_IN_CELL = 3;
 
 const CalendarPage: React.FC<{
@@ -153,16 +153,16 @@ const CalendarPage: React.FC<{
 
         {isPhone ? <div className="space-y-5">{phoneMonth}{[selected, ...laterDays].map(agendaDay)}</div> : (
           <div className="flex flex-col xl:flex-row gap-8">
-            <div className="card overflow-hidden flex-grow min-w-0">
+            <div className="overflow-hidden flex-grow min-w-0">
               {weekdays}
-              <ol className="grid grid-cols-7 gap-px bg-border">
+              <ol className="grid grid-cols-7 gap-y-px bg-border">
                 {days.map(d => {
                   const items = byDay.get(d) ?? [];
                   const shown = mode === 'week' || items.length <= MAX_IN_CELL ? items : items.slice(0, MAX_IN_CELL - 1);
                   return (
                     <li key={d} className={`p-1 space-y-1 min-w-0 ${mode === 'week' ? 'min-h-[22rem]' : 'min-h-[6.75rem]'} ${d === selected ? 'bg-secondary' : 'bg-surface'}`}>
                       <button onClick={() => setSelected(d)} aria-pressed={d === selected} aria-current={d === today ? 'date' : undefined} aria-label={`${formatDate(d, language)}, ${tf('meetings.count', language, { n: items.length })}`}
-                        className={`min-w-[24px] h-6 px-1.5 rounded text-xs tabular-nums ${d === today ? 'bg-marker text-on-marker font-semibold' : mode === 'week' || d.startsWith(month) ? 'text-text-primary hover:bg-border' : 'text-text-secondary hover:bg-border'}`}>{Number(d.slice(8))}</button>
+                        className={`min-w-[24px] h-6 px-1.5 rounded-full text-xs tabular-nums ${d === today ? 'bg-marker text-on-marker font-semibold' : mode === 'week' || d.startsWith(month) ? 'text-text-primary hover:bg-border' : 'text-text-secondary hover:bg-border'}`}>{Number(d.slice(8))}</button>
                       {shown.map(chip)}
                       {shown.length < items.length && <button onClick={() => setSelected(d)} className="block w-full text-left text-xs px-1.5 py-1 rounded text-text-secondary hover:bg-border">{tf('meetings.more', language, { n: items.length - shown.length })}</button>}
                     </li>

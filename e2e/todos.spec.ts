@@ -67,10 +67,13 @@ test('the customer form keeps a date without words, the other to-dos, and starts
   await openView(page, 'customers');
   await page.keyboard.press('n');
   const form = page.getByRole('dialog', { name: '新增客戶' });
+  await expect(form.locator('#customer-status')).toBeHidden();
+  await form.getByText('商機與跟進', { exact: true }).click();
   await expect(form.locator('#deal-currency')).toHaveValue('TWD');
   await form.locator('#customer-name').fill('林');
   await form.locator('#customer-company').fill('丙');
   await form.locator('#customer-dueDate').fill('2026-12-20');
+  await form.getByText('商機與跟進', { exact: true }).click();
   await form.getByRole('button', { name: '新增客戶' }).click();
   await expect(form.getByText('請填寫要做什麼。')).toBeVisible();
   await expect(form.locator('#customer-description')).toBeFocused();

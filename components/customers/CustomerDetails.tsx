@@ -110,7 +110,7 @@ export const CustomerDetails: React.FC<{
         <div>
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-x-6 gap-y-2">
                 <div className="min-w-0">
-                    <h2 className="text-2xl md:text-[28px] md:leading-9 font-semibold break-words">{customer.name}</h2>
+                    <div className="flex items-center gap-3"><span aria-hidden="true" className="workspace-avatar w-10 h-10">{Array.from(customer.name)[0]}</span><h2 className="min-w-0 text-2xl md:text-[28px] md:leading-9 font-semibold break-words">{customer.name}</h2></div>
                     <p className="text-[15px] text-text-secondary mt-0.5 break-words">
                         {customer.company}{customer.jobTitle && <> &middot; {customer.jobTitle}</>}
                         {customer.email && <span className="hidden sm:inline"> &middot; <a href={`mailto:${customer.email}`} className="hover:text-primary underline underline-offset-4 decoration-border">{customer.email}</a></span>}

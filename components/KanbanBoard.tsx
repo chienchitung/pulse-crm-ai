@@ -32,15 +32,23 @@ const CardBody: React.FC<{ customer: Customer; language: 'en' | 'zh'; today: str
   const due = next?.dueDate;
   return (
     <>
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="workspace-avatar">{Array.from(customer.name)[0]}</span>
+        <div className="min-w-0 flex-1">
       <button type="button" draggable={false} className="block w-full text-left font-medium text-sm truncate">{customer.name}</button>
       <p className="text-xs text-text-secondary truncate">{customer.company}</p>
+        </div>
+      </div>
       {customer.dealValue ? <p className="mt-2 text-xs font-medium tabular-nums"><DealAmount customer={customer} /></p> : null}
       {next?.description && (
-        <div className="mt-2 pt-2 border-t border-border text-xs">
+        <div className="mt-2 text-xs">
           <p className="line-clamp-2 break-words">{next.description}</p>
           {due && <p className={`mt-1 w-fit whitespace-nowrap ${due < today ? 'text-rose-600 dark:text-rose-400 font-medium' : due === today ? 'marked font-medium' : 'text-text-secondary'}`}>{formatDate(due, language)}</p>}
         </div>
       )}
+      {customer.lastContact && <p className="text-xs text-text-secondary mt-2">
+        {language === 'zh' ? '最近聯絡' : 'Last contact'} · {formatDate(customer.lastContact, language)}
+      </p>}
     </>
   );
 };
@@ -194,7 +202,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({ customers, onMoveCustomer, on
         const isTarget = !!drag && slot?.status === status;
         const gap = isTarget ? <li key="gap" aria-hidden="true" data-gap className="flex-shrink-0 rounded-md border border-dashed border-text-secondary bg-secondary" style={{ height: drag.height }} /> : null;
         return (
-          <section key={status} aria-label={translateStatus(status, language)} className={`flex-1 min-w-[184px] max-w-[22rem] flex flex-col border-t-[3px] ${status === CustomerStatus.CLOSED_WON ? 'border-won' : status === CustomerStatus.CLOSED_LOST ? 'border-border' : 'border-ink'}`}>
+          <section key={status} aria-label={translateStatus(status, language)} className="flex-1 min-w-[184px] max-w-[22rem] flex flex-col bg-secondary rounded-lg px-2">
             <div className="py-3">
               <div className="flex items-center gap-2">
                 <StageMeter status={status} />
@@ -217,7 +225,7 @@ const KanbanBoard: React.FC<KanbanBoardProps> = ({ customers, onMoveCustomer, on
                       data-card={customer.id}
                       onPointerDown={e => startPress(e, customer)}
                       onClick={() => { if (!wasDragged.current) onOpenCustomer(customer.id); }}
-                      className={`board-card flex-shrink-0 cursor-pointer hover:border-text-secondary ${isDragged ? 'hidden' : ''}`}
+                      className={`board-card flex-shrink-0 cursor-pointer hover:shadow-sm hover:ring-1 hover:ring-border ${isDragged ? 'hidden' : ''}`}
                     >
                       <CardBody customer={customer} language={language} today={today} />
                       {/* Touch screens can't drag without blocking scrolling; offer a menu instead. */}

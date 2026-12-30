@@ -484,12 +484,6 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
           <button onClick={() => setIsSearchOpen(true)} className="btn btn-ghost btn-icon md:hidden" aria-label={t('shell.search', language)}>
             <SearchIcon className="w-5 h-5" />
           </button>
-          <AddMenu language={language} actions={[
-            { label: t('shell.newCustomer', language), icon: <PlusIcon className="w-4 h-4" />, run: openAddModal },
-            { label: t('meetings.schedule', language), icon: <CalendarIcon className="w-4 h-4" />, run: () => setMeetingDraft({}) },
-            { label: t('todo.add', language), icon: <CheckIcon className="w-4 h-4" />, run: () => setTodoDraft({}) },
-            { label: t('docAgent.button', language), icon: <DocumentIcon className="w-4 h-4" />, run: () => setDocAgentFor(null) },
-          ]} />
           <span className="md:hidden"><SettingsMenu {...settingsProps} /></span>
           <input ref={fileInput} type="file" accept="application/json,.json" className="hidden"
             onChange={e => { const f = e.target.files?.[0]; if (f) handleImport(f); e.target.value = ''; }} />
@@ -564,14 +558,19 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
               />
             )}
             {mainView === 'calendar' && <CalendarPage customers={customers} language={language} onOpenCustomer={openCustomer} onOpenMeeting={setMeetingDraft} onOpenTodo={setTodoDraft} />}
-            {mainView === 'dashboard' && <AnalyticsDashboard customers={customers} language={language} />}
+            {mainView === 'dashboard' && <AnalyticsDashboard onOpenCustomer={openCustomer} customers={customers} language={language} />}
             </>)}
             </Suspense></ErrorBoundary>
           </div>
         </main>
       </div>
 
-      <BottomNav view={settingsSection ? undefined : mainView} onChange={v => {
+      <BottomNav add={<AddMenu language={language} actions={[
+            { label: t('shell.newCustomer', language), icon: <PlusIcon className="w-4 h-4" />, run: openAddModal },
+            { label: t('meetings.schedule', language), icon: <CalendarIcon className="w-4 h-4" />, run: () => setMeetingDraft({}) },
+            { label: t('todo.add', language), icon: <CheckIcon className="w-4 h-4" />, run: () => setTodoDraft({}) },
+            { label: t('docAgent.button', language), icon: <DocumentIcon className="w-4 h-4" />, run: () => setDocAgentFor(null) },
+          ]} />} view={settingsSection ? undefined : mainView} onChange={v => {
         // Tapping the current tab goes back to the list, as phone apps do.
         if (v === 'management' && mainView === 'management') setSelectedCustomerId(null);
         setSettingsSection(null); updatePrefs({ mainView: v }); }} todayCount={todayCount} language={language} />

@@ -92,7 +92,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
       <button onClick={onOpen} className="min-w-0 text-left md:pr-6">
         <span className="block text-[15px] leading-snug font-medium break-words group-hover:underline underline-offset-4 decoration-border">{title}</span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[13px] text-text-secondary">{who}</span>
-        {note && <span className="block mt-2 pl-3 border-l-[3px] border-marker text-[13px] leading-relaxed text-text-primary">{note}</span>}
+        {note && <span className="block mt-2  text-[13px] leading-relaxed text-text-primary">{note}</span>}
       </button>
       <span className="hidden md:block text-sm tabular-nums text-right pr-2">{amount}</span>
       <span className={`flex flex-col items-end gap-1 pl-3 text-right ${when ? '' : 'self-center'}`}>
@@ -103,7 +103,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
   );
 
   const part = (title: string, count: number, list: React.ReactNode, tone = '', after?: React.ReactNode) => (
-    <section key={title} aria-label={title} className="border-t border-text-primary pt-3 lg:grid lg:grid-cols-[9.5rem_minmax(0,1fr)] lg:gap-6">
+    <section key={title} aria-label={title} className="border-t border-border pt-3 lg:grid lg:grid-cols-[9.5rem_minmax(0,1fr)] lg:gap-6">
       <h2 className={`flex lg:block items-baseline gap-2 text-base font-semibold lg:pt-2.5 ${tone}`}>{title}<span className="lg:block text-sm font-normal text-text-secondary tabular-nums">{tf('todayView.items', language, { n: count })}</span></h2>
       <div className="min-w-0"><ul>{list}</ul>{after}</div>
     </section>
@@ -183,30 +183,31 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
 
   return (
     <div className="h-full overflow-y-auto -mx-4 md:-mx-8 px-4 md:px-8">
-      <div className="max-w-5xl mx-auto pb-10">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-x-10 gap-y-2 sm:gap-y-5 pt-1 pb-5 sm:pb-6">
+      <div className="max-w-6xl mx-auto pb-10">
+        <div className="flex flex-col gap-y-2 sm:gap-y-5 pt-1 pb-5 sm:pb-6">
           <p className="text-[28px] leading-9 font-semibold">{longDate} <span className="font-normal text-text-secondary whitespace-nowrap">{weekday}</span></p>
-          <dl className="flex flex-wrap sm:flex-nowrap gap-x-5 sm:gap-x-9 gap-y-1">
+          <dl className="flex flex-wrap sm:grid sm:grid-cols-[1fr_1fr_1fr_2fr] gap-x-5 gap-y-1">
             {figure(t('todayView.statOverdue', language), count('overdue'), { tone: 'text-rose-700 dark:text-rose-400' })}
             {figure(t('todayView.statToday', language), count('dueToday'), { tone: 'marked' })}
             {figure(t('todayView.statStale', language), count('stale'))}
             {figure(t('todayView.statForecast', language), missing ? '—' : formatMoney(Math.round(metrics.weightedForecast), fx.currency), {
-              zero: !missing && !metrics.weightedForecast, note: missing ? '' : second(metrics.weightedForecast), box: 'basis-full sm:basis-auto sm:border-l sm:border-border sm:pl-9',
+              zero: !missing && !metrics.weightedForecast, note: missing ? '' : second(metrics.weightedForecast), box: 'basis-full sm:basis-auto',
               help: !missing && <ForecastHelp metrics={metrics} money={n => formatMoney(Math.round(n), fx.currency)} language={language} />,
             })}
           </dl>
         </div>
 
-        {items.length + expiring.length + meetingsToday.length + toLog.length === 0 ? (
-          <p className="border-t border-text-primary py-16 text-center text-text-secondary">{t('todayView.allClear', language)}</p>
-        ) : <div className="space-y-4">{meetingSection('meetings.today', meetingsToday)}{meetingSection('meetings.toLog', toLog, true)}{GROUPS.slice(0, 2).map(renderGroup)}{expirySection}{GROUPS.slice(2).map(renderGroup)}</div>}
-
         {items.length > 0 && (
-          <div className="mt-4 sm:mt-8 pt-4 border-t border-border flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-text-secondary">
+          <div className="py-4 border-t border-border flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-text-secondary">
+            <strong className="text-primary">{language === 'zh' ? 'AI 今日摘要' : 'AI daily brief'}</strong>
             {items.length > 1 && <span className="flex-grow basis-60">{t('todayView.subtitle', language)}</span>}
-            <button onClick={loadHints} disabled={loadingHints} className="btn btn-secondary">{loadingHints ? t('generating', language) : t(new Set(items.map(i => i.customer.id)).size > 5 ? 'todayView.aiHintLoad' : 'todayView.aiHintLoadAll', language)}</button>
+            <button onClick={loadHints} disabled={loadingHints} className="btn btn-ghost">{loadingHints ? t('generating', language) : t(new Set(items.map(i => i.customer.id)).size > 5 ? 'todayView.aiHintLoad' : 'todayView.aiHintLoadAll', language)}</button>
           </div>
         )}
+        {items.length + expiring.length + meetingsToday.length + toLog.length === 0 ? (
+          <p className="border-t border-border py-16 text-center text-text-secondary">{t('todayView.allClear', language)}</p>
+        ) : <div className="space-y-4">{meetingSection('meetings.today', meetingsToday)}{meetingSection('meetings.toLog', toLog, true)}{GROUPS.slice(0, 2).map(renderGroup)}{expirySection}{GROUPS.slice(2).map(renderGroup)}</div>}
+
       </div>
     </div>
   );

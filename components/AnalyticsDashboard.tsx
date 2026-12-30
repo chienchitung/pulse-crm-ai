@@ -5,7 +5,7 @@ import { Customer, CustomerStatus, InteractionType } from '../types';
 import { StatusBadge, StageMeter } from './ui';
 import { t, translateStatus, translateInteractionType } from '../localization';
 import { ForecastHelp } from './ForecastHelp';
-import { computeMetrics } from '../lib/insights';
+import { buildWorkList, computeMetrics } from '../lib/insights';
 import { todayISO } from '../lib/dates';
 import { analyzeClosedDeals } from '../services/geminiService';
 import { MarkdownRenderer } from './Markdown';
@@ -13,6 +13,7 @@ import { aiErrorMessage } from './Dialogs';
 
 interface AnalyticsDashboardProps {
     customers: Customer[];
+    onOpenCustomer: (id: string) => void;
     language: 'en' | 'zh';
 }
 
@@ -22,7 +23,7 @@ const pct = (r: number | null) => (r === null ? '—' : `${Math.round(r * 100)}%
 
 // Headline values use proportional figures; tabular-nums is kept for aligned columns only.
 const StatCard: React.FC<{ title: string; value: string | number; fullValue?: string; second?: string; description?: string; help?: React.ReactNode }> = ({ title, value, fullValue, second, description, help }) => (
-    <div className="metric-card min-w-0 lg:border-l lg:border-border lg:pl-6 lg:first:border-l-0 lg:first:pl-0">
+    <div className="metric-card min-w-0">
         <h2 className="text-[13px] text-text-secondary">{title}</h2>
         <p className="text-xl min-[360px]:text-2xl lg:text-[28px] lg:leading-9 font-semibold mt-0.5 truncate" title={fullValue}>{value}</p>
         {second && <p className="text-sm text-text-secondary tabular-nums truncate">{second}</p>}
@@ -32,7 +33,7 @@ const StatCard: React.FC<{ title: string; value: string | number; fullValue?: st
 );
 
 const Panel: React.FC<{ title: string; children: React.ReactNode; action?: React.ReactNode }> = ({ title, children, action }) => (
-    <section className="border-t border-text-primary pt-3 min-w-0">
+    <section className="border-t border-border pt-3 min-w-0">
         <div className="flex items-center justify-between mb-3 gap-2 min-h-9">
             <h2 className="card-title">{title}</h2>
             {action}
@@ -51,7 +52,7 @@ const TYPE_COLORS: Record<InteractionType, string> = {
 };
 const TYPES = Object.values(InteractionType);
 
-const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: originals, language }) => {
+const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: originals, language, onOpenCustomer }) => {
     const fx = useCurrency();
     const missing = originals.some(c => c.dealValue != null && convertMoney(c.dealValue, c.dealCurrency || 'USD', fx.currency, fx.rates) == null);
     const customers = useMemo(() => originals.map(c => ({ ...c, dealValue: c.dealValue == null ? undefined : convertMoney(c.dealValue, c.dealCurrency || 'USD', fx.currency, fx.rates) ?? undefined })), [originals, fx.currency, fx.rates]);
@@ -59,13 +60,26 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
     const moneyShort = (n: number) => missing ? '—' : formatMoneyCompact(n, fx.currency);
     const toSecond = useSecondAmount();
     const secondShort = (n: number) => (missing ? '' : toSecond(n, formatMoneyCompact));
-    const m = useMemo(() => computeMetrics(customers, todayISO()), [customers]);
-    const funnel = useMemo(() => Object.values(CustomerStatus).map(status => ({
+    const today = todayISO();
+    const m = useMemo(() => computeMetrics(customers, today), [customers, today]);
+    const attention = useMemo(() => {
+        const seen = new Set<string>();
+        return buildWorkList(customers, today).filter(({ customer, kind }) => {
+            if (kind === 'upcoming' || seen.has(customer.id)) return false;
+            seen.add(customer.id);
+            return true;
+        });
+    }, [customers, today]);
+    const [showAll, setShowAll] = useState(false);
+    const [byValue, setByValue] = useState(true);
+    const amounts = byValue && !missing;
+    const zh = language === 'zh';
+    const funnel = useMemo(() => Object.values(CustomerStatus).filter(status => status !== CustomerStatus.CLOSED_WON && status !== CustomerStatus.CLOSED_LOST).map(status => ({
         status,
         count: customers.filter(c => c.status === status).length,
         value: customers.filter(c => c.status === status).reduce((s, c) => s + (c.dealValue ?? 0), 0),
     })), [customers]);
-    const maxCount = Math.max(...funnel.map(f => f.count), 1);
+    const maximum = Math.max(...funnel.map(f => amounts ? f.value : f.count), 1);
     const maxWeek = Math.max(...m.activityByWeek.map(w => sum(w.counts)), 1);
 
     // With hardly any data yet, a line of text says more than an empty table or chart.
@@ -98,7 +112,17 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-9 mt-9">
-                <Panel title={t('salesFunnel', language)}>
+                <Panel title={zh ? '進行中商機分布' : 'Open pipeline'} action={
+                    <div className="flex rounded-md bg-secondary p-1 text-xs">
+                        {[true, false].map(value => (
+                            <button key={String(value)} disabled={value && missing} aria-pressed={value === amounts}
+                                className={`px-2 py-1 rounded disabled:opacity-50 ${value === amounts ? 'bg-surface font-semibold' : 'text-text-secondary'}`}
+                                onClick={() => setByValue(value)}>
+                                {value ? (zh ? '金額' : 'Value') : (zh ? '人數' : 'Count')}
+                            </button>
+                        ))}
+                    </div>
+                }>
                     <div className="space-y-3">
                         {funnel.map(({ status, count, value }) => (
                             <div key={status}>
@@ -111,28 +135,11 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
                                     {value > 0 && <span className="text-xs text-text-secondary tabular-nums">{money(Math.round(value))}{secondShort(value) && ` · ${secondShort(value)}`}</span>}
                                 </div>
                                 <div className="h-2 bg-secondary">
-                                    <div className={`h-full transition-all duration-500 ease-out ${status === CustomerStatus.CLOSED_WON ? 'bg-won' : status === CustomerStatus.CLOSED_LOST ? 'chart-neutral' : 'bg-ink'}`} style={{ width: `${(count / maxCount) * 100}%` }} />
+                                    <div className="h-full bg-ink transition-all duration-500 ease-out" style={{ width: `${((amounts ? value : count) / maximum) * 100}%` }} />
                                 </div>
                             </div>
                         ))}
                     </div>
-                </Panel>
-
-                <Panel title={t('dash.conversion', language)}>
-                    {!moved ? <p className="text-sm text-text-secondary">{t('dash.noMoves', language)}</p> : <table className="w-full text-sm">
-                        <thead className="text-xs text-text-secondary text-left">
-                            <tr><th className="font-medium pb-2">{t('dash.stage', language)}</th><th className="font-medium pb-2 text-right">{t('dash.rate', language)}</th><th className="font-medium pb-2 text-right">{t('dash.avgDays', language)}</th></tr>
-                        </thead>
-                        <tbody>
-                            {m.stageConversion.map((s, i) => (
-                                <tr key={s.from} className="border-t border-border">
-                                    <td className="py-2">{translateStatus(s.from, language)} → {translateStatus(s.to, language)}</td>
-                                    <td className="py-2 font-semibold text-right tabular-nums">{pct(s.rate)}</td>
-                                    <td className="py-2 text-right tabular-nums">{m.avgDaysInStage[i].days ?? '—'}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>}
                 </Panel>
 
                 <Panel
@@ -226,6 +233,47 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
                             <span key={type} className="flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-sm ${TYPE_COLORS[type]}`} />{translateInteractionType(type, language)}</span>
                         ))}
                     </div>}
+                </Panel>
+
+                {attention.length > 0 && <div className="lg:col-span-2">
+                    <Panel title={zh ? '需要留意的客戶' : 'Customers to follow up'} action={attention.length > 5 && (
+                        <button className="btn btn-ghost btn-sm" aria-expanded={showAll} onClick={() => setShowAll(v => !v)}>
+                            {showAll ? t('todayView.showLess', language) : (zh ? '全部顯示' : 'Show all')}
+                        </button>
+                    )}>
+                        <ul className="divide-y divide-border">
+                            {attention.slice(0, showAll ? undefined : 5).map(({ customer, kind, todo }) => (
+                                <li key={customer.id}>
+                                    <button onClick={() => onOpenCustomer(customer.id)}
+                                        className="grid grid-cols-2 sm:grid-cols-[1fr_2fr_1fr_auto] gap-x-4 gap-y-1 items-center text-left w-full py-3 text-sm hover:bg-secondary">
+                                        <span className="font-semibold">{customer.name}</span>
+                                        <span className={kind === 'overdue' ? 'text-rose-700 dark:text-rose-400' : 'text-text-secondary'}>
+                                            {t(`todayView.${kind}`, language)}{todo?.description && ` · ${todo.description}`}
+                                        </span>
+                                        <span className="tabular-nums">{customer.dealValue != null ? money(customer.dealValue) : '—'}</span>
+                                        <span className="font-medium text-primary">{zh ? '查看客戶' : 'Open customer'}</span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    </Panel>
+                </div>}
+
+                <Panel title={t('dash.conversion', language)}>
+                    {!moved ? <p className="text-sm text-text-secondary">{t('dash.noMoves', language)}</p> : <table className="w-full text-sm">
+                        <thead className="text-xs text-text-secondary text-left">
+                            <tr><th className="font-medium pb-2">{t('dash.stage', language)}</th><th className="font-medium pb-2 text-right">{t('dash.rate', language)}</th><th className="font-medium pb-2 text-right">{t('dash.avgDays', language)}</th></tr>
+                        </thead>
+                        <tbody>
+                            {m.stageConversion.map((s, i) => (
+                                <tr key={s.from} className="border-t border-border">
+                                    <td className="py-2">{translateStatus(s.from, language)} → {translateStatus(s.to, language)}</td>
+                                    <td className="py-2 font-semibold text-right tabular-nums">{pct(s.rate)}</td>
+                                    <td className="py-2 text-right tabular-nums">{m.avgDaysInStage[i].days ?? '—'}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>}
                 </Panel>
 
                 <Panel
