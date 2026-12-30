@@ -68,6 +68,9 @@ export interface NextAction {
 }
 
 // Interface representing a customer.
+// Review metadata belongs to the draft only. Only the chosen phone is saved.
+export type CustomerDraft = Partial<Customer> & { phoneChoices?: string[]; checkCurrency?: boolean };
+
 export interface Customer {
   id: string;
   name: string;
@@ -75,6 +78,7 @@ export interface Customer {
   email: string;
   phone?: string;
   jobTitle?: string;
+  internalNote?: string;
   // About the company
   taxId?: string; // Taiwan's 8-digit company number
   address?: string;

@@ -1,4 +1,4 @@
-import { customer, expect, makePdf, mockAI, openView, seed, stored, test } from './helpers';
+import { fakeSpeech, say, customer, expect, makePdf, mockAI, openView, seed, stored, test } from './helpers';
 
 const analysis = {
   documentType: 'purchase_order', title: 'PO-118', summary: '訂購 40 套授權。', counterpartyName: 'Name a', counterpartyCompany: 'Company a',
@@ -43,14 +43,14 @@ test('creates a customer from pasted text, with its currency', async ({ page }) 
   await page.getByRole('button', { name: '新增客戶' }).first().click();
   // What was typed and chosen before stays, unless the text says something else.
   await page.locator('#customer-phone').fill('0912-345-678');
-  await page.getByText('商機與跟進', { exact: true }).click();
+  await page.getByText('商機資訊', { exact: true }).click();
   await page.locator('#customer-status').selectOption('Negotiation');
   await page.locator('#customer-name').fill('typo');
-  await page.getByRole('button', { name: '貼上文字' }).click();
-  await page.getByRole('dialog', { name: '貼上文字' }).locator('textarea').fill('您好，我是 Acme 的林小美');
-  await page.getByRole('dialog', { name: '貼上文字' }).getByRole('button', { name: '填入表單' }).click();
+  await page.getByRole('button', { name: 'AI 智慧輸入' }).click();
+  await page.getByRole('dialog', { name: 'AI 智慧輸入' }).locator('textarea').fill('您好，我是 Acme 的林小美');
+  await page.getByRole('dialog', { name: 'AI 智慧輸入' }).getByRole('button', { name: '填入表單' }).click();
   await expect(page.locator('#customer-dealValue')).toHaveValue('500000');
-  await expect(page.getByRole('button', { name: '貼上文字' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'AI 智慧輸入' })).toHaveCount(0);
   await page.getByRole('dialog').locator('[type=submit]').click();
   await expect.poll(async () => (await stored(page))[0]).toMatchObject({ name: '林小美', phone: '0912-345-678', status: 'Negotiation', dealValue: 500000, dealCurrency: 'TWD' });
 });
@@ -76,4 +76,52 @@ test('asks for the access code, retries a wrong one, then remembers it', async (
   await expect(page.getByText('關係穩定')).toBeVisible();
   await page.getByRole('button', { name: '總結客戶關係' }).click();
   await expect.poll(() => sent).toEqual([undefined, 'wrong', 'right', 'right']);
+});
+
+test('voice capture keeps an undated follow-up and lets the user review it', async ({ page }) => {
+  await fakeSpeech(page);
+  await mockAI(page, { name: 'Sarah', company: 'Bright', phone: '02-5555-1111', phoneChoices: ['02-5555-1111', '02-5555-2222'], nextActionDescription: '寄報價單' });
+  await seed(page, [customer('a')]);
+  await openView(page);
+  await page.keyboard.press('n');
+  await page.getByRole('button', { name: 'AI 智慧輸入' }).click();
+  const capture = page.getByRole('dialog', { name: 'AI 智慧輸入' });
+  await capture.getByRole('button', { name: '語音輸入' }).click();
+  await say(page, 'Bright 的 Sarah 需要報價單');
+  await capture.locator('button[aria-pressed=true]').click();
+  await expect(capture.locator('textarea')).toHaveValue(/Sarah/);
+  await capture.getByRole('button', { name: '填入表單' }).click();
+  await expect(page.locator('#customer-description')).toHaveValue('寄報價單');
+  await expect(page.locator('#customer-dueDate')).toHaveValue('');
+  await page.getByRole('button', { name: '02-5555-2222' }).click();
+  await expect(page.locator('#customer-phone')).toHaveValue('02-5555-2222');
+  await expect(page.locator('label[for=customer-name]')).toContainText('AI');
+  await page.locator('#customer-name').fill('Sarah Chen');
+  await expect(page.locator('label[for=customer-name]')).not.toContainText('AI');
+});
+
+test('suggested follow-up requires approval and a new form resets the customer', async ({ page }) => {
+  await mockAI(page, { description: 'Send proposal', dueDate: '2099-01-01', reasoning: 'Customer requested it.' });
+  await seed(page, [customer('a')]);
+  await openView(page);
+  await page.keyboard.press('n');
+  const form = page.getByRole('dialog', { name: '新增客戶' });
+  await form.locator('#customer-name').fill('Sarah');
+  await form.locator('#customer-company').fill('Bright');
+  await form.locator('#customer-jobTitle').fill('Director');
+  await form.getByRole('button', { name: 'AI 建議下一步' }).click();
+  const apply = form.getByRole('button', { name: '套用建議' });
+  await expect(apply).toBeVisible();
+  await expect(form.locator('#customer-description')).toHaveValue('');
+  await apply.click();
+  await expect(form.locator('#customer-description')).toHaveValue('Send proposal');
+  await form.getByRole('button', { name: '明天', exact: true }).click();
+  await expect(form.locator('#customer-dueDate')).not.toHaveValue('2099-01-01');
+  await form.locator('summary').filter({hasText: '更多資料'}).click();
+  await form.locator('[name=internalNote]').fill('Internal only');
+  await form.getByRole('button', { name: '儲存客戶' }).click();
+  await expect.poll(async () => (await stored(page))[0]).toMatchObject({name:'Sarah', jobTitle:'Director', internalNote:'Internal only', nextAction:{description:'Send proposal'}});
+  await page.getByRole('button', { name: '繼續新增' }).click();
+  await expect(form.locator('#customer-name')).toHaveValue('');
+  await expect(form.locator('#customer-description')).toHaveValue('');
 });

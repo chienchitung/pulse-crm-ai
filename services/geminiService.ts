@@ -233,6 +233,7 @@ export interface ExtractedCustomer {
   company: string;
   email: string;
   phone?: string;
+  phoneChoices?: string[];
   jobTitle?: string;
   address?: string;
   taxId?: string;
@@ -252,6 +253,7 @@ const CUSTOMER_SCHEMA = {
     name: { type: Type.STRING },
     company: { type: Type.STRING },
     email: { type: Type.STRING },
+    phoneChoices: { type: Type.ARRAY, items: { type: Type.STRING }, description: 'When there are multiple numbers for this contact list all of them, excluding fax numbers and other people.' },
     phone: { type: Type.STRING, description: 'The mobile number if there is one, otherwise the office number with its extension' },
     jobTitle: { type: Type.STRING },
     address: { type: Type.STRING, description: 'Company address' },
@@ -273,16 +275,19 @@ const CUSTOMER_SCHEMA = {
 
 const CARD_SCHEMA = {
   type: Type.OBJECT,
-  properties: Object.fromEntries(Object.entries(CUSTOMER_SCHEMA.properties).filter(([key]) => ['name', 'company', 'email', 'phone', 'jobTitle', 'address', 'taxId'].includes(key))),
+  properties: Object.fromEntries(Object.entries(CUSTOMER_SCHEMA.properties).filter(([key]) => ['name', 'company', 'email', 'phone', 'phoneChoices', 'jobTitle', 'address', 'taxId'].includes(key))),
   required: ['name', 'company', 'email'],
 };
 
 /** Leaves out what the model could not find or got wrong in form, such as an email of which only a part can be read. */
 export const cleanExtracted = (r: ExtractedCustomer): ExtractedCustomer => {
+  const phones = [...new Set([r.phone, ...(Array.isArray(r.phoneChoices) ? r.phoneChoices : [])]
+    .filter((phone): phone is string => typeof phone === 'string' && !!phone.trim()).map(phone => phone.trim()))];
   const taxId = r.taxId?.replace(/\s/g, '') ?? '';
   const email = r.email?.replace(/\s/g, '') ?? '';
   return {
     ...r,
+    phoneChoices: phones.length > 1 ? phones : undefined,
     // Cards often print Chinese names with spaces between the characters.
     name: (r.name ?? '').trim().replace(/(?<=\p{Script=Han})\s+(?=\p{Script=Han})/gu, ''),
     email: /^[^@.][^@]*@[^@]+\.[^@.]+$/.test(email) ? email : '',

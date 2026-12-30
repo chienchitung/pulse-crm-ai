@@ -1,6 +1,8 @@
+import type { CustomerDraft } from '../types';
 import React, { useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
-import { PasteIcon } from './icons';
+import { useDictation } from '../hooks/useDictation';
+import { MicrophoneIcon, PauseIcon, PasteIcon } from './icons';
 import { t, tf } from '../localization';
 import { defaultDealCurrency, readAmount } from '../lib/currency';
 import { Customer, CustomerStatus, InteractionType, NextAction } from '../types';
@@ -144,12 +146,14 @@ export const CompleteActionModal: React.FC<{
 export const SmartCaptureModal: React.FC<{
   isOpen: boolean;
   onClose: () => void;
-  onExtracted: (prefill: Partial<Customer>, interactionSummary?: string) => void;
+  onExtracted: (prefill: CustomerDraft, interactionSummary?: string) => void;
   language: Language;
 }> = ({ isOpen, onClose, onExtracted, language }) => {
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { listening, heard, error: micError, toggle, cancel } = useDictation(setText, language);
+  useEffect(() => { if (!isOpen) cancel(); }, [isOpen, cancel]);
   const gmail = useGmail();
   const [inbox, setInbox] = useState<GmailMessage[] | null>(null);
   const [inboxLoading, setInboxLoading] = useState(false);
@@ -197,11 +201,11 @@ export const SmartCaptureModal: React.FC<{
       const amount = readAmount(r.dealValue, r.dealCurrency, defaultDealCurrency(language));
       onExtracted({
         name: r.name, company: r.company, email: r.email, phone: r.phone, jobTitle: r.jobTitle, address: r.address, taxId: r.taxId,
-        dealValue: amount.value, dealCurrency: amount.currency,
+        dealValue: amount.value, dealCurrency: amount.currency, phoneChoices: r.phoneChoices, checkCurrency: !!amount.value && !r.dealCurrency?.trim(),
         keyContacts: (r.keyContacts ?? []).filter(c => c.name).map(c => ({ ...c, id: generateId() })),
         customerPainPoints: r.customerPainPoints ?? [],
         competitors: r.competitors ?? [],
-        nextAction: r.nextActionDescription ? { description: r.nextActionDescription, dueDate: r.nextActionDueDate || addDays(todayISO(), 2) } : undefined,
+        nextAction: r.nextActionDescription ? { description: r.nextActionDescription, dueDate: r.nextActionDueDate || '' } : undefined,
       }, [r.interactionSummary, amount.unsupported && tf('docAgent.unsupportedAmount', language, { amount: amount.unsupported })].filter(Boolean).join('\n') || undefined);
     } catch (e) {
       setError(aiErrorMessage(e, language));
@@ -211,9 +215,9 @@ export const SmartCaptureModal: React.FC<{
   };
 
   return (
-    <Modal size="md" isOpen={isOpen} onClose={onClose} confirmClose={text.trim() ? t('modal.discard', language) : undefined} title={t('capture.title', language)}>
+    <Modal size="md" isOpen={isOpen} onClose={onClose} confirmClose={text.trim() ? t('modal.discard', language) : undefined} title={language === 'zh' ? 'AI 智慧輸入' : 'AI capture'}>
       <div className="space-y-3">
-        <p className="text-sm text-text-secondary">{t('capture.help', language)}</p>
+        <p className="text-sm text-text-secondary">{language === 'zh' ? '貼上文字或使用語音輸入，確認內容後再讓 AI 填入表單。' : 'Paste or dictate customer details. Review the text before AI fills in the form.'}</p>
         {gmail.status.connected && !inbox && (
           <button type="button" onClick={loadInbox} disabled={inboxLoading} className="btn btn-sm btn-secondary">
             {inboxLoading ? t('gmail.loadingInbox', language) : `✉ ${t('gmail.fromInbox', language)}`}
@@ -232,16 +236,22 @@ export const SmartCaptureModal: React.FC<{
             ))}
           </ul>
         )}
+        <button type="button" disabled={loading} className="btn btn-ghost" aria-pressed={listening} onClick={toggle}>
+          {listening ? <PauseIcon className="w-4 h-4" /> : <MicrophoneIcon className="w-4 h-4" />}
+          {t(listening ? 'dictation.pause' : 'dictation.start', language)}
+        </button>
+        {listening && <p role="status" className="text-sm">{heard || t('dictation.listening', language)}</p>}
+        {micError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">{micError}</p>}
         <div className="paste-box">
           <textarea ref={boxRef} autoFocus value={text} onChange={e => setText(e.target.value)} rows={9} aria-label={t('capture.label', language)} placeholder={t('capture.placeholder', language)}
-            onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim() && !loading) extract(); }} />
+            onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim() && !loading && !listening) extract(); }} />
           {!text && canPaste && <button type="button" onClick={paste} className="btn btn-secondary"><PasteIcon className="w-4 h-4" />{t('capture.paste', language)}</button>}
         </div>
         {error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
         <AiUsageHint language={language} />
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className={secondaryBtn}>{t('modal.cancel', language)}</button>
-          <button type="button" onClick={extract} disabled={!text.trim() || loading} className={primaryBtn}>
+          <button type="button" onClick={extract} disabled={!text.trim() || loading || listening} className={primaryBtn}>
             {t(loading ? 'capture.extracting' : 'capture.extract', language)}
           </button>
         </div>

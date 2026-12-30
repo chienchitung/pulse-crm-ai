@@ -46,7 +46,7 @@ test('a to-do is added, put off and deleted in the calendar, also for a new cust
   const customerForm = page.getByRole('dialog', { name: '新增客戶' });
   await expect(customerForm.locator('#customer-name')).toHaveValue('陳小姐');
   await customerForm.locator('#customer-company').fill('乙公司');
-  await customerForm.getByRole('button', { name: '新增客戶' }).click();
+  await customerForm.getByRole('button', { name: '儲存客戶' }).click();
   await expect(form.getByRole('combobox', { name: '客戶' })).toHaveValue('陳小姐 · 乙公司');
   await expect(form.getByLabel('要做什麼')).toHaveValue('送樣品');
   await form.getByRole('button', { name: '儲存' }).click();
@@ -68,17 +68,17 @@ test('the customer form keeps a date without words, the other to-dos, and starts
   await page.keyboard.press('n');
   const form = page.getByRole('dialog', { name: '新增客戶' });
   await expect(form.locator('#customer-status')).toBeHidden();
-  await form.getByText('商機與跟進', { exact: true }).click();
+  await form.getByText('商機資訊', { exact: true }).click();
   await expect(form.locator('#deal-currency')).toHaveValue('TWD');
   await form.locator('#customer-name').fill('林');
   await form.locator('#customer-company').fill('丙');
   await form.locator('#customer-dueDate').fill('2026-12-20');
-  await form.getByText('商機與跟進', { exact: true }).click();
-  await form.getByRole('button', { name: '新增客戶' }).click();
+  await form.getByText('商機資訊', { exact: true }).click();
+  await form.getByRole('button', { name: '儲存客戶' }).click();
   await expect(form.getByText('請填寫要做什麼。')).toBeVisible();
   await expect(form.locator('#customer-description')).toBeFocused();
   await form.locator('#customer-description').fill('回電');
-  await form.getByRole('button', { name: '新增客戶' }).click();
+  await form.getByRole('button', { name: '儲存客戶' }).click();
   expect((await stored(page)).find(c => c.name === '林')!.nextAction).toMatchObject({ description: '回電', dueDate: '2026-12-20' });
 
   await page.getByRole('button', { name: /^Name a|Name a Company a/ }).first().click();

@@ -104,7 +104,7 @@ const isCustomer = (c: any): c is Customer =>
   (c.products === undefined || Array.isArray(c.products)) &&
   (c.meetings === undefined || Array.isArray(c.meetings)) &&
   (c.otherActions === undefined || (Array.isArray(c.otherActions) && c.otherActions.every((a: any) => typeof a?.id === 'string' && typeof a.description === 'string'))) &&
-  [c.phone, c.jobTitle, c.taxId, c.address].every(v => v === undefined || typeof v === 'string') &&
+  [c.phone, c.jobTitle, c.taxId, c.address, c.internalNote].every(v => v === undefined || typeof v === 'string') &&
   [c.registry, c.card].every(v => v === undefined || (v !== null && typeof v === 'object')) &&
   typeof c.id === 'string' && typeof c.name === 'string' && typeof c.company === 'string' &&
   Object.values(CustomerStatus).includes(c.status) && Array.isArray(c.interactions);

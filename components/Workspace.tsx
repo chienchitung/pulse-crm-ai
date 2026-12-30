@@ -1,3 +1,4 @@
+import type { CustomerDraft } from '../types';
 import React, { Suspense, lazy, useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { ArrowLeft, CalendarPlus, FileScan, ListPlus, UserRoundPlus } from 'lucide-react';
 import { Customer, CustomerStatus, InteractionType, Meeting } from '../types';
@@ -119,10 +120,17 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
   useEffect(() => setAiSheetOpen(false), [selectedCustomerId, mainView]);
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
   const [customerToEdit, setCustomerToEdit] = useState<Customer | null>(null);
-  const [prefill, setPrefill] = useState<Partial<Customer> | null>(null);
+  const [prefill, setPrefill] = useState<CustomerDraft | null>(null);
   const pendingInteraction = useRef<{ summary: string; document?: File } | undefined>(undefined);
   const [isScanOpen, setIsScanOpen] = useState(false);
   /** The new-customer form holds what the AI read, so it no longer offers to read something. */
+  const [justAdded, setJustAdded] = useState<string | null>(null);
+  useEffect(() => {
+    if (!justAdded) return;
+    if (mainView !== 'management' || selectedCustomerId !== justAdded) setJustAdded(null);
+    const timeout = window.setTimeout(() => setJustAdded(null), 12000);
+    return () => window.clearTimeout(timeout);
+  }, [justAdded, mainView, selectedCustomerId]);
   const [aiFilled, setAiFilled] = useState(false);
   const [cardPhoto, setCardPhoto] = useState<File | null>(null);
   const [isCaptureOpen, setIsCaptureOpen] = useState(false);
@@ -275,6 +283,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
       setCustomers(prev => [newCustomer, ...prev]);
       if (customerFor.current) customerFor.current(newCustomer.id);
       else {
+        setJustAdded(newCustomer.id);
         setSelectedCustomerId(newCustomer.id);
         updatePrefs({ mainView: 'management' });
       }
@@ -284,7 +293,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
     closeCustomerModal();
   };
 
-  const handleExtracted = (data: Partial<Customer>, interactionSummary?: string, photo: File | null = null, document?: File) => {
+  const handleExtracted = (data: CustomerDraft, interactionSummary?: string, photo: File | null = null, document?: File) => {
     setIsCaptureOpen(false);
     setIsScanOpen(false);
     setCardPhoto(photo);
@@ -504,6 +513,14 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
           </div>
         )}
 
+        {justAdded && selectedCustomer?.id === justAdded && !settingsSection && (
+          <div className="flex items-center flex-wrap gap-2 px-4 py-2 bg-secondary text-sm" role="status">
+            <span className="mr-auto">{language === 'zh' ? '已新增' : 'Added'} {selectedCustomer.name}{selectedCustomer.nextAction && (language === 'zh' ? ' · 已建立待辦' : ' · Follow-up saved')}</span>
+            <button className="btn btn-ghost btn-sm" onClick={() => { setJustAdded(null); openCustomer(justAdded); }}>{language === 'zh' ? '查看客戶' : 'View customer'}</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => { setJustAdded(null); setMeetingDraft({ customerId: justAdded }); }}>{language === 'zh' ? '安排會議' : 'Schedule meeting'}</button>
+            <button className="btn btn-primary btn-sm" onClick={() => { setJustAdded(null); openAddModal(); }}>{language === 'zh' ? '繼續新增' : 'Add another'}</button>
+          </div>
+        )}
         <main id="main-content" tabIndex={-1} className={`flex-grow min-h-0 outline-none ${isFlush(skeleton) && (customers.length > 0 || !store.loaded) ? 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0' : 'px-4 md:px-8 pt-5 md:pt-8 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0'}`}>
           <div key={mainView} className="animate-fade-in h-full">
             <ErrorBoundary language={language}><Suspense fallback={<ViewSkeleton view={skeleton} />}>
@@ -604,6 +621,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
         onSave={handleSaveCustomer}
         customerToEdit={customerToEdit}
         prefill={prefill}
+        aiFilled={aiFilled}
         cardPhoto={cardPhoto}
         savesCard={!!drive.account}
         onScanCard={aiFilled ? undefined : () => setIsScanOpen(true)}
