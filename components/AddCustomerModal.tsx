@@ -16,6 +16,7 @@ import { ContactRound } from 'lucide-react';
 
 import { generateId } from '../lib/ids';
 import { RegisteredCompany, registryOf } from '../lib/companies';
+import { useConfirm } from './ConfirmDialog';
 import { CompanyLookup } from './CompanyLookup';
 import { usePhotoUrl } from './CardScanModal';
 
@@ -121,6 +122,8 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
   formRef.current = formData;
   const [error, setError] = useState('');
   const isEditMode = !!customerToEdit;
+  const confirm = useConfirm();
+  const discard = formData !== initial || (!isEditMode && (aiFilled || prefill?.name)) ? t('modal.discard', language) : undefined;
   const cardUrl = usePhotoUrl(cardPhoto);
   const zh = language === 'zh';
   const dealSection = useRef<HTMLDetailsElement>(null);
@@ -306,7 +309,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
 
 
   return (
-    <Modal drawer isOpen={isOpen} onClose={onClose} confirmClose={formData !== initial || (!isEditMode && prefill?.name) ? t('modal.discard', language) : undefined} title={t(isEditMode ? 'modal.editTitle' : 'modal.addTitle', language)}>
+    <Modal drawer isOpen={isOpen} onClose={onClose} confirmClose={discard} title={t(isEditMode ? 'modal.editTitle' : 'modal.addTitle', language)}>
       <form onSubmit={handleSubmit} noValidate className="customer-form space-y-4">
         {duplicate && (
           <div role="alert" className="rounded-lg border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 p-3 text-sm space-y-2">
@@ -345,20 +348,20 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 items-start">
                 <div>
                   <label htmlFor="customer-name" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.fullName', language)} *{mark('name')}</label>
-                  <input type="text" id="customer-name" autoComplete="name" name="name" value={formData.name} onChange={handleInputChange} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "customer-name-error" : undefined} className={`input ${fieldErrors.name ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required autoFocus={!fromAI} />
+                  <input type="text" id="customer-name" autoComplete="name" name="name" value={formData.name} onChange={handleInputChange} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "customer-name-error" : undefined} className={`input ${fieldErrors.name ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required autoFocus={!fromAI && !window.matchMedia('(pointer: coarse)').matches} />
                   <FieldError id="customer-name-error" message={fieldErrors.name} />
                 </div>
                 <div>
-                  <label htmlFor="customer-jobTitle" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.jobTitle', language)}{mark('jobTitle')}</label>
-                  <input id="customer-jobTitle" name="jobTitle" autoComplete="organization-title" value={formData.jobTitle} onChange={handleInputChange} className="input" />
-                </div>
-                <div className="sm:col-span-2">
                   <label htmlFor="customer-company" className="block text-xs font-medium text-text-secondary mb-1">{zh ? '公司名稱' : 'Company'} *{mark('company')}</label>
                   <input type="text" id="customer-company" autoComplete="organization" name="company" value={formData.company} onChange={handleInputChange} aria-invalid={!!fieldErrors.company} aria-describedby={fieldErrors.company ? "customer-company-error" : undefined} className={`input ${fieldErrors.company ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required />
                   <FieldError id="customer-company-error" message={fieldErrors.company} />
                   {formData.registry
                     ? <p role="status" className="mt-1.5 text-xs text-text-secondary">{[formData.taxId, formData.registry.status, formData.address].filter(Boolean).join(' · ')}</p>
                     : <CompanyLookup query={/^\d{8}$/.test(formData.company.trim()) ? formData.company.trim() : formData.taxId.trim() || formData.company.trim()} onPick={pickCompany} language={language} />}
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="customer-jobTitle" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.jobTitle', language)}{mark('jobTitle')}</label>
+                  <input id="customer-jobTitle" name="jobTitle" autoComplete="organization-title" value={formData.jobTitle} onChange={handleInputChange} className="input" />
                 </div>
                 <div>
                   <label htmlFor="customer-email" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.emailAddress', language)}{mark('email')}</label>
@@ -478,7 +481,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
 
         {/* Actions */}
         <div className="form-actions">
-            <button type="button" onClick={onClose} className="btn btn-ghost shrink-0 hidden sm:inline-flex">{t('modal.cancel', language)}</button>
+            <button type="button" onClick={async () => { if (!discard || await confirm(discard, { danger: true, discard: true })) onClose(); }} className="btn btn-ghost shrink-0 hidden sm:inline-flex">{t('modal.cancel', language)}</button>
             <button type="submit" className="btn btn-primary flex-1 sm:flex-none">{isEditMode ? t('modal.saveChanges', language) : zh ? '儲存客戶' : 'Save customer'}</button>
         </div>
       </form>
