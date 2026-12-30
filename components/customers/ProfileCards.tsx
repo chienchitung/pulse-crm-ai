@@ -26,6 +26,10 @@ export const CustomerProfileCard: React.FC<{customer: Customer, language: 'en' |
     <section className="part">
         <h3 className="card-title mb-3">{t('detail.background', language)}</h3>
         <div className="space-y-4">
+            {customer.internalNote && <div>
+                <h4 className="text-xs font-medium text-text-secondary mb-1">{language === 'zh' ? '內部備註' : 'Internal note'}</h4>
+                <p className="text-sm whitespace-pre-wrap">{customer.internalNote}</p>
+            </div>}
              <div>
                 <h4 className="text-xs font-medium text-text-secondary mb-1">{t('knownCompetitors', language)}</h4>
                 <p className="text-sm text-text-primary">{customer.competitors?.join(', ') || t('notAvailable', language)}</p>

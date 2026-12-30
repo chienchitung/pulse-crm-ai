@@ -75,6 +75,7 @@ export interface Customer {
   email: string;
   phone?: string;
   jobTitle?: string;
+  internalNote?: string;
   // About the company
   taxId?: string; // Taiwan's 8-digit company number
   address?: string;

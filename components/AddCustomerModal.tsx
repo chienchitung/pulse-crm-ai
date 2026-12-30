@@ -2,7 +2,9 @@ import { ProductFields, ProductRow, rowsMissingName, toProducts, toRows } from '
 import React, { useState, useEffect, useRef } from 'react';
 import { CURRENCIES, defaultDealCurrency, rememberDealCurrency } from '../lib/currency';
 import { DealAmount } from './Currency';
-import { ChevronRight } from 'lucide-react';
+import { FollowUpSuggestion } from './FollowUpSuggestion';
+import { addDays, todayISO } from '../lib/dates';
+import { ChevronRight, Sparkles, CalendarCheck, BriefcaseBusiness, Building2 } from 'lucide-react';
 import Modal from './Modal';
 import { FieldError } from './FieldError';
 import { removeTodo, todoKey, todosOf, updateTodo } from '../lib/todos';
@@ -24,6 +26,7 @@ interface AddCustomerModalProps {
   onSave: (data: Partial<Customer>, customerId?: string) => void;
   customerToEdit: Customer | null;
   /** Pre-filled values for a new customer (e.g. from smart capture). */
+  aiFilled: boolean;
   prefill?: Partial<Customer> | null;
   /** The business card the values were read from, shown for checking. */
   /** Ways to have the AI fill in the form of a new customer; they open on top of it. */
@@ -57,6 +60,7 @@ const getInitialState = (customer: Partial<Customer> | null, language: 'en' | 'z
             company: customer.company || '',
             email: customer.email || '',
             phone: customer.phone || '',
+            internalNote: customer.internalNote ?? '',
             jobTitle: customer.jobTitle || '',
             taxId: customer.taxId || '',
             address: customer.address || '',
@@ -79,7 +83,7 @@ const getInitialState = (customer: Partial<Customer> | null, language: 'en' | 'z
         company: '',
         email: '',
         phone: '',
-        jobTitle: '',
+        jobTitle: '', internalNote: '',
         taxId: '',
         address: '',
         registry: undefined as Customer['registry'],
@@ -109,7 +113,7 @@ const fillIn = (typed: FormState, read: Partial<Customer>, language: 'en' | 'zh'
   };
 };
 
-const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, onSave, customerToEdit, prefill, onScanCard, onPasteText, cardPhoto = null, savesCard = false, existing = [], onOpenExisting, language }) => {
+const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, onSave, customerToEdit, prefill, aiFilled, onScanCard, onPasteText, cardPhoto = null, savesCard = false, existing = [], onOpenExisting, language }) => {
   const [initial, setInitial] = useState(() => getInitialState(customerToEdit ?? prefill ?? null, language));
   const [formData, setFormData] = useState(initial);
   const formRef = useRef(formData);
@@ -117,11 +121,19 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
   const [error, setError] = useState('');
   const isEditMode = !!customerToEdit;
   const cardUrl = usePhotoUrl(cardPhoto);
-  const count = (list?: unknown[]) => list?.length ?? 0;
-  const detailCount = (c?: Partial<Customer> | null) => count(c?.keyContacts) + count(c?.customerPainPoints) + count(c?.competitors) + [c?.jobTitle, c?.taxId, c?.address].filter(Boolean).length;
-  // What the AI filled in has to be seen before saving; when editing, the count is enough.
-  const showDetails = !isEditMode && detailCount(prefill) > 0;
-
+  const zh = language === 'zh';
+  const dealSection = useRef<HTMLDetailsElement>(null);
+  const today = todayISO();
+  const monday = addDays(today, 7 - ((new Date(today + 'T12:00:00').getDay() + 6) % 7));
+  const { nextAction, dealValue, dealCurrency, status } = formData;
+  const moreCount = [formData.taxId, formData.address, formData.internalNote, ...formData.keyContacts.map(c => c.name)].filter(v => v.trim()).length;
+  const dealSummary = [translateStatus(status, language), dealValue && dealCurrency + ' ' + Number(dealValue).toLocaleString('en-US')].filter(Boolean).join(' · ');
+  const fromAI = !isEditMode && aiFilled ? prefill : null;
+  const mark = (key: keyof FormState) => {
+    const source = fromAI?.[key];
+    if (source == null || source === '' || (Array.isArray(source) && !source.length) || formData[key] !== initial[key]) return null;
+    return <span className="ml-1 inline-flex items-center gap-1 text-primary"><Sparkles size={12} aria-hidden="true" />AI</span>;
+  };
   const wasOpen = useRef(false);
   useEffect(() => {
     if (isOpen) {
@@ -219,10 +231,15 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
       return;
     }
 
-    if (rowsMissingName(products)) { setError(t('products.needName', language)); return; }
+    if (rowsMissingName(products)) {
+      if (dealSection.current) dealSection.current.open = true;
+      setError(t('products.needName', language));
+      return;
+    }
     setError('');
     const finalData: Partial<Customer> = {
         dealCurrency, status, name: name.trim(), company: company.trim(), email: email.trim(),
+        internalNote: formData.internalNote.trim() || undefined,
         phone: phone.trim() || undefined, jobTitle: jobTitle.trim() || undefined, taxId: taxId.trim() || undefined, address: address.trim() || undefined, registry,
         dealValue: dealValue ? parseFloat(dealValue) : undefined,
         products: toProducts(products),
@@ -233,20 +250,35 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
     };
     if (!customerToEdit && !allowDuplicate.current) {
       const dup = findDuplicate(existing, name, company, email);
-      if (dup) { setDuplicate(dup); return; }
+      if (dup) {
+        setDuplicate(dup);
+        e.currentTarget.parentElement?.scrollTo({ top: 0 });
+        return;
+      }
     }
     onSave(finalData, customerToEdit?.id);
   };
 
+  const suggestionContext: Customer = {
+    id: customerToEdit?.id ?? 'draft', name: formData.name.trim(), company: formData.company.trim(),
+    email: '', jobTitle: formData.jobTitle, status, dealCurrency,
+    dealValue: dealValue ? Number(dealValue) : undefined,
+    customerPainPoints: formData.customerPainPoints.filter(Boolean), competitors: formData.competitors.filter(Boolean),
+    products: toProducts(formData.products), interactions: customerToEdit?.interactions ?? [],
+    lastContact: customerToEdit?.lastContact ?? today,
+    nextAction: nextAction.description ? nextAction : undefined,
+  };
+
   const renderDynamicList = (listName: 'customerPainPoints' | 'competitors', labelKey: string, addActionKey: string) => (
     <div>
-        <label className="block text-xs font-medium text-text-secondary mb-1">{t(labelKey, language)}</label>
+        <label className="block text-xs font-medium text-text-secondary mb-1">{zh && listName === 'customerPainPoints' ? '客戶需求與挑戰' : t(labelKey, language)}{mark(listName)}</label>
         <div className="space-y-2">
             {formData[listName].map((item, index) => (
                 <div key={index} className="flex items-center gap-2">
                     <textarea
                         aria-label={`${t(labelKey, language)} ${index + 1}`}
                         value={item}
+                        placeholder={listName === 'customerPainPoints' ? (zh ? '例如：整合分散在試算表的客戶資料' : 'Consolidate contacts from spreadsheets') : 'HubSpot, Salesforce'}
                         onChange={(e) => handleDynamicListChange(listName, index, e.target.value)}
                         className="input resize-y"
                         rows={2}
@@ -273,7 +305,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
 
   return (
     <Modal drawer isOpen={isOpen} onClose={onClose} confirmClose={formData !== initial || (!isEditMode && prefill?.name) ? t('modal.discard', language) : undefined} title={t(isEditMode ? 'modal.editTitle' : 'modal.addTitle', language)}>
-      <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      <form onSubmit={handleSubmit} noValidate className="customer-form space-y-4">
         {duplicate && (
           <div role="alert" className="rounded-lg border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 p-3 text-sm space-y-2">
             <p>{language === 'zh'
@@ -287,53 +319,93 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
         )}
         {!isEditMode && onScanCard && onPasteText && (
           <div>
-            <div className="flex flex-wrap gap-x-2 items-center border-b border-border">
-              <span className="px-2 py-3 text-sm font-semibold border-b-2 border-primary">{language === 'zh' ? '手動輸入' : 'Manual entry'}</span>
-              <button type="button" onClick={onScanCard} className="btn btn-ghost h-11"><ContactRound className="w-4 h-4" aria-hidden="true" />{t('card.button', language)}</button>
-              <button type="button" onClick={onPasteText} className="btn btn-ghost h-11"><PasteIcon className="w-4 h-4" />{t('capture.button', language)}</button>
+            <div className="flex flex-wrap items-center border-b border-border">
+              <span className="mr-auto py-3 text-sm font-semibold border-b-2 border-primary">{language === 'zh' ? '手動建立' : 'Manual entry'}</span>
+              <button type="button" onClick={onScanCard} className="btn btn-ghost h-11 px-1.5 text-sm"><ContactRound className="w-4 h-4" aria-hidden="true" />{t('card.button', language)}</button>
+              <button type="button" onClick={onPasteText} className="btn btn-ghost h-11 px-1.5 text-sm"><PasteIcon className="w-4 h-4" />{zh ? 'AI 智慧輸入' : 'AI capture'}</button>
             </div>
-            <p className="mt-2 text-xs text-text-secondary">{t('modal.aiFill', language)}</p>
+
           </div>
         )}
+        {fromAI && <p role="status" className="text-sm text-text-secondary">
+          {zh ? '請核對 AI 帶入的資料，尤其是電話、日期與幣別。' : 'Review AI entries, especially phone numbers, dates and currency.'}
+        </p>}
         {cardPhoto && (
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
             <img src={cardUrl} alt={t('card.photo', language)} className="max-h-48 sm:max-h-32 sm:max-w-[50%] w-auto self-start object-contain rounded-md border border-border" />
             <p className="text-sm text-text-secondary">{t(savesCard ? 'card.checkDrive' : 'card.check', language)}</p>
           </div>
         )}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 items-start">
+        <div>
+          <h3 className="card-title">{zh ? '基本資料' : 'Contact details'}</h3>
+          <p className="text-sm text-text-secondary mt-1">{zh ? '只需填寫姓名與公司名稱，其餘可稍後補充。' : 'Only name and company are required.'}</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 items-start">
                 <div>
-                  <label htmlFor="customer-name" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.fullName', language)} *</label>
-                  <input type="text" id="customer-name" name="name" value={formData.name} onChange={handleInputChange} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "customer-name-error" : undefined} className={`input ${fieldErrors.name ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required autoFocus />
+                  <label htmlFor="customer-name" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.fullName', language)} *{mark('name')}</label>
+                  <input type="text" id="customer-name" autoComplete="name" name="name" value={formData.name} onChange={handleInputChange} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "customer-name-error" : undefined} className={`input ${fieldErrors.name ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required autoFocus={!fromAI} />
                   <FieldError id="customer-name-error" message={fieldErrors.name} />
                 </div>
                 <div>
-                  <label htmlFor="customer-company" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.company', language)} *</label>
-                  <input type="text" id="customer-company" name="company" value={formData.company} onChange={handleInputChange} aria-invalid={!!fieldErrors.company} aria-describedby={fieldErrors.company ? "customer-company-error" : undefined} className={`input ${fieldErrors.company ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required />
+                  <label htmlFor="customer-jobTitle" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.jobTitle', language)}{mark('jobTitle')}</label>
+                  <input id="customer-jobTitle" name="jobTitle" autoComplete="organization-title" value={formData.jobTitle} onChange={handleInputChange} className="input" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="customer-company" className="block text-xs font-medium text-text-secondary mb-1">{zh ? '公司名稱' : 'Company'} *{mark('company')}</label>
+                  <input type="text" id="customer-company" autoComplete="organization" name="company" value={formData.company} onChange={handleInputChange} aria-invalid={!!fieldErrors.company} aria-describedby={fieldErrors.company ? "customer-company-error" : undefined} className={`input ${fieldErrors.company ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required />
                   <FieldError id="customer-company-error" message={fieldErrors.company} />
                   {formData.registry
                     ? <p role="status" className="mt-1.5 text-xs text-text-secondary">{[formData.taxId, formData.registry.status, formData.address].filter(Boolean).join(' · ')}</p>
                     : <CompanyLookup query={/^\d{8}$/.test(formData.company.trim()) ? formData.company.trim() : formData.taxId.trim() || formData.company.trim()} onPick={pickCompany} language={language} />}
                 </div>
                 <div>
-                  <label htmlFor="customer-email" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.emailAddress', language)}</label>
-                  <input type="email" id="customer-email" name="email" value={formData.email} onChange={handleInputChange} aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "customer-email-error" : undefined} className={`input ${fieldErrors.email ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} />
+                  <label htmlFor="customer-email" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.emailAddress', language)}{mark('email')}</label>
+                  <input type="email" id="customer-email" autoComplete="email" name="email" value={formData.email} onChange={handleInputChange} aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "customer-email-error" : undefined} className={`input ${fieldErrors.email ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} />
                   <FieldError id="customer-email-error" message={fieldErrors.email} />
                 </div>
                 <div>
-                  <label htmlFor="customer-phone" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.phone', language)}</label>
-                  <input type="tel" id="customer-phone" name="phone" value={formData.phone} onChange={handleInputChange} className="input" />
+                  <label htmlFor="customer-phone" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.phone', language)}{mark('phone')}</label>
+                  <input type="tel" id="customer-phone" autoComplete="tel" name="phone" value={formData.phone} onChange={handleInputChange} className="input" />
                 </div>
         </div>
-        <details className="group border-t border-border" open={isEditMode || prefill?.dealValue != null || !!prefill?.nextAction || (!!prefill?.status && prefill.status !== CustomerStatus.LEAD)}>
-          <summary className="cursor-pointer list-none flex items-center gap-2 py-3 text-sm font-semibold">
-            <ChevronRight className="w-4 h-4 group-open:rotate-90" aria-hidden="true" />
-            {language === 'zh' ? '商機與跟進' : 'Deal and follow-up'}
+        <details className="border-t border-border" open>
+          <summary className="customer-section">
+            <CalendarCheck size={18} aria-hidden="true" />
+            <span>{zh ? '下一步行動' : 'Next step'}<small>{[nextAction.dueDate, nextAction.description].filter(Boolean).join(' · ') || (zh ? '新增跟進事項' : 'Add a follow-up')}</small></span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </summary>
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr),11rem] gap-x-6 gap-y-4 mt-3">
+                <div>
+                    <label htmlFor="customer-description" className="block text-xs font-medium text-text-secondary mb-1">{zh ? '跟進事項' : 'Follow-up'}{mark('nextAction')}</label>
+                    <input type="text" id="customer-description" placeholder={zh ? '例如：寄送報價單' : 'Send a quote'} name="description" value={formData.nextAction.description} onChange={handleNextActionChange} className="input" aria-invalid={!!fieldErrors.description} aria-describedby={fieldErrors.description ? 'customer-description-error' : undefined} />
+                    <FieldError id="customer-description-error" message={fieldErrors.description} />
+                </div>
+                <div>
+                    <label htmlFor="customer-dueDate" className="block text-xs font-medium text-text-secondary mb-1">{zh ? '預計完成日期' : 'Due date'}</label>
+                    <input type="date" id="customer-dueDate" name="dueDate" value={formData.nextAction.dueDate} onChange={handleNextActionChange} className="input" />
+                </div>
+            </div>
+          <div className="flex flex-wrap gap-1 my-2">
+            {[[today, zh ? '今天' : 'Today'], [addDays(today, 1), zh ? '明天' : 'Tomorrow'], [monday, zh ? '下週一' : 'Next Monday']].map(([date, label]) =>
+              <button key={label} type="button" aria-pressed={nextAction.dueDate === date} className="btn btn-ghost btn-sm aria-pressed:bg-marker-soft" onClick={() => setFormData(prev => ({ ...prev, nextAction: { ...prev.nextAction, dueDate: date } }))}>{label}</button>)}
+          </div>
+          {suggestionContext.name && suggestionContext.company && <FollowUpSuggestion
+            key={JSON.stringify([suggestionContext.name, suggestionContext.company, status, dealValue, dealCurrency, formData.customerPainPoints, formData.products, nextAction])}
+            language={language} customer={suggestionContext} apply={action => {
+              setFormData(prev => ({ ...prev, nextAction: action }));
+              setFieldErrors(prev => ({ ...prev, description: undefined }));
+            }} />}
+        </details>
+        <details ref={dealSection} className="border-t border-border" open={isEditMode || prefill?.dealValue != null || !!prefill?.customerPainPoints?.length || !!prefill?.competitors?.length || (!!prefill?.status && prefill.status !== CustomerStatus.LEAD)}>
+          <summary className="customer-section">
+            <BriefcaseBusiness size={18} aria-hidden="true" />
+            <span><span>{zh ? '商機資訊' : 'Deal details'}</span><small>{dealSummary}</small></span>
+            <ChevronRight size={16} aria-hidden="true" />
           </summary>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                 <div><label htmlFor="customer-status" className="block text-xs font-medium text-text-secondary mb-1">{language === 'zh' ? '商機階段' : 'Deal stage'}</label><select id="customer-status" name="status" value={formData.status} onChange={handleInputChange} className="input">{Object.values(CustomerStatus).map(status => <option key={status} value={status}>{translateStatus(status, language)}</option>)}</select></div>
                 <div>
-                  <label htmlFor="customer-dealValue" className="block text-xs font-medium text-text-secondary mb-1">{language === 'zh' ? '交易金額' : 'Deal amount'}</label>
+                  <label htmlFor="customer-dealValue" className="block text-xs font-medium text-text-secondary mb-1">{language === 'zh' ? '預估交易金額' : 'Estimated deal value'}{mark('dealValue')}</label>
                   {/* Amount and its original currency sit together; the converted value is a hint below. */}
                   <div className="flex gap-2">
                     <input type="number" min="0" step="any" id="customer-dealValue" name="dealValue" placeholder="0.00" value={formData.dealValue} onChange={handleInputChange} aria-invalid={!!fieldErrors.dealValue} aria-describedby={fieldErrors.dealValue ? 'customer-dealValue-error' : undefined} className={`input flex-1 min-w-0 ${fieldErrors.dealValue ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20' : ''}`} />
@@ -344,43 +416,33 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
                 </div>
         </div>
 
-        <div>
-            <h3 className="card-title">{t('todo.title', language)}</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr),11rem] gap-x-6 gap-y-4 mt-3">
-                <div>
-                    <label htmlFor="customer-description" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.nextActionDesc', language)}</label>
-                    <input type="text" id="customer-description" name="description" value={formData.nextAction.description} onChange={handleNextActionChange} className="input" aria-invalid={!!fieldErrors.description} aria-describedby={fieldErrors.description ? 'customer-description-error' : undefined} />
-                    <FieldError id="customer-description-error" message={fieldErrors.description} />
-                </div>
-                <div>
-                    <label htmlFor="customer-dueDate" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.nextActionDueDate', language)}</label>
-                    <input type="date" id="customer-dueDate" name="dueDate" value={formData.nextAction.dueDate} onChange={handleNextActionChange} className="input" />
-                </div>
-            </div>
-        </div>
-
         <ProductFields rows={formData.products} onChange={products => setFormData(prev => ({ ...prev, products }))} currency={formData.dealCurrency} dealValue={formData.dealValue}
           onUseTotal={total => setFormData(prev => ({ ...prev, dealValue: String(total) }))} language={language} />
+        <div className="space-y-4 mt-4">
+          {renderDynamicList('customerPainPoints', 'customerPainPoints', 'modal.addPainPoint')}
+          {renderDynamicList('competitors', 'knownCompetitors', 'modal.addCompetitor')}
+        </div>
         </details>
         {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
 
         {/* Optional details, collapsed unless the AI has just filled them in */}
-        <details open={showDetails} className="group border-t border-border">
-        <summary className="cursor-pointer select-none py-3 text-sm font-medium text-text-primary list-none flex items-center gap-2 hover:bg-secondary/50 rounded-lg">
-            <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90 text-text-secondary" />{t('detailsMore', language)}
-            {detailCount(customerToEdit) > 0 && <span className="text-text-secondary font-normal tabular-nums">{detailCount(customerToEdit)}</span>}
+        <details open={!!(fromAI?.address || fromAI?.taxId || fromAI?.keyContacts?.length)} className="group border-t border-border">
+        <summary className="customer-section">
+          <Building2 size={18} aria-hidden="true" />
+          <span>{zh ? '更多資料' : 'More details'}<small>{moreCount ? (zh ? '已填寫 ' + moreCount + ' 項' : moreCount + ' entered') : (zh ? '統編、地址、其他聯絡人與備註' : 'Company ID, address, contacts and notes')}</small></span>
+          <ChevronRight size={16} aria-hidden="true" />
         </summary>
         <div className="pb-4 space-y-6">
         <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
-            {(['jobTitle', 'taxId', 'address'] as const).map(key => (
+            {(['taxId', 'address'] as const).map(key => (
                 <div key={key} className={key === 'address' ? 'sm:col-span-2' : ''}>
-                    <label htmlFor={`customer-${key}`} className="block text-xs font-medium text-text-secondary mb-1">{t(`contact.${key}`, language)}</label>
+                    <label htmlFor={`customer-${key}`} className="block text-xs font-medium text-text-secondary mb-1">{t(`contact.${key}`, language)}{mark(key)}</label>
                     <input type="text" inputMode={key === 'taxId' ? 'numeric' : undefined} id={`customer-${key}`} name={key} value={formData[key]} onChange={handleInputChange} className="input" />
                 </div>
             ))}
         </div>
         <div>
-            <h3 className="card-title">{t('keyContacts', language)}</h3>
+            <h3 className="card-title">{t('keyContacts', language)}{mark('keyContacts')}</h3>
             <div className="space-y-3 mt-3">
             {formData.keyContacts.map((contact, index) => (
                 <div key={contact.id} className="grid grid-cols-[1fr,1fr,auto] gap-4 items-end">
@@ -401,21 +463,16 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
             <button type="button" onClick={addContact} className="btn btn-ghost btn-sm mt-2 text-primary"><PlusIcon className="w-4 h-4" />{t('modal.addContact', language)}</button>
         </div>
 
-        {/* Intelligence (Full Width) */}
-        <div className="pt-4">
-            <h3 className="card-title">{t('customerPainPoints', language)} &amp; {t('knownCompetitors', language)}</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-3">
-                {renderDynamicList('customerPainPoints', 'customerPainPoints', 'modal.addPainPoint')}
-                {renderDynamicList('competitors', 'knownCompetitors', 'modal.addCompetitor')}
-            </div>
-        </div>
+        <label className="block text-sm font-medium">{zh ? '內部備註' : 'Internal note'}
+          <textarea name="internalNote" rows={3} className="input mt-1" value={formData.internalNote} onChange={handleInputChange} />
+        </label>
         </div>
         </details>
 
         {/* Actions */}
         <div className="form-actions">
-            <button type="button" onClick={onClose} className="btn btn-secondary">{t('modal.cancel', language)}</button>
-            <button type="submit" className="btn btn-primary">{t(isEditMode ? 'modal.saveChanges' : 'modal.addCustomer', language)}</button>
+            <button type="button" onClick={onClose} className="btn btn-ghost shrink-0 hidden sm:inline-flex">{t('modal.cancel', language)}</button>
+            <button type="submit" className="btn btn-primary flex-1 sm:flex-none">{isEditMode ? t('modal.saveChanges', language) : zh ? '儲存客戶' : 'Save customer'}</button>
         </div>
       </form>
     </Modal>
