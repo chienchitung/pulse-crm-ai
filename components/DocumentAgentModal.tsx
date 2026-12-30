@@ -213,8 +213,8 @@ export const DocumentAgentModal: React.FC<{
                           <span className="min-w-0 flex-1 grid sm:grid-cols-[8rem_1fr] gap-1">
                             <span className="block text-sm font-medium">{t(`docAgent.change.${ch.key}`, language)}</span>
                             <span className="grid sm:grid-cols-2 gap-1 text-sm text-text-secondary break-words">
-                              <span><span className="sr-only">{language === 'zh' ? '原始值' : 'Before'}</span>{ch.from ? changeValue(ch.key, ch.from) : '—'}</span>
-                              <span className="text-text-primary font-semibold"><span className="sr-only">{language === 'zh' ? '更新後' : 'After'}</span>{changeValue(ch.key, ch.to)}</span>
+                              <span><span className="sm:sr-only mr-2 text-xs text-text-secondary">{language === 'zh' ? '原始值' : 'Before'}</span>{ch.from ? changeValue(ch.key, ch.from) : '—'}</span>
+                              <span className="text-text-primary font-semibold"><span className="sm:sr-only mr-2 text-xs text-text-secondary">{language === 'zh' ? '更新後' : 'After'}</span>{changeValue(ch.key, ch.to)}</span>
                             </span>
                           </span>
                         </label>

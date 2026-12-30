@@ -43,6 +43,7 @@ test('creates a customer from pasted text, with its currency', async ({ page }) 
   await page.getByRole('button', { name: '新增客戶' }).first().click();
   // What was typed and chosen before stays, unless the text says something else.
   await page.locator('#customer-phone').fill('0912-345-678');
+  await page.getByText('商機與跟進', { exact: true }).click();
   await page.locator('#customer-status').selectOption('Negotiation');
   await page.locator('#customer-name').fill('typo');
   await page.getByRole('button', { name: '貼上文字' }).click();

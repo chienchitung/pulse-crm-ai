@@ -212,7 +212,10 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
     setFieldErrors(errors);
     const firstInvalid = (['name', 'company', 'email', 'dealValue', 'description'] as const).find(k => errors[k]);
     if (firstInvalid) {
-      document.getElementById(`customer-${firstInvalid}`)?.focus();
+      const field = document.getElementById(`customer-${firstInvalid}`);
+      const group = field?.closest('details');
+      if (group) group.open = true;
+      field?.focus();
       return;
     }
 
@@ -322,7 +325,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
                   <input type="tel" id="customer-phone" name="phone" value={formData.phone} onChange={handleInputChange} className="input" />
                 </div>
         </div>
-        <details className="group border-t border-border" open={isEditMode || !!prefill || !!fieldErrors.dealValue || !!fieldErrors.description}>
+        <details className="group border-t border-border" open={isEditMode || !!prefill}>
           <summary className="cursor-pointer list-none flex items-center gap-2 py-3 text-sm font-semibold">
             <ChevronRight className="w-4 h-4 group-open:rotate-90" aria-hidden="true" />
             {language === 'zh' ? '商機與跟進' : 'Deal and follow-up'}
