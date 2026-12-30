@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, FileScan, ListPlus, UserRoundPlus } from 'lucide-react';
 import { Customer, CustomerStatus, InteractionType, Meeting } from '../types';
 import CustomerDashboard from './CustomerDashboard';
 import { WelcomeScreen } from './customers/WelcomeScreen';
@@ -19,7 +19,7 @@ import { usePageAddress } from '../hooks/usePageAddress';
 import { CustomerSearch } from './CustomerSearch';
 import type { OpenRecord } from './customers/CustomerDetails';
 import { Sidebar } from './Shell';
-import { ViewListIcon, ViewGridIcon, PlusIcon, SearchIcon, DocumentIcon, CalendarIcon, CheckIcon } from './icons';
+import { ViewListIcon, ViewGridIcon, SearchIcon } from './icons';
 import { TodoDraft, TodoModal } from './TodoModal';
 import { snoozedTo, todoKey, todosOf } from '../lib/todos';
 import { friendlyDate } from '../lib/format';
@@ -566,10 +566,10 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
       </div>
 
       <BottomNav add={<AddMenu language={language} actions={[
-            { label: t('shell.newCustomer', language), icon: <PlusIcon className="w-4 h-4" />, run: openAddModal },
-            { label: t('meetings.schedule', language), icon: <CalendarIcon className="w-4 h-4" />, run: () => setMeetingDraft({}) },
-            { label: t('todo.add', language), icon: <CheckIcon className="w-4 h-4" />, run: () => setTodoDraft({}) },
-            { label: t('docAgent.button', language), icon: <DocumentIcon className="w-4 h-4" />, run: () => setDocAgentFor(null) },
+            { label: t('shell.newCustomer', language), icon: <UserRoundPlus size={22} strokeWidth={1.75} />, run: openAddModal },
+            { label: t('meetings.schedule', language), icon: <CalendarPlus size={22} strokeWidth={1.75} />, run: () => setMeetingDraft({}) },
+            { label: t('todo.add', language), icon: <ListPlus size={22} strokeWidth={1.75} />, run: () => setTodoDraft({}) },
+            { label: t('docAgent.button', language), icon: <FileScan size={22} strokeWidth={1.75} />, run: () => setDocAgentFor(null) },
           ]} />} view={settingsSection ? undefined : mainView} onChange={v => {
         // Tapping the current tab goes back to the list, as phone apps do.
         if (v === 'management' && mainView === 'management') setSelectedCustomerId(null);

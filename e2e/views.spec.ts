@@ -40,13 +40,15 @@ test('offers a reload when a view can no longer be downloaded', async ({ page })
   await expect(page.getByRole('alert')).toHaveCount(0); // other views still work
 });
 
-test('a phone can reach the new-customer form and document reading from the + button', async ({ page }) => {
+test('the mobile quick sheet opens all four actions', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, exampleCustomers());
   await page.goto('/');
-  for (const name of ['新增客戶', '讀取文件']) {
+  for (const name of ['新增客戶', '安排會議', '新增待辦', '讀取文件']) {
     await page.getByRole('button', { name: '新增', exact: true }).click();
-    await page.getByRole('menuitem', { name }).click();
+    const sheet = page.getByRole('dialog', { name: '快速新增' });
+    await sheet.getByRole('button', { name, exact: true }).click();
+    await expect(sheet).toHaveCount(0);
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -107,4 +109,30 @@ test('the dashboard opens the priority customer and switches pipeline units', as
   await expect(count).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: /Call Alex.*查看客戶/ }).click();
   await expect(page).toHaveURL(/\/customers\/a$/);
+});
+
+test('quick add fills the phone width and dismisses without launching a form', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await seed(page, exampleCustomers());
+  await openView(page, 'customers');
+  const add = page.getByRole('button', { name: '新增', exact: true });
+  const sheet = page.getByRole('dialog', { name: '快速新增' });
+  await add.click();
+  const box = (await sheet.boundingBox())!;
+  expect(box.x).toBe(0);
+  expect(box.width).toBe(320);
+  expect(box.y + box.height).toBeCloseTo(568, 0);
+  await page.mouse.click(160, 30);
+  await expect(sheet).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await add.click();
+  await page.mouse.move(160, box.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(160, box.y + 100, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await add.click();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
 });
