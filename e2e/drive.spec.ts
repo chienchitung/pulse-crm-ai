@@ -225,16 +225,19 @@ test('the public page explains the app and links to a privacy policy that needs 
   await new MockGoogle().install(context);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('客戶管理工具');
-  await expect(page.getByText('PulseCRM AI 可以記錄客戶')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('跟進每個商機');
+  await expect(page.getByText('專為獨立業務打造')).toBeVisible();
   await expect(signInButton(page)).toBeInViewport();
   // Without motion the example shows its result at once.
   await expect(page.getByRole('listitem').filter({ hasText: '寄報價單' }).locator('> div')).toHaveCSS('opacity', '1');
-  await page.getByRole('img', { name: /今日工作台/ }).scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: /放大截圖.*今日工作台/ }).click();
+  await expect(page.getByRole('dialog').getByRole('img')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect.poll(() => page.getByRole('img', { name: /今日工作台/ }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
   await page.getByRole('button', { name: 'English' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('solo salespeople');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Know every client');
   await expect(page.getByRole('link', { name: 'Privacy policy' }).first()).toHaveAttribute('href', '/privacy/#en');
   // Signing in stays in reach while scrolling.
   await page.getByRole('contentinfo').scrollIntoViewIfNeeded();
