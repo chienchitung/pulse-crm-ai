@@ -1,3 +1,4 @@
+import { InteractionType } from '../types';
 import { fakeSpeech, say, customer, expect, makePdf, mockAI, openView, seed, stored, test } from './helpers';
 
 const analysis = {
@@ -106,7 +107,11 @@ test('suggested follow-up requires approval and a new form resets the customer',
   await openView(page);
   await page.keyboard.press('n');
   const form = page.getByRole('dialog', { name: '新增客戶' });
+  const suggest = form.getByRole('button', { name: 'AI 建議下一步' });
+  await expect(suggest).toBeVisible();
+  await expect(suggest).toBeDisabled();
   await form.locator('#customer-name').fill('Sarah');
+  await expect(suggest).toBeDisabled();
   await form.locator('#customer-company').fill('Bright');
   await form.locator('#customer-jobTitle').fill('Director');
   await form.getByRole('button', { name: 'AI 建議下一步' }).click();
@@ -125,3 +130,28 @@ test('suggested follow-up requires approval and a new form resets the customer',
   await expect(form.locator('#customer-name')).toHaveValue('');
   await expect(form.locator('#customer-description')).toHaveValue('');
 });
+
+for (const append of [false, true]) {
+  test('edit follow-up with evidence: ' + (append ? 'keep both' : 'replace only first'), async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const current = { id: 'original', description: 'Check budget', dueDate: '2099-01-04' };
+    const later = { id: 'later', description: 'Send invoice', dueDate: '2099-02-15' };
+    await seed(page, [customer('a', { nextAction: current, otherActions: [later], interactions: [
+      { id: 'record1', type: InteractionType.NOTE, summary: 'Approval pending', date: '2026-12-28' },
+    ] })]);
+    await mockAI(page, { description: current.description, dueDate: '2099-01-08', reasoning: 'Wait for approval', sourceNumbers: [1, 1, 99, -1] });
+    await page.goto('/customers/a');
+    await page.getByRole('button', { name: '編輯客戶' }).first().click();
+    const form = page.getByRole('dialog');
+    await form.getByRole('button', { name: 'AI 建議跟進策略' }).click();
+    await form.getByText('參考互動紀錄 (1)').click();
+    await expect(form.getByText(/Approval pending/)).toBeVisible();
+    await form.getByRole('button', { name: append ? '另新增一筆待辦' : '更新目前待辦' }).click();
+    expect((await stored(page))[0].nextAction).toEqual(current);
+    await form.getByRole('button', { name: '儲存變更' }).click();
+    await expect(form).toHaveCount(0);
+    const result = (await stored(page))[0];
+    expect(result.nextAction).toEqual(append ? current : { ...current, dueDate: '2099-01-08' });
+    expect(result.otherActions).toEqual(append ? [{ id: expect.any(String), description: current.description, dueDate: '2099-01-08' }, later] : [later]);
+  });
+}

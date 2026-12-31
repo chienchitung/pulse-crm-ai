@@ -71,6 +71,9 @@ test('a picture that is not a card can be replaced, and editing the company drop
 
   await openView(page, 'customers');
   await page.getByRole('button', { name: '編輯客戶' }).click();
+  await expect(page.locator('#customer-company')).toBeHidden();
+  await page.getByRole('button', { name: '編輯基本資料' }).click();
+  await expect(page.locator('#customer-name')).toBeFocused();
   await page.locator('#customer-company').fill('New');
   await mockRegister(page, []);
   await page.getByRole('button', { name: '查詢公司登記' }).click();

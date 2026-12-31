@@ -149,26 +149,34 @@ ${buildCustomerContext(customer)}`;
 // ---------- Structured tasks ----------
 
 export interface NextStepSuggestion extends NextAction {
+  sourceNumbers?: number[];
   reasoning: string;
 }
 
 export const suggestNextStep = async (customer: Customer, language: Language): Promise<NextStepSuggestion> => {
+  const interactions = customer.interactions.slice(0, 30).map((record, i) => ({
+    ...record, summary: '[record ' + (i + 1) + '] ' + record.summary,
+  }));
   const result = await generateJson<NextStepSuggestion>(
-    'Suggest a single, concrete next step that moves this deal forward, a realistic due date (YYYY-MM-DD, on or after today), and a one or two sentence reasoning.',
-    salesSystemInstruction(customer, language),
+    'Suggest a single, concrete next step that moves this deal forward, a realistic due date (YYYY-MM-DD, on or after today), and a one or two sentence reasoning. Include the record numbers supporting your reasoning in sourceNumbers. Use an empty array if none apply. Never include record numbers in the prose.',
+    salesSystemInstruction({ ...customer, interactions }, language),
     {
       type: Type.OBJECT,
       properties: {
         description: { type: Type.STRING },
         dueDate: { type: Type.STRING, description: 'YYYY-MM-DD' },
         reasoning: { type: Type.STRING },
+        sourceNumbers: { type: Type.ARRAY, items: { type: Type.NUMBER } },
       },
-      required: ['description', 'dueDate', 'reasoning'],
+      required: ['description', 'dueDate', 'reasoning', 'sourceNumbers'],
     },
   );
   if (!/^\d{4}-\d{2}-\d{2}$/.test(result.dueDate) || result.dueDate < todayISO()) {
     result.dueDate = addDays(todayISO(), 3);
   }
+  result.sourceNumbers = Array.isArray(result.sourceNumbers)
+    ? [...new Set(result.sourceNumbers.filter(n => Number.isInteger(n) && n > 0 && n <= interactions.length))]
+    : [];
   return result;
 };
 

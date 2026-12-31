@@ -4,11 +4,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CURRENCIES, defaultDealCurrency, rememberDealCurrency } from '../lib/currency';
 import { DealAmount } from './Currency';
 import { FollowUpSuggestion } from './FollowUpSuggestion';
-import { addDays, todayISO } from '../lib/dates';
-import { ChevronRight, Sparkles, CalendarCheck, BriefcaseBusiness, Building2 } from 'lucide-react';
+import { daysBetween, addDays, todayISO } from '../lib/dates';
+import { ChevronRight, Sparkles, Pencil, BriefcaseBusiness, Building2 } from 'lucide-react';
 import Modal from './Modal';
 import { FieldError } from './FieldError';
-import { removeTodo, todoKey, todosOf, updateTodo } from '../lib/todos';
+import { withTodos, removeTodo, todoKey, todosOf, updateTodo } from '../lib/todos';
 import { t, translateStatus } from '../localization';
 import { Customer, CustomerStatus, NextAction } from '../types';
 import { PlusIcon, TrashIcon, PasteIcon } from './icons';
@@ -123,13 +123,23 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
   const [error, setError] = useState('');
   const isEditMode = !!customerToEdit;
   const confirm = useConfirm();
-  const discard = formData !== initial || (!isEditMode && (aiFilled || prefill?.name)) ? t('modal.discard', language) : undefined;
+  const contactRef = useRef<HTMLDetailsElement>(null);
+  const [extra, setExtra] = useState<NextAction[]>([]);
+  const [applied, setApplied] = useState(false);
+  const discard = extra.length || formData !== initial || (!isEditMode && (aiFilled || prefill?.name)) ? t('modal.discard', language) : undefined;
   const cardUrl = usePhotoUrl(cardPhoto);
   const zh = language === 'zh';
   const dealSection = useRef<HTMLDetailsElement>(null);
   const today = todayISO();
   const monday = addDays(today, 7 - ((new Date(today + 'T12:00:00').getDay() + 6) % 7));
   const { nextAction, dealValue, dealCurrency, status } = formData;
+  const since = customerToEdit?.lastContact ? daysBetween(customerToEdit.lastContact, today) : null;
+  const openContact = () => {
+    if (!contactRef.current) return;
+    contactRef.current.open = true;
+    document.getElementById('customer-name')?.focus();
+    contactRef.current.scrollIntoView({ block: 'start' });
+  };
   const moreCount = [formData.taxId, formData.address, formData.internalNote, ...formData.keyContacts.map(c => c.name)].filter(v => v?.trim()).length;
   const dealSummary = [translateStatus(status, language), dealValue && dealCurrency + ' ' + Number(dealValue).toLocaleString('en-US')].filter(Boolean).join(' · ');
   const fromAI = !isEditMode && aiFilled ? prefill : null;
@@ -143,6 +153,8 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
   useEffect(() => {
     if (isOpen) {
         setError('');
+        setExtra([]);
+        setApplied(false);
         const state = wasOpen.current && !customerToEdit && prefill ? fillIn(formRef.current, prefill, language) : getInitialState(customerToEdit ?? prefill ?? null, language);
         setInitial(state);
         setFormData(state);
@@ -210,8 +222,12 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
   /** The form shows the soonest to-do. The customer's others stay as they are. */
   const todosAfter = (typed: NextAction): Pick<Customer, 'nextAction' | 'otherActions'> => {
     const first = customerToEdit && todosOf(customerToEdit)[0];
-    if (!first) return { nextAction: typed.description ? typed : undefined };
-    const { nextAction, otherActions } = typed.description ? updateTodo(customerToEdit, todoKey(first), typed) : removeTodo(customerToEdit, todoKey(first));
+    const edited = customerToEdit && first
+      ? (typed.description ? updateTodo(customerToEdit, todoKey(first), typed) : removeTodo(customerToEdit, todoKey(first)))
+      : undefined;
+    const rows = edited ? todosOf(edited) : typed.description ? [typed] : [];
+    // Explicitly adding a task must keep the original even when their descriptions match.
+    const { nextAction, otherActions } = withTodos(suggestionContext, [...rows, ...extra.map(a => ({ ...a, description: a.description.trim() }))]);
     return { nextAction, otherActions };
   };
 
@@ -236,6 +252,12 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
       return;
     }
 
+    const invalidExtra = extra.find(a => !a.description.trim());
+    if (invalidExtra) {
+      document.getElementById('extra-' + invalidExtra.id)?.focus();
+      setError(t('todo.needDescription', language));
+      return;
+    }
     if (rowsMissingName(products)) {
       if (dealSection.current) dealSection.current.open = true;
       setError(t('products.needName', language));
@@ -271,7 +293,8 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
     customerPainPoints: formData.customerPainPoints.filter(Boolean), competitors: formData.competitors.filter(Boolean),
     products: toProducts(formData.products), interactions: customerToEdit?.interactions ?? [],
     lastContact: customerToEdit?.lastContact ?? today,
-    nextAction: nextAction.description ? nextAction : undefined,
+    nextAction: nextAction.description.trim() ? nextAction : undefined,
+    otherActions: [...(customerToEdit ? todosOf(customerToEdit).slice(1) : []), ...extra],
   };
 
   const renderDynamicList = (listName: 'customerPainPoints' | 'competitors', labelKey: string, addActionKey: string) => (
@@ -308,6 +331,45 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
   );
 
 
+  const contactFields = <div className="space-y-3">
+        <div>
+          {!isEditMode && <h3 className="card-title">{zh ? '基本資料' : 'Contact details'}</h3>}
+          <p className="text-sm text-text-secondary mt-1">{zh ? '只需填寫姓名與公司名稱，其餘可稍後補充。' : 'Only name and company are required.'}</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 items-start">
+                <div>
+                  <label htmlFor="customer-name" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.fullName', language)} *{mark('name')}</label>
+                  <input type="text" id="customer-name" autoComplete="name" name="name" value={formData.name} onChange={handleInputChange} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "customer-name-error" : undefined} className={`input ${fieldErrors.name ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required autoFocus={!isEditMode && !fromAI && !window.matchMedia('(pointer: coarse)').matches} />
+                  <FieldError id="customer-name-error" message={fieldErrors.name} />
+                </div>
+                <div>
+                  <label htmlFor="customer-company" className="block text-xs font-medium text-text-secondary mb-1">{zh ? '公司名稱' : 'Company'} *{mark('company')}</label>
+                  <input type="text" id="customer-company" autoComplete="organization" name="company" value={formData.company} onChange={handleInputChange} aria-invalid={!!fieldErrors.company} aria-describedby={fieldErrors.company ? "customer-company-error" : undefined} className={`input ${fieldErrors.company ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required />
+                  <FieldError id="customer-company-error" message={fieldErrors.company} />
+                  {formData.registry
+                    ? <p role="status" className="mt-1.5 text-xs text-text-secondary">{[formData.taxId, formData.registry.status, formData.address].filter(Boolean).join(' · ')}</p>
+                    : <CompanyLookup query={/^\d{8}$/.test(formData.company.trim()) ? formData.company.trim() : formData.taxId.trim() || formData.company.trim()} onPick={pickCompany} language={language} />}
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="customer-jobTitle" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.jobTitle', language)}{mark('jobTitle')}</label>
+                  <input id="customer-jobTitle" name="jobTitle" autoComplete="organization-title" value={formData.jobTitle} onChange={handleInputChange} className="input" />
+                </div>
+                <div>
+                  <label htmlFor="customer-email" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.emailAddress', language)}{mark('email')}</label>
+                  <input type="email" id="customer-email" autoComplete="email" name="email" value={formData.email} onChange={handleInputChange} aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "customer-email-error" : undefined} className={`input ${fieldErrors.email ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} />
+                  <FieldError id="customer-email-error" message={fieldErrors.email} />
+                </div>
+                <div>
+                  <label htmlFor="customer-phone" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.phone', language)}{mark('phone')}</label>
+                  <input type="tel" id="customer-phone" autoComplete="tel" name="phone" value={formData.phone} onChange={handleInputChange} className="input" />
+                  {phoneChoices.length > 1 && <div className="mt-2 text-xs">
+                    <p className="bg-marker-soft px-2 py-1">{zh ? '辨識到多支電話，請確認主要號碼' : 'Check the primary phone number'}</p>
+                    {phoneChoices.map(phone => <button key={phone} type="button" className="btn btn-ghost btn-sm aria-pressed:font-semibold" aria-pressed={phone === formData.phone} onClick={() => setFormData(prev => ({ ...prev, phone }))}>{phone}</button>)}
+                  </div>}
+                </div>
+        </div>
+  </div>;
+
   return (
     <Modal drawer isOpen={isOpen} onClose={onClose} confirmClose={discard} title={t(isEditMode ? 'modal.editTitle' : 'modal.addTitle', language)}>
       <form onSubmit={handleSubmit} noValidate className="customer-form space-y-4">
@@ -341,48 +403,34 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
             <p className="text-sm text-text-secondary">{t(savesCard ? 'card.checkDrive' : 'card.check', language)}</p>
           </div>
         )}
-        <div>
-          <h3 className="card-title">{zh ? '基本資料' : 'Contact details'}</h3>
-          <p className="text-sm text-text-secondary mt-1">{zh ? '只需填寫姓名與公司名稱，其餘可稍後補充。' : 'Only name and company are required.'}</p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 items-start">
-                <div>
-                  <label htmlFor="customer-name" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.fullName', language)} *{mark('name')}</label>
-                  <input type="text" id="customer-name" autoComplete="name" name="name" value={formData.name} onChange={handleInputChange} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "customer-name-error" : undefined} className={`input ${fieldErrors.name ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required autoFocus={!fromAI && !window.matchMedia('(pointer: coarse)').matches} />
-                  <FieldError id="customer-name-error" message={fieldErrors.name} />
-                </div>
-                <div>
-                  <label htmlFor="customer-company" className="block text-xs font-medium text-text-secondary mb-1">{zh ? '公司名稱' : 'Company'} *{mark('company')}</label>
-                  <input type="text" id="customer-company" autoComplete="organization" name="company" value={formData.company} onChange={handleInputChange} aria-invalid={!!fieldErrors.company} aria-describedby={fieldErrors.company ? "customer-company-error" : undefined} className={`input ${fieldErrors.company ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} required />
-                  <FieldError id="customer-company-error" message={fieldErrors.company} />
-                  {formData.registry
-                    ? <p role="status" className="mt-1.5 text-xs text-text-secondary">{[formData.taxId, formData.registry.status, formData.address].filter(Boolean).join(' · ')}</p>
-                    : <CompanyLookup query={/^\d{8}$/.test(formData.company.trim()) ? formData.company.trim() : formData.taxId.trim() || formData.company.trim()} onPick={pickCompany} language={language} />}
-                </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor="customer-jobTitle" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.jobTitle', language)}{mark('jobTitle')}</label>
-                  <input id="customer-jobTitle" name="jobTitle" autoComplete="organization-title" value={formData.jobTitle} onChange={handleInputChange} className="input" />
-                </div>
-                <div>
-                  <label htmlFor="customer-email" className="block text-xs font-medium text-text-secondary mb-1">{t('modal.emailAddress', language)}{mark('email')}</label>
-                  <input type="email" id="customer-email" autoComplete="email" name="email" value={formData.email} onChange={handleInputChange} aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "customer-email-error" : undefined} className={`input ${fieldErrors.email ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20" : ""}`} />
-                  <FieldError id="customer-email-error" message={fieldErrors.email} />
-                </div>
-                <div>
-                  <label htmlFor="customer-phone" className="block text-xs font-medium text-text-secondary mb-1">{t('contact.phone', language)}{mark('phone')}</label>
-                  <input type="tel" id="customer-phone" autoComplete="tel" name="phone" value={formData.phone} onChange={handleInputChange} className="input" />
-                  {phoneChoices.length > 1 && <div className="mt-2 text-xs">
-                    <p className="bg-marker-soft px-2 py-1">{zh ? '辨識到多支電話，請確認主要號碼' : 'Check the primary phone number'}</p>
-                    {phoneChoices.map(phone => <button key={phone} type="button" className="btn btn-ghost btn-sm aria-pressed:font-semibold" aria-pressed={phone === formData.phone} onClick={() => setFormData(prev => ({ ...prev, phone }))}>{phone}</button>)}
-                  </div>}
-                </div>
-        </div>
-        <details className="border-t border-border" open>
-          <summary className="customer-section">
-            <CalendarCheck size={18} aria-hidden="true" />
-            <span>{zh ? '下一步行動' : 'Next step'}<small>{[nextAction.dueDate, nextAction.description].filter(Boolean).join(' · ') || (zh ? '新增跟進事項' : 'Add a follow-up')}</small></span>
-            <ChevronRight size={16} aria-hidden="true" />
-          </summary>
+        {customerToEdit ? <div>
+          <div className="flex gap-3 items-center">
+            <span className="workspace-avatar w-11 h-11" aria-hidden="true">{Array.from(formData.name || customerToEdit.name)[0]}</span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-xl font-semibold">{formData.name || customerToEdit.name}</h3>
+              <p className="text-sm text-text-secondary">{[formData.company, formData.jobTitle].filter(Boolean).join(' · ')}</p>
+            </div>
+            <button type="button" onClick={openContact} className="btn btn-ghost btn-icon" aria-label={zh ? '編輯基本資料' : 'Edit contact details'}><Pencil size={17} /></button>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 mt-3 text-sm">
+            <span className="font-medium">{dealSummary}</span>
+            {since !== null && since >= 0 && <span className="text-text-secondary">{since ? (zh ? since + ' 天前聯絡' : 'Last contact ' + since + 'd ago') : (zh ? '今天聯絡' : 'Contacted today')}</span>}
+          </div>
+        </div> : contactFields}
+        <section className="border-t border-border">
+          <FollowUpSuggestion
+            key={JSON.stringify([suggestionContext.id, suggestionContext.name, suggestionContext.company, status, dealValue, dealCurrency, formData.jobTitle, formData.competitors, formData.customerPainPoints, formData.products, nextAction, extra])}
+            language={language} customer={suggestionContext} editing={isEditMode} apply={(action, append) => {
+              if (append) {
+                const task = { ...action, id: generateId() };
+                setExtra(prev => [...prev, task]);
+              } else {
+                setFormData(prev => ({ ...prev, nextAction: action }));
+                setFieldErrors(prev => ({ ...prev, description: undefined }));
+              }
+              setApplied(true);
+            }} />
+          {applied && <p role="status" className="text-sm text-text-secondary mt-2">{zh ? '已套用建議，儲存後生效。' : 'Suggestion applied. Save to confirm.'}</p>}
             <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr),11rem] gap-x-6 gap-y-4 mt-3">
                 <div>
                     <label htmlFor="customer-description" className="block text-xs font-medium text-text-secondary mb-1">{zh ? '跟進事項' : 'Follow-up'}{mark('nextAction')}</label>
@@ -398,13 +446,25 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
             {[[today, zh ? '今天' : 'Today'], [addDays(today, 1), zh ? '明天' : 'Tomorrow'], [monday, zh ? '下週一' : 'Next Monday']].map(([date, label]) =>
               <button key={label} type="button" aria-pressed={nextAction.dueDate === date} className="btn btn-ghost btn-sm aria-pressed:bg-marker-soft" onClick={() => setFormData(prev => ({ ...prev, nextAction: { ...prev.nextAction, dueDate: date } }))}>{label}</button>)}
           </div>
-          {suggestionContext.name && suggestionContext.company && <FollowUpSuggestion
-            key={JSON.stringify([suggestionContext.name, suggestionContext.company, status, dealValue, dealCurrency, formData.jobTitle, formData.competitors, formData.customerPainPoints, formData.products, nextAction])}
-            language={language} customer={suggestionContext} apply={action => {
-              setFormData(prev => ({ ...prev, nextAction: action }));
-              setFieldErrors(prev => ({ ...prev, description: undefined }));
-            }} />}
-        </details>
+          {extra.map((task, index) => (
+            <div className="border-t border-border py-3 space-y-2" key={task.id}>
+              <div className="flex items-center justify-between text-sm font-medium">
+                {zh ? '另新增的待辦' : 'Additional task'} {index + 1}
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setExtra(prev => prev.filter(a => a.id !== task.id)); setApplied(false); setError(''); }}>{zh ? '移除' : 'Remove'}</button>
+              </div>
+              <input className="input" id={'extra-' + task.id} aria-label={zh ? '新增的跟進事項' : 'Additional follow-up'} value={task.description} onChange={e => {
+                const description = e.target.value;
+                setExtra(prev => prev.map(a => a.id === task.id ? { ...a, description } : a));
+                setError('');
+              }} />
+              <input type="date" className="input" aria-label={zh ? '新增的完成日期' : 'Additional due date'} value={task.dueDate} onChange={e => {
+                const dueDate = e.target.value;
+                setExtra(prev => prev.map(a => a.id === task.id ? { ...a, dueDate } : a));
+              }} />
+            </div>
+          ))}
+          {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
+        </section>
         <details ref={dealSection} className="border-t border-border" open={isEditMode || prefill?.dealValue != null || !!prefill?.customerPainPoints?.length || !!prefill?.competitors?.length || (!!prefill?.status && prefill.status !== CustomerStatus.LEAD)}>
           <summary className="customer-section">
             <BriefcaseBusiness size={18} aria-hidden="true" />
@@ -433,7 +493,14 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
           {renderDynamicList('competitors', 'knownCompetitors', 'modal.addCompetitor')}
         </div>
         </details>
-        {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
+        {isEditMode && <details ref={contactRef} className="border-t border-border">
+          <summary className="customer-section">
+            <ContactRound size={18} aria-hidden="true" />
+            <span>{zh ? '基本資料' : 'Contact details'}<small>{[formData.email, formData.phone].filter(Boolean).join(' · ') || (zh ? '姓名、公司與聯絡方式' : 'Name, company and contact info')}</small></span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </summary>
+          {contactFields}
+        </details>}
 
         {/* Optional details, collapsed unless the AI has just filled them in */}
         <details open={!!(fromAI?.address || fromAI?.taxId || fromAI?.keyContacts?.length)} className="group border-t border-border">
