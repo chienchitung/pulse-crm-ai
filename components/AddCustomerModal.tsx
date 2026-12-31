@@ -419,7 +419,7 @@ const AddCustomerModal: React.FC<AddCustomerModalProps> = ({ isOpen, onClose, on
         </div> : contactFields}
         <section className="border-t border-border">
           <FollowUpSuggestion
-            key={JSON.stringify([suggestionContext.id, suggestionContext.name, suggestionContext.company, status, dealValue, dealCurrency, formData.jobTitle, formData.competitors, formData.customerPainPoints, formData.products, nextAction, extra])}
+            key={JSON.stringify([suggestionContext.id, suggestionContext.name, suggestionContext.company, status, dealValue, dealCurrency, formData.jobTitle, formData.competitors, formData.customerPainPoints, formData.products, nextAction, extra, suggestionContext.interactions.slice(0, 30).map(i => i.id)])}
             language={language} customer={suggestionContext} editing={isEditMode} apply={(action, append) => {
               if (append) {
                 const task = { ...action, id: generateId() };

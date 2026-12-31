@@ -43,6 +43,7 @@ test('asks why a deal closed once, and not again when other fields are edited', 
   expect((await stored(page))[0].closedReason).toBe('價格');
 
   await page.getByRole('button', { name: '編輯客戶' }).click();
+  await page.getByRole('button', { name: '編輯基本資料' }).click();
   await page.getByRole('dialog').locator('[name=company]').fill('新公司');
   await page.getByRole('dialog').locator('[type=submit]').click();
   await expect.poll(async () => (await stored(page))[0].company).toBe('新公司');
