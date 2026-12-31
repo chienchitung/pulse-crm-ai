@@ -239,7 +239,7 @@ export const translations = {
         home: {
             privacy: 'Privacy policy', terms: 'Terms of service', report: 'Report a problem', readPrivacy: 'Read the full privacy policy', signIn: 'Sign in',
             nav: { product: 'Product', data: 'Your data' },
-            footerAbout: 'A CRM for solo salespeople. Data is saved to your own Google Drive.', rights: '© 2026 PulseCRM AI. Open source under the MIT License.',
+            footerAbout: 'A CRM for solo salespeople. Data is saved to your own Google Drive.', rights: '© 2026 PulseCRM AI',
             title1: 'Know every client.', title3: 'Never miss a lead.',
             lead: 'An AI CRM for solo salespeople. PulseCRM AI turns call notes, emails, contracts and business cards into customer details and follow-ups.',
             review: 'You review AI suggestions before anything is saved.',
@@ -615,7 +615,7 @@ export const translations = {
         home: {
             privacy: '隱私權政策', terms: '服務條款', report: '回報問題', readPrivacy: '閱讀完整的隱私權政策', signIn: '登入',
             nav: { product: '功能', data: '資料存放' },
-            footerAbout: '獨立業務用的客戶管理工具，資料存在你自己的 Google Drive。', rights: '© 2026 PulseCRM AI，以 MIT 授權開源',
+            footerAbout: '獨立業務用的客戶管理工具，資料存在你自己的 Google Drive。', rights: '© 2026 PulseCRM AI',
             title1: '記住每位客戶，', title3: '跟進每個商機。',
             lead: '專為獨立業務打造的 AI 客戶管理工具。自動整理通話筆記、郵件、合約與名片，掌握客戶需求與下一步行動。',
             review: 'AI 整理的內容，經你確認後才會儲存。',

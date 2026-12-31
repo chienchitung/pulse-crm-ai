@@ -447,3 +447,8 @@ export const analyzeDocument = (
     images,
   ).then(a => cleanAnalysis({ ...a, documentType: DOCUMENT_KINDS.includes(a.documentType) ? a.documentType : 'other' }));
 };
+
+export const summarizePipeline = (facts: string, language: Language) => generateText(
+  [{ role: 'user', text: facts }],
+  `Give one short, actionable sales follow-up recommendation for the highest priority deal based on these aggregate counts and ranked anonymous stages. Do not invent names, dates, causes or amounts. Plain text, one sentence in ${languageName(language)}.\n${WRITING_RULES}`,
+);
