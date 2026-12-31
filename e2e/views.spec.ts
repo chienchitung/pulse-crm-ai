@@ -1,7 +1,7 @@
 import { CustomerStatus } from '../types';
 import AxeBuilder from '@axe-core/playwright';
 import { exampleCustomers } from './examples';
-import { customer, expect, openView, seed, stored, test } from './helpers';
+import { customer, expect, mockAI, openView, seed, stored, test } from './helpers';
 
 // Every main view with example customers: accessibility rules, and nothing wider than the screen.
 for (const [device, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
@@ -85,6 +85,7 @@ test('rates can be updated, and say of which day they are', async ({ page }) => 
   await page.setViewportSize({ width: 390, height: 700 });
   await seed(page, [customer('a')]);
   await openView(page, 'dashboard');
+  await page.getByRole('button', { name: /顯示幣別/ }).click();
   const status = page.getByRole('status').filter({ hasText: '1/1 的匯率' });
   await expect(page.getByText('1 USD = 32 TWD')).toBeVisible();
   await expect(status).toHaveText('1/1 的匯率，每天更新一次（Frankfurter）');
@@ -135,4 +136,33 @@ test('quick add fills the phone width and dismisses without launching a form', a
   await add.click();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
+});
+
+test('dashboard separates current pipeline and dated outcomes, and opens follow-up tools', async ({ page }) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const won = CustomerStatus.CLOSED_WON;
+  await page.clock.setFixedTime(new Date(2026, 11, 15, 12));
+  await seed(page, [
+    customer('a', {nextAction: {description: 'Quote', dueDate: '2026-12-10'}}),
+    customer('b', {lastContact: '2026-12-15'}),
+    customer('c', {status: won, statusHistory: [{status: won, date: '2026-12-03'}]}),
+    customer('d', {status: won, dealValue: 500, statusHistory: [{status: won, date: '2026-11-03'}]}),
+    customer('e', {status: won}),
+    customer('f', {lastContact: '2026-11-20'}),
+  ]);
+  await mockAI(page, 'Prioritize the overdue task.');
+  await openView(page, 'dashboard');
+  const amount = page.locator('.metric-card').last();
+  await expect(amount).toContainText('較上月同期 +100%');
+  await expect(page.getByText(/未計入 1 筆/)).toBeVisible();
+  await page.getByLabel('結案期間').selectOption('all');
+  await expect(amount).toContainText(/2,500/);
+  await page.getByRole('button', {name:'AI 摘要'}).click();
+  await expect(page.getByText('Prioritize the overdue task.')).toBeVisible();
+  for (const name of ['查看待辦', '安排會議', 'AI 建議']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
 });

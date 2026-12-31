@@ -1,18 +1,23 @@
-import { CurrencyControls, useCurrency, useSecondAmount } from './Currency';
+import { CurrencyMenu, useCurrency, useSecondAmount } from './Currency';
 import { convertMoney, formatMoney, formatMoneyCompact } from '../lib/currency';
 import React, { useMemo, useState } from 'react';
-import { Customer, CustomerStatus, InteractionType } from '../types';
+import { Customer, NextAction, CustomerStatus, InteractionType } from '../types';
 import { StatusBadge, StageMeter } from './ui';
 import { t, translateStatus, translateInteractionType } from '../localization';
 import { ForecastHelp } from './ForecastHelp';
-import { buildWorkList, computeMetrics } from '../lib/insights';
+import { buildWorkList, computeMetrics, isOpen } from '../lib/insights';
 import { todayISO } from '../lib/dates';
-import { analyzeClosedDeals } from '../services/geminiService';
+import { CalendarPlus, ListChecks, Sparkles } from 'lucide-react';
+import { closedMetrics, type Period } from '../lib/dashboard';
+import { analyzeClosedDeals, summarizePipeline } from '../services/geminiService';
 import { MarkdownRenderer } from './Markdown';
 import { aiErrorMessage } from './Dialogs';
 
 interface AnalyticsDashboardProps {
     customers: Customer[];
+    onTodo: (draft: {customerId: string; todo: NextAction}) => void;
+    onMeeting: (draft: {customerId: string}) => void;
+    onEdit: (customer: Customer) => void;
     onOpenCustomer: (id: string) => void;
     language: 'en' | 'zh';
 }
@@ -52,7 +57,34 @@ const TYPE_COLORS: Record<InteractionType, string> = {
 };
 const TYPES = Object.values(InteractionType);
 
-const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: originals, language, onOpenCustomer }) => {
+function PipelineBrief({facts, language, text}: {facts: string; language: 'zh' | 'en'; text: string}) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState('');
+  const [error, setError] = useState('');
+  const zh = language === 'zh';
+  const run = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      setResult(await summarizePipeline(facts, language));
+    } catch (e) {
+      setError(aiErrorMessage(e, language));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className="bg-emerald-50 dark:bg-emerald-950 mt-4 rounded-lg px-3 py-2 text-sm">
+    <div className="flex flex-wrap items-center gap-2 justify-between">
+      <p className="flex-1 min-w-[140px]">{text}</p>
+      <button className="btn btn-ghost btn-sm min-h-11" onClick={run} disabled={busy}>
+        <Sparkles size={16} />{busy ? (zh ? '產生中…' : 'Working…') : result ? (zh ? '重新產生' : 'Regenerate') : (zh ? 'AI 摘要' : 'AI brief')}
+      </button>
+    </div>
+    <div aria-live="polite" className="[overflow-wrap:anywhere]">{error || result}</div>
+  </div>;
+}
+
+const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: originals, language, onOpenCustomer, onEdit, onMeeting, onTodo }) => {
     const fx = useCurrency();
     const missing = originals.some(c => c.dealValue != null && convertMoney(c.dealValue, c.dealCurrency || 'USD', fx.currency, fx.rates) == null);
     const customers = useMemo(() => originals.map(c => ({ ...c, dealValue: c.dealValue == null ? undefined : convertMoney(c.dealValue, c.dealCurrency || 'USD', fx.currency, fx.rates) ?? undefined })), [originals, fx.currency, fx.rates]);
@@ -65,7 +97,7 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
     const attention = useMemo(() => {
         const seen = new Set<string>();
         return buildWorkList(customers, today).filter(({ customer, kind }) => {
-            if (kind === 'upcoming' || seen.has(customer.id)) return false;
+            if (!isOpen(customer) || kind === 'upcoming' || seen.has(customer.id)) return false;
             seen.add(customer.id);
             return true;
         });
@@ -74,6 +106,22 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
     const [byValue, setByValue] = useState(true);
     const amounts = byValue && !missing;
     const zh = language === 'zh';
+    const [period, setPeriod] = useState<Period>('current');
+    const [report, setReport] = useState(0);
+    const {current, prior, undated} = closedMetrics(customers, today, period);
+    const prefix = period === 'all' ? '' : period === 'current' ? (zh ? '本月' : 'MTD ') : (zh ? '上月' : 'Last month · ');
+    const compare = period === 'current' ? (zh ? '較上月同期 ' : 'vs prior MTD ') : (zh ? '較前月 ' : 'vs prior month ');
+    const delta = (n: number) => (n > 0 ? '+' : '') + Number(n.toFixed(1));
+    const rateChange = period !== 'all' && prior.rate !== null && current.rate !== null
+      ? compare + delta(100 * (current.rate - prior.rate)) + (zh ? ' 個百分點' : ' pp') : '';
+    const valueChange = period !== 'all' && !missing && current.complete && prior.complete && prior.amount > 0
+      ? compare + delta(100 * (current.amount / prior.amount - 1)) + '%' : '';
+    const total = attention.reduce((n, item) => n + (item.customer.dealValue ?? 0), 0);
+    const share = !missing && m.pipelineValue > 0 && customers.filter(isOpen).every(c => c.dealValue != null)
+      ? pct(total / m.pipelineValue) : '';
+    const summary = zh ? attention.length + ' 筆商機需跟進' + (share ? '，共 ' + money(total) + '，占進行中商機金額的 ' + share : '') + '。'
+      : attention.length + ' deals need follow-up' + (share ? ' · ' + money(total) + ' (' + share + ' of pipeline)' : '') + '.';
+    const facts = JSON.stringify({ language, count: attention.length, share, priorities: attention.slice(0, 3).map(({kind, days, customer}) => ({kind, days, stage: customer.status})) });
     const funnel = useMemo(() => Object.values(CustomerStatus).filter(status => status !== CustomerStatus.CLOSED_WON && status !== CustomerStatus.CLOSED_LOST).map(status => ({
         status,
         count: customers.filter(c => c.status === status).length,
@@ -103,15 +151,58 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
 
     return (
         <div className="h-full overflow-y-auto pb-10 -mx-4 md:-mx-8 px-4 md:px-8">
-          <div className="max-w-6xl mx-auto"><div className="mb-4"><CurrencyControls language={language} />{missing && <p role="alert" className="text-sm text-rose-600">{language === 'zh' ? '部分幣別缺少匯率，暫不顯示金額總計。' : 'Some rates are unavailable. Monetary totals are hidden.'}</p>}</div>
-            <div className="grid grid-cols-1 min-[320px]:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-5 lg:gap-6 pt-1">
-                <StatCard title={t('pipelineValue', language)} value={moneyShort(m.pipelineValue)} fullValue={money(m.pipelineValue)} second={secondShort(m.pipelineValue)} description={t('pipelineValueDesc', language)} />
-                <StatCard title={t('dash.weightedForecast', language)} value={moneyShort(m.weightedForecast)} fullValue={money(m.weightedForecast)} second={secondShort(m.weightedForecast)} help={!missing && <ForecastHelp metrics={m} money={n => money(Math.round(n))} language={language} />} />
-                <StatCard title={t('dash.winRate', language)} value={pct(m.winRate)} second={m.winRate === null ? t('dash.noneClosed', language) : undefined} description={t('dash.winRateDesc', language)} />
-                <StatCard title={t('dash.wonValue', language)} value={moneyShort(m.wonValue)} fullValue={money(m.wonValue)} second={secondShort(m.wonValue)} description={t('dash.wonValueDesc', language)} />
+          <div className="max-w-6xl mx-auto">{missing && <p role="alert" className="text-sm text-rose-600">{language === 'zh' ? '部分幣別缺少匯率，暫不顯示金額總計。' : 'Some rates are unavailable. Monetary totals are hidden.'}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="card-title">{zh ? '銷售概況' : 'Sales overview'}</h2>
+              <div className="flex flex-wrap items-center gap-1"><CurrencyMenu language={language} /><select className="input w-auto py-1 text-sm" aria-label={zh ? '結案期間' : 'Closing period'} value={period} onChange={e => setPeriod(e.target.value as Period)}>
+                <option value="current">{zh ? '本月結案' : 'Closed this month'}</option>
+                <option value="previous">{zh ? '上月結案' : 'Closed last month'}</option>
+                <option value="all">{zh ? '全部期間' : 'All time'}</option>
+              </select></div>
             </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-9 mt-9">
+            <div className="grid grid-cols-1 min-[320px]:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
+              <StatCard title={zh ? '進行中商機' : 'Open pipeline'} value={moneyShort(m.pipelineValue)} fullValue={money(m.pipelineValue)} second={secondShort(m.pipelineValue)} help={<span className="text-[13px] text-text-secondary">{zh ? '目前 ' + m.openCount + ' 筆' : m.openCount + ' open now'}</span>} />
+              <StatCard title={t('dash.weightedForecast', language)} value={moneyShort(m.weightedForecast)} fullValue={money(m.weightedForecast)} second={secondShort(m.weightedForecast)} help={!missing && <ForecastHelp metrics={m} money={n => money(Math.round(n))} language={language} />} />
+              <StatCard title={prefix + t('dash.winRate', language)} value={pct(current.rate)} second={!current.count ? t('dash.noneClosed', language) : rateChange || (zh ? '結案 ' + current.count + ' 筆' : current.count + ' closed')} />
+              <StatCard title={prefix + t('dash.wonValue', language)} value={current.complete ? moneyShort(current.amount) : '—'} fullValue={current.complete ? money(current.amount) : undefined} second={current.complete ? secondShort(current.amount) : undefined} help={<span className="text-[13px] text-text-secondary">{!current.complete ? (zh ? '部分成交金額未填' : 'Missing deal values') : valueChange || (zh ? '成交 ' + current.wins + ' 筆' : current.wins + ' won')}</span>} />
+            </div>
+            {period !== 'all' && undated > 0 && <p className="text-xs text-text-secondary mt-3">{zh ? '未計入 ' + undated + ' 筆缺少有效結案日期的案件，可切換至全部期間查看。' : undated + ' deals without a valid close date excluded. Select All time to include them.'}</p>}
+            {attention.length > 0 && <>
+              <PipelineBrief key={facts} facts={facts} language={language} text={summary} />
+              <div className="flex justify-between items-center mt-5 mb-2">
+                <h2 className="card-title">{zh ? '優先跟進' : 'Priority follow-ups'} <span className="text-text-secondary text-sm">{attention.length}</span></h2>
+                {attention.length > 3 && <button className="btn btn-ghost btn-sm" aria-expanded={showAll} onClick={() => setShowAll(v => !v)}>
+                  {showAll ? t('todayView.showLess', language) : (zh ? '全部顯示' : 'Show all')}
+                </button>}
+              </div>
+              <ul className="divide-y divide-border">
+                {attention.slice(0, showAll ? undefined : 3).map(({ customer, kind, todo, days }, index) => {
+                  const source = originals.find(c => c.id === customer.id)!;
+                  const reason = kind === 'overdue' ? (zh ? '逾期 ' + days + ' 天' : days + ' days overdue')
+                    : kind === 'stale' && Number.isFinite(days) ? (zh ? days + ' 天未聯絡' : days + ' days since contact') : t('todayView.' + kind, language);
+                  const meeting = kind === 'stale';
+                  return <li key={customer.id} className="flex flex-wrap min-[360px]:flex-nowrap items-center gap-2 sm:gap-5 py-2">
+                    <button onClick={() => onOpenCustomer(customer.id)} className="flex-1 min-w-[135px] text-left grid items-center gap-1 min-[390px]:grid-cols-[1fr_auto] md:grid-cols-[1fr_0.8fr_1.3fr_1fr] text-sm [overflow-wrap:anywhere] py-1">
+                      <strong className="text-[15px]">{customer.name}</strong>
+                      <span className="hidden md:block">{translateStatus(customer.status, language)}</span>
+                      <span className={kind === 'overdue' ? 'text-rose-700 dark:text-rose-400' : 'text-text-secondary'}>{reason}{todo && ' · ' + todo.description}</span>
+                      <span className="tabular-nums min-[390px]:col-start-2 min-[390px]:row-start-1 min-[390px]:row-span-2 md:col-start-auto md:row-auto md:text-right">{customer.dealValue != null ? money(customer.dealValue) : '—'}</span>
+                      <span className="sr-only">{zh ? '查看客戶' : 'Open customer'}</span>
+                    </button>
+                    <button className={'btn btn-sm min-h-11 min-w-24 ' + (index === 0 ? 'btn-primary' : 'btn-secondary')}
+                      onClick={() => meeting ? onMeeting({customerId: customer.id}) : todo ? onTodo({customerId: customer.id, todo}) : onEdit(source)}>
+                      {meeting ? <CalendarPlus size={16} /> : todo ? <ListChecks size={16} /> : <Sparkles size={16} />}
+                      {meeting ? (zh ? '安排會議' : 'Schedule') : todo ? (zh ? '查看待辦' : 'View task') : (zh ? 'AI 建議' : 'AI follow-up')}
+                    </button>
+                  </li>;
+                })}
+              </ul>
+            </>}
+            <div role="group" aria-label={zh ? '分析項目' : 'Reports'} className="mt-4 flex flex-wrap gap-x-4 md:gap-x-8">
+              {(zh ? ['商機分布', '階段轉換', '互動趨勢', '結案分析'] : ['Pipeline', 'Conversion', 'Activity', 'Outcomes']).map((name, i) =>
+                <button type="button" key={name} aria-pressed={report === i} onClick={() => setReport(i)} className={'min-h-11 text-sm border-b-2 ' + (report === i ? 'font-semibold border-current' : 'border-transparent text-text-secondary')}>{name}</button>)}
+            </div>
+            {report === 0 && (
                 <Panel title={zh ? '進行中商機分布' : 'Open pipeline'} action={
                     <div className="flex rounded-md bg-secondary p-1 text-xs">
                         {[true, false].map(value => (
@@ -141,7 +232,26 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
                         ))}
                     </div>
                 </Panel>
-
+            )}
+            {report === 1 && (
+                <Panel title={t('dash.conversion', language)}>
+                    {!moved ? <p className="text-sm text-text-secondary">{t('dash.noMoves', language)}</p> : <table className="w-full text-sm">
+                        <thead className="text-xs text-text-secondary text-left">
+                            <tr><th className="font-medium pb-2">{t('dash.stage', language)}</th><th className="font-medium pb-2 text-right">{t('dash.rate', language)}</th><th className="font-medium pb-2 text-right">{t('dash.avgDays', language)}</th></tr>
+                        </thead>
+                        <tbody>
+                            {m.stageConversion.map((s, i) => (
+                                <tr key={s.from} className="border-t border-border">
+                                    <td className="py-2">{translateStatus(s.from, language)} → {translateStatus(s.to, language)}</td>
+                                    <td className="py-2 font-semibold text-right tabular-nums">{pct(s.rate)}</td>
+                                    <td className="py-2 text-right tabular-nums">{m.avgDaysInStage[i].days ?? '—'}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>}
+                </Panel>
+            )}
+            {report === 2 && (
                 <Panel
                     title={t('dash.activity', language)}
                     action={active &&
@@ -234,48 +344,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
                         ))}
                     </div>}
                 </Panel>
-
-                {attention.length > 0 && <div className="lg:col-span-2">
-                    <Panel title={zh ? '需要留意的客戶' : 'Customers to follow up'} action={attention.length > 5 && (
-                        <button className="btn btn-ghost btn-sm" aria-expanded={showAll} onClick={() => setShowAll(v => !v)}>
-                            {showAll ? t('todayView.showLess', language) : (zh ? '全部顯示' : 'Show all')}
-                        </button>
-                    )}>
-                        <ul className="divide-y divide-border">
-                            {attention.slice(0, showAll ? undefined : 5).map(({ customer, kind, todo }) => (
-                                <li key={customer.id}>
-                                    <button onClick={() => onOpenCustomer(customer.id)}
-                                        className="grid grid-cols-2 sm:grid-cols-[1fr_2fr_1fr_auto] gap-x-4 gap-y-1 items-center text-left w-full py-3 text-sm hover:bg-secondary">
-                                        <span className="font-semibold">{customer.name}</span>
-                                        <span className={kind === 'overdue' ? 'text-rose-700 dark:text-rose-400' : 'text-text-secondary'}>
-                                            {t(`todayView.${kind}`, language)}{todo?.description && ` · ${todo.description}`}
-                                        </span>
-                                        <span className="tabular-nums">{customer.dealValue != null ? money(customer.dealValue) : '—'}</span>
-                                        <span className="font-medium text-primary">{zh ? '查看客戶' : 'Open customer'}</span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    </Panel>
-                </div>}
-
-                <Panel title={t('dash.conversion', language)}>
-                    {!moved ? <p className="text-sm text-text-secondary">{t('dash.noMoves', language)}</p> : <table className="w-full text-sm">
-                        <thead className="text-xs text-text-secondary text-left">
-                            <tr><th className="font-medium pb-2">{t('dash.stage', language)}</th><th className="font-medium pb-2 text-right">{t('dash.rate', language)}</th><th className="font-medium pb-2 text-right">{t('dash.avgDays', language)}</th></tr>
-                        </thead>
-                        <tbody>
-                            {m.stageConversion.map((s, i) => (
-                                <tr key={s.from} className="border-t border-border">
-                                    <td className="py-2">{translateStatus(s.from, language)} → {translateStatus(s.to, language)}</td>
-                                    <td className="py-2 font-semibold text-right tabular-nums">{pct(s.rate)}</td>
-                                    <td className="py-2 text-right tabular-nums">{m.avgDaysInStage[i].days ?? '—'}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>}
-                </Panel>
-
+            )}
+            {report === 3 && (
                 <Panel
                     title={t('dash.closedReasons', language)}
                     action={m.closedReasons.length > 0 && (
@@ -298,8 +368,8 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ customers: orig
                     )}
                     {insight && <div className="mt-4 p-3 rounded-md bg-secondary/60 border border-border"><MarkdownRenderer content={insight} /></div>}
                 </Panel>
-            </div>
-            <details className="group mt-9 border-t border-border text-[13px] text-text-secondary"><summary className="cursor-pointer select-none list-none flex items-center gap-2 py-3 text-sm font-medium text-text-primary"><span className="transition-transform group-open:rotate-90 text-text-secondary" aria-hidden="true">▸</span>{language === 'zh' ? '統計範圍與計算方式' : 'Reporting scope and methodology'}</summary><p className="pb-3 leading-relaxed max-w-3xl">{language === 'zh' ? '進行中的總金額是目前未結案的客戶；成交率與成交金額涵蓋所有已結案資料，活動趨勢為最近 8 週。金額依選定幣別，以最新參考匯率換算（包括已成交金額，非固定歷史帳務）。預估成交金額 = 進行中金額 × 預設機率（銷售線索 10%、潛在客戶 30%、談判中 60%），是估算而非保證收入。' : 'The value of open deals is a current snapshot. Win rate and won value cover all closed records; activity trends cover the last 8 weeks. Amounts use the selected currency and latest reference rates, including closed deals (not fixed historical accounting). Expected sales use deal value × default probability (Lead 10%, Prospect 30%, Negotiation 60%); it is an estimate, not guaranteed revenue.'}</p></details>
+            )}
+            <details className="group mt-9 border-t border-border text-[13px] text-text-secondary"><summary className="cursor-pointer select-none list-none flex items-center gap-2 py-3 text-sm font-medium text-text-primary"><span className="transition-transform group-open:rotate-90 text-text-secondary" aria-hidden="true">▸</span>{language === 'zh' ? '統計範圍與計算方式' : 'Reporting scope and methodology'}</summary><p className="pb-3 leading-relaxed max-w-3xl">{language === 'zh' ? '進行中的總金額是目前未結案的客戶；期間只影響成交率與成交金額，依目前已結案客戶最後一次結案日期計算。成交率為成交筆數除以結案筆數。全部期間含無日期案件，月中比較上月同期，月底比較整月。優先跟進只列未結案客戶，依急迫性與加權金額排序，活動趨勢為最近 8 週。金額依選定幣別，以最新參考匯率換算（包括已成交金額，非固定歷史帳務）。預估成交金額 = 進行中金額 × 預設機率（銷售線索 10%、潛在客戶 30%、談判中 60%），是估算而非保證收入。' : 'The value of open deals is a current snapshot. Only win rate and won value use the period filter, based on the latest close of currently closed deals. Win rate is wins divided by closed deals. All time includes undated records. Compare month to date or full months at month end. Priorities rank open deals by urgency and weighted amount; activity trends cover the last 8 weeks. Amounts use the selected currency and latest reference rates, including closed deals (not fixed historical accounting). Expected sales use deal value × default probability (Lead 10%, Prospect 30%, Negotiation 60%); it is an estimate, not guaranteed revenue.'}</p></details>
           </div>
         </div>
     );

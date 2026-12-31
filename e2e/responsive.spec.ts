@@ -291,6 +291,7 @@ test('with one customer and no records, pages leave out what has nothing to show
   await expect(page.getByRole('dialog')).toContainText('Name a');
   await page.getByRole('dialog').getByRole('button', { name: '取消' }).click();
   await openView(page, 'dashboard');
+  await page.getByRole('button', { name: '互動趨勢' }).click();
   await expect(page.getByText('近 8 週沒有互動記錄。')).toBeVisible();
   await expect(page.getByText('還沒有結案的客戶')).toBeVisible();
 });

@@ -575,7 +575,7 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
               />
             )}
             {mainView === 'calendar' && <CalendarPage customers={customers} language={language} onOpenCustomer={openCustomer} onOpenMeeting={setMeetingDraft} onOpenTodo={setTodoDraft} />}
-            {mainView === 'dashboard' && <AnalyticsDashboard onOpenCustomer={openCustomer} customers={customers} language={language} />}
+            {mainView === 'dashboard' && <AnalyticsDashboard onTodo={setTodoDraft} onMeeting={setMeetingDraft} onEdit={openEditModal} onOpenCustomer={openCustomer} customers={customers} language={language} />}
             </>)}
             </Suspense></ErrorBoundary>
           </div>

@@ -32,6 +32,7 @@ test('adds a product with an expiry date, then plans its renewal from Today', as
 test('shows every amount in two chosen currencies, and filters by deal currency', async ({ page }) => {
   await seed(page, [customer('a', { dealValue: 1000, dealCurrency: 'USD' }), customer('b', { dealValue: 3200, dealCurrency: 'TWD' })]);
   await openView(page, 'dashboard');
+  await page.getByRole('button', { name: /顯示幣別/ }).click();
   await page.getByLabel('主要幣別').selectOption('EUR');
   await page.getByLabel('第二幣別').selectOption('TWD');
   await expect(page.locator('.metric-card').first()).toContainText('EUR 990');
@@ -40,6 +41,7 @@ test('shows every amount in two chosen currencies, and filters by deal currency'
   await expect(page.locator('.metric-card').first()).toContainText('TWD 35.2K');
   await expect(page.locator('.metric-card').first()).toContainText('≈ EUR 990');
   await page.getByRole('button', { name: '對調兩種幣別' }).click();
+  await page.keyboard.press('Escape');
   await page.keyboard.press('2');
   // Other pages keep the same controls behind one header button.
   await page.getByRole('button', { name: '顯示幣別: EUR / TWD' }).click();
@@ -58,5 +60,6 @@ test('shows every amount in two chosen currencies, and filters by deal currency'
   await expect(list.getByRole('button', { name: /Name b/ })).toBeVisible();
   await page.reload();
   await page.keyboard.press('4');
+  await page.getByRole('button', { name: /顯示幣別/ }).click();
   await expect(page.getByLabel('第二幣別')).toHaveValue('TWD');
 });
