@@ -145,6 +145,10 @@ export const InteractionLogger: React.FC<{
   const add = ({ field, text }: Heard) => onUpdateCustomer(customer.id, { [field]: [...(customer[field] ?? []), text] });
   // Once everything is answered the box goes away by itself.
   const showBox = boxOpen && (askNext || summarizing || !!summaryError || mentioned.some(m => !isAdded(m)));
+  const followUpRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (showBox) followUpRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [showBox, logged]);
   const boxTitle = t(askNext ? 'followUp.title' : 'followUp.saved', language);
 
   return (
@@ -163,7 +167,7 @@ export const InteractionLogger: React.FC<{
       />
       {listening && <div className="px-4 pb-2 text-sm text-text-secondary"><p role="status">{heard || t('dictation.listening', language)}</p><SpeechWave speaking={dictation.speaking} className="mt-1" /></div>}
       <div className="flex items-center gap-1.5 px-3 pb-2 flex-wrap">
-          <span className="text-xs text-text-secondary">{zh ? '一鍵記錄' : 'Quick log'}</span>
+          <span className="w-full text-xs text-text-secondary">{zh ? '一鍵記錄' : 'Quick log'}</span>
           <button type="button" onClick={() => quickLog('followUp', InteractionType.EMAIL)} className="btn btn-sm bg-secondary hover:bg-border">{t('quickLog.followUp', language)}</button>
           <button type="button" onClick={() => quickLog('voicemail', InteractionType.CALL)} className="btn btn-sm bg-secondary hover:bg-border">{t('quickLog.voicemail', language)}</button>
           <button type="button" onClick={() => quickLog('meetingScheduled', InteractionType.MEETING)} className="btn btn-sm bg-secondary hover:bg-border">{t('quickLog.meetingScheduled', language)}</button>
@@ -194,8 +198,14 @@ export const InteractionLogger: React.FC<{
         </div>
       </div>
       {showBox && (
-        <div role="group" aria-label={boxTitle} className="p-4 border-t border-border bg-secondary/50 space-y-2 animate-fade-in"
-          onKeyDown={e => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type === 'text' && !e.nativeEvent.isComposing) { e.preventDefault(); setFollowUp(); } if (e.key === 'Escape') { e.stopPropagation(); setBoxOpen(false); } }}>
+        <div ref={followUpRef} role="group" aria-label={boxTitle} className="p-4 border-t border-border bg-secondary/50 space-y-2 animate-fade-in"
+          onKeyDown={e => {
+            if (e.key === 'Enter' && e.target instanceof HTMLInputElement && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (e.target.type === 'text') setFollowUp();
+            }
+            if (e.key === 'Escape') { e.stopPropagation(); setBoxOpen(false); }
+          }}>
           <div className="flex items-center justify-between gap-2 -mt-2 -mr-2">
             <p className="text-sm font-medium flex items-center gap-1.5"><CheckIcon className="w-4 h-4 flex-shrink-0 text-primary" />{boxTitle}</p>
             <button type="button" onClick={() => setBoxOpen(false)} className="btn btn-sm btn-ghost">{askNext ? (zh ? '暫不安排' : 'Not now') : t('followUp.close', language)}</button>

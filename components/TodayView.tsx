@@ -6,7 +6,7 @@ import { expiringProducts } from '../lib/products';
 import { DealAmount, useCurrency, useSecondAmount } from './Currency';
 import { convertMoney, formatMoney } from '../lib/currency';
 import React, { useMemo, useState } from 'react';
-import { Customer, Meeting, Product } from '../types';
+import { Customer, NextAction, Meeting, Product } from '../types';
 import { t, tf } from '../localization';
 import { ForecastHelp } from './ForecastHelp';
 import { buildWorkList, computeMetrics, TaskKind, WorkItem } from '../lib/insights';
@@ -30,12 +30,13 @@ interface TodayViewProps {
   onOpenCustomer: (id: string) => void;
   onComplete: (id: string, todo: string) => void;
   onSnooze: (id: string, todo: string, days: number) => void;
+  onAddTodo: (id: string, todo: NextAction) => void;
   onOpenTodo: (draft: TodoDraft) => void;
 }
 
 
 
-const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, customers, language, onOpenCustomer, onComplete, onSnooze, onOpenTodo }) => {
+const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, customers, language, onOpenCustomer, onComplete, onSnooze, onAddTodo, onOpenTodo }) => {
   const { today, time } = useNow();
   const meetingsToday = useMemo(() => upcomingMeetings(customers, today, time).filter(m => m.meeting.date === today), [customers, today, time]);
   const toLog = useMemo(() => meetingsToLog(customers, today, time), [customers, today, time]);

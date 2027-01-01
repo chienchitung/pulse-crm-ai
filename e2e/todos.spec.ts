@@ -131,3 +131,18 @@ test('Today asks before adding a follow-up and completion can schedule another',
     nextAction:{description:'確認收件', dueDate:'2026-12-19'}, interactions:[{summary:'寄出報價'}]
   });
 });
+
+test('custom follow-up dates are drafts until confirmed, including matching tasks', async ({ page }) => {
+  await seed(page, [customer('a', { nextAction: { description: '確認需求', dueDate: '2026-12-18' } })]);
+  await openView(page, 'customers');
+  const form = page.getByRole('form', {name:'記錄新的互動'});
+  await form.locator('#interaction-log-input').fill('已寄報價');
+  await form.getByRole('button', { name: '儲存' }).click();
+  await form.getByLabel('下一步行動').fill('確認需求');
+  await form.getByLabel('跟進日期').fill('2026-12-25');
+  await expect(form.getByRole('button', { name: '更新待辦日期' })).toBeVisible();
+  await form.getByRole('button', {name:'暫不安排'}).click();
+  const [saved] = await stored(page);
+  expect(saved.interactions[0].summary).toBe('已寄報價');
+  expect(saved.nextAction?.dueDate).toBe('2026-12-18');
+});
