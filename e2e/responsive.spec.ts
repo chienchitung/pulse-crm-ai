@@ -111,7 +111,7 @@ test.describe('speaking a log entry', () => {
 
     // An iPhone that never says it has stopped.
     await page.evaluate(() => { (window as any).neverEnds = true; });
-    const mic = form.locator('button[aria-pressed]');
+    const mic = form.getByRole('button', { name: /^(語音輸入|暫停)$/ });
     await mic.tap();
     await say(page, '再約時間', false);
     await mic.tap();
