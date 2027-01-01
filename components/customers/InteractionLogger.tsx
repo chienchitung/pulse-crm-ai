@@ -4,6 +4,7 @@ import { t, tf, translateInteractionType } from '../../localization';
 import { organizeMeetingNotes } from '../../services/geminiService';
 import { todayISO, addDays, daysBetween } from '../../lib/dates';
 import { isOpen } from '../../lib/insights';
+import { useToast } from '../Toast';
 import { todosOf } from '../../lib/todos';
 import { friendlyDate, isLongText } from '../../lib/format';
 import { joinSpeech, useDictation } from '../../hooks/useDictation';
@@ -22,6 +23,9 @@ export const InteractionLogger: React.FC<{
     onAddTodo: (customerId: string, todo: NextAction) => void;
     language: 'en' | 'zh'; 
 }> = ({ customer, onAddInteraction, onSummarize, onUpdateCustomer, onAddTodo, language }) => {
+  const zh = language === 'zh';
+  const toast = useToast();
+  const [chosenDate, setChosenDate] = useState<string>();
   const [summary, setSummary] = useState('');
   const [type, setType] = useState<InteractionType>(InteractionType.NOTE);
   const dictation = useDictation(setSummary, language);
@@ -71,6 +75,7 @@ export const InteractionLogger: React.FC<{
     setSummarizing(false);
     setSummaryError(null);
     setSaidDate(undefined);
+    setChosenDate(undefined);
     setMentioned([]);
     setLogged(text);
     setNextDesc(defaultNext);
@@ -124,8 +129,12 @@ export const InteractionLogger: React.FC<{
   const quickLog = (key: QuickLogKey, interactionType: InteractionType) => log(t(`quickLog.${key}`, language), interactionType);
 
   const waiting = todosOf(customer);
-  const setFollowUp = (days: number) => {
-    onAddTodo(customer.id, { description: nextDesc.trim() || defaultNext, dueDate: addDays(todayISO(), days) });
+  const due = chosenDate ?? saidDate ?? addDays(todayISO(), 1);
+  const existing = waiting.find(a => a.description === nextDesc.trim());
+  const setFollowUp = () => {
+    if (!nextDesc.trim() || !due) return;
+    onAddTodo(customer.id, { description: nextDesc.trim(), dueDate: due });
+    toast((zh ? '已排定跟進 · ' : 'Follow-up scheduled · ') + friendlyDate(due, language));
     setAskNext(false);
   };
   const saidDays = saidDate ? daysBetween(todayISO(), saidDate) : undefined;
@@ -140,6 +149,7 @@ export const InteractionLogger: React.FC<{
 
   return (
     <form onSubmit={handleSubmit} className="rounded-lg border border-text-secondary/40 overflow-hidden focus-within:border-primary transition-colors" aria-label={t('logNewInteraction', language)}>
+      <label htmlFor="interaction-log-input" className="block px-4 pt-3 font-semibold text-sm">{zh ? '記錄互動' : 'Log interaction'}</label>
       <textarea
         id="interaction-log-input"
         ref={fieldRef}
@@ -153,46 +163,11 @@ export const InteractionLogger: React.FC<{
       />
       {listening && <div className="px-4 pb-2 text-sm text-text-secondary"><p role="status">{heard || t('dictation.listening', language)}</p><SpeechWave speaking={dictation.speaking} className="mt-1" /></div>}
       <div className="flex items-center gap-1.5 px-3 pb-2 flex-wrap">
+          <span className="text-xs text-text-secondary">{zh ? '一鍵記錄' : 'Quick log'}</span>
           <button type="button" onClick={() => quickLog('followUp', InteractionType.EMAIL)} className="btn btn-sm bg-secondary hover:bg-border">{t('quickLog.followUp', language)}</button>
           <button type="button" onClick={() => quickLog('voicemail', InteractionType.CALL)} className="btn btn-sm bg-secondary hover:bg-border">{t('quickLog.voicemail', language)}</button>
           <button type="button" onClick={() => quickLog('meetingScheduled', InteractionType.MEETING)} className="btn btn-sm bg-secondary hover:bg-border">{t('quickLog.meetingScheduled', language)}</button>
       </div>
-
-      {showBox && (
-        <div role="group" aria-label={boxTitle} className="mx-3 mb-3 p-3 rounded-md border border-primary/30 bg-primary/5 space-y-2 animate-fade-in"
-          onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setBoxOpen(false); } }}>
-          <div className="flex items-center justify-between gap-2 -mt-2 -mr-2">
-            <p className="text-sm font-medium flex items-center gap-1.5"><CheckIcon className="w-4 h-4 flex-shrink-0 text-primary" />{boxTitle}</p>
-            <button type="button" onClick={() => setBoxOpen(false)} className="btn btn-sm btn-ghost">{t(askNext ? 'followUp.skip' : 'followUp.close', language)}</button>
-          </div>
-          <p role="status" className="text-[13px] text-text-secondary line-clamp-3 break-words">{summarizing ? t('followUp.summarizing', language) : logged}</p>
-          {summaryError && <p className="text-[13px] text-text-secondary">{tf('followUp.noSummary', language, { reason: summaryError })}</p>}
-          {askNext && (<>
-            {waiting.length > 0 && <p className="text-[13px] text-text-secondary truncate">{tf('followUp.already', language, { n: waiting.length, first: `${waiting[0].dueDate ? `${friendlyDate(waiting[0].dueDate, language)} ` : ''}${waiting[0].description}` })}</p>}
-            <input value={nextDesc} onChange={e => setNextDesc(e.target.value)} aria-label={t('nextAction', language)} className="input" />
-            <div className="flex flex-wrap gap-1.5">
-              {choices.map(({ days, label }) => (
-                <button key={days} type="button" onClick={() => setFollowUp(days)} className={`btn btn-sm ${days === saidDays ? 'btn-primary' : 'btn-secondary'}`}>{label}</button>
-              ))}
-            </div>
-          </>)}
-          {mentioned.length > 0 && (
-            <div className={askNext ? 'pt-2 border-t border-border' : ''}>
-              <p className="text-[13px] text-text-secondary mb-1.5">{t('followUp.mentioned', language)}</p>
-              <ul className="space-y-1.5">
-                {mentioned.map(m => (
-                  <li key={m.field + m.text}>
-                    <button type="button" disabled={isAdded(m)} onClick={() => add(m)} className="btn btn-sm btn-secondary h-auto min-h-11 md:min-h-8 py-1.5 max-w-full whitespace-normal text-left justify-start">
-                      {isAdded(m) ? <CheckIcon className="w-4 h-4 flex-shrink-0" /> : <PlusIcon className="w-4 h-4 flex-shrink-0" />}
-                      <span className="min-w-0 break-words"><span className="text-text-secondary">{t(m.field === 'competitors' ? 'followUp.competitor' : 'customerPainPoints', language)}</span> {m.text}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
 
       {dictation.error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400 px-4 pb-2">{dictation.error}</p>}
 
@@ -218,6 +193,52 @@ export const InteractionLogger: React.FC<{
           <button type="submit" className="btn btn-sm btn-primary" disabled={!draft}>{t('closeReason.save', language)}</button>
         </div>
       </div>
+      {showBox && (
+        <div role="group" aria-label={boxTitle} className="p-4 border-t border-border bg-secondary/50 space-y-2 animate-fade-in"
+          onKeyDown={e => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type === 'text' && !e.nativeEvent.isComposing) { e.preventDefault(); setFollowUp(); } if (e.key === 'Escape') { e.stopPropagation(); setBoxOpen(false); } }}>
+          <div className="flex items-center justify-between gap-2 -mt-2 -mr-2">
+            <p className="text-sm font-medium flex items-center gap-1.5"><CheckIcon className="w-4 h-4 flex-shrink-0 text-primary" />{boxTitle}</p>
+            <button type="button" onClick={() => setBoxOpen(false)} className="btn btn-sm btn-ghost">{askNext ? (zh ? '暫不安排' : 'Not now') : t('followUp.close', language)}</button>
+          </div>
+          <p role="status" className="text-[13px] text-text-secondary line-clamp-3 break-words">{summarizing ? t('followUp.summarizing', language) : logged}</p>
+          {summaryError && <p className="text-[13px] text-text-secondary">{tf('followUp.noSummary', language, { reason: summaryError })}</p>}
+          {askNext && (<>
+            {waiting.length > 0 && <p className="text-[13px] text-text-secondary truncate">{tf('followUp.already', language, { n: waiting.length, first: `${waiting[0].dueDate ? `${friendlyDate(waiting[0].dueDate, language)} ` : ''}${waiting[0].description}` })}</p>}
+            <label className="block text-sm font-medium">{t('nextAction', language)}
+              <input value={nextDesc} onChange={e => setNextDesc(e.target.value)} className="input mt-1" />
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {choices.map(({ days, label }) => {
+                const date = addDays(todayISO(), days);
+                return <button key={days} type="button" aria-pressed={date === due} onClick={() => setChosenDate(date)}
+                  className={`btn btn-sm min-h-10 ${date === due ? 'bg-ink text-surface' : 'bg-surface'}`}>{label}</button>;
+              })}
+            </div>
+            <label className="block text-sm font-medium">{zh ? '跟進日期' : 'Follow-up date'}
+              <input type="date" className="input mt-1" value={due} onChange={e => setChosenDate(e.target.value)} />
+            </label>
+            {existing && <p className="text-sm text-text-secondary">{zh ? '已有同名待辦，確認後會更新原日期。' : 'This will reschedule the matching task.'}</p>}
+            <button type="button" className="btn btn-primary w-full min-h-11" disabled={!nextDesc.trim() || !due} onClick={setFollowUp}>
+              {existing ? (zh ? '更新待辦日期' : 'Reschedule task') : (zh ? '建立待辦' : 'Create task')}
+            </button>
+          </>)}
+          {mentioned.length > 0 && (
+            <div className={askNext ? 'pt-2 border-t border-border' : ''}>
+              <p className="text-[13px] text-text-secondary mb-1.5">{t('followUp.mentioned', language)}</p>
+              <ul className="space-y-1.5">
+                {mentioned.map(m => (
+                  <li key={m.field + m.text}>
+                    <button type="button" disabled={isAdded(m)} onClick={() => add(m)} className="btn btn-sm btn-secondary h-auto min-h-11 md:min-h-8 py-1.5 max-w-full whitespace-normal text-left justify-start">
+                      {isAdded(m) ? <CheckIcon className="w-4 h-4 flex-shrink-0" /> : <PlusIcon className="w-4 h-4 flex-shrink-0" />}
+                      <span className="min-w-0 break-words"><span className="text-text-secondary">{t(m.field === 'competitors' ? 'followUp.competitor' : 'customerPainPoints', language)}</span> {m.text}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
     </form>
   );
 };

@@ -6,11 +6,10 @@ import { expiringProducts } from '../lib/products';
 import { DealAmount, useCurrency, useSecondAmount } from './Currency';
 import { convertMoney, formatMoney } from '../lib/currency';
 import React, { useMemo, useState } from 'react';
-import { Customer, NextAction, Meeting, Product } from '../types';
+import { Customer, Meeting, Product } from '../types';
 import { t, tf } from '../localization';
 import { ForecastHelp } from './ForecastHelp';
 import { buildWorkList, computeMetrics, TaskKind, WorkItem } from '../lib/insights';
-import { addDays } from '../lib/dates';
 import { getCachedProactiveSummary, getProactiveSummaries } from '../services/geminiService';
 import { StatusBadge } from './ui';
 import { formatDate } from '../lib/format';
@@ -31,13 +30,12 @@ interface TodayViewProps {
   onOpenCustomer: (id: string) => void;
   onComplete: (id: string, todo: string) => void;
   onSnooze: (id: string, todo: string, days: number) => void;
-  onAddTodo: (id: string, todo: NextAction) => void;
   onOpenTodo: (draft: TodoDraft) => void;
 }
 
 
 
-const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, customers, language, onOpenCustomer, onComplete, onSnooze, onAddTodo, onOpenTodo }) => {
+const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, customers, language, onOpenCustomer, onComplete, onSnooze, onOpenTodo }) => {
   const { today, time } = useNow();
   const meetingsToday = useMemo(() => upcomingMeetings(customers, today, time).filter(m => m.meeting.date === today), [customers, today, time]);
   const toLog = useMemo(() => meetingsToLog(customers, today, time), [customers, today, time]);
@@ -135,7 +133,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
           ? item.kind === 'undated'
             ? <button onClick={() => onOpenTodo({ customerId: c.id, todo })} className="btn btn-ghost btn-sm">{t('todo.setDate', language)}</button>
             : <button onClick={() => onSnooze(c.id, todoKey(todo), 1)} className="btn btn-ghost btn-sm">{t('todayView.snooze', language)}</button>
-          : <button onClick={() => onAddTodo(c.id, { description: tf('todayView.defaultAction', language, { name: c.name }), dueDate: addDays(today, 1) })} className="btn btn-secondary btn-sm mr-2">{t('todayView.setAction', language)}</button>,
+          : <button onClick={() => onOpenTodo({ customerId: c.id })} className="btn btn-secondary btn-sm mr-2">{t('todo.add', language)}</button>,
       });
     }), kind === 'overdue' ? 'text-rose-700 dark:text-rose-400' : '', group.length > GROUP_LIMIT && (
       <button

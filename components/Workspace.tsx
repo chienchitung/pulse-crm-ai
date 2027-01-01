@@ -536,7 +536,6 @@ const WorkspaceView: React.FC<WorkspaceViewProps> = ({ prefs, updatePrefs, userE
                 onOpenCustomer={openCustomer}
                 onComplete={openComplete}
                 onSnooze={handleSnooze}
-                onAddTodo={handleAddTodo}
                 onOpenTodo={setTodoDraft}
                 onOpenMeeting={setMeetingDraft}
                 onLogMeeting={openOutcome}

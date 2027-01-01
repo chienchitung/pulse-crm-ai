@@ -9,6 +9,7 @@ import { Customer, CustomerStatus, InteractionType, NextAction } from '../types'
 import { AIError, extractCustomerFromText } from '../services/geminiService';
 import { ApiError } from '../lib/api';
 import { generateId } from '../lib/ids';
+import { todoKey, todosOf } from '../lib/todos';
 import { addDays, todayISO } from '../lib/dates';
 import { useGmail } from '../hooks/useGmail';
 import { GmailMessage, getGmailText, listRecentInbox } from '../lib/gmail';
@@ -83,9 +84,12 @@ export const CompleteActionModal: React.FC<{
   const [summary, setSummary] = useState('');
   const [nextDesc, setNextDesc] = useState('');
   const [nextDue, setNextDue] = useState('');
+  const [follow, setFollow] = useState(false);
+  const zh = language === 'zh';
 
   useEffect(() => {
     if (!todo) return;
+    setFollow(false);
     setLogIt(true);
     setType(InteractionType.NOTE);
     setSummary(todo.description);
@@ -94,19 +98,23 @@ export const CompleteActionModal: React.FC<{
   }, [todo]);
 
   if (!customer || !todo) return null;
+  const match = follow && todosOf(customer).some(a => todoKey(a) !== todoKey(todo) && a.description === nextDesc.trim());
+  const blocked = (logIt && !summary.trim()) || (follow && !nextDesc.trim());
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (blocked) return;
     onComplete(
       customer.id,
       logIt && summary.trim() ? { type, summary: summary.trim() } : null,
-      nextDesc.trim() ? { description: nextDesc.trim(), dueDate: nextDue } : null,
+      follow && nextDesc.trim() ? { description: nextDesc.trim(), dueDate: nextDue } : null,
     );
   };
 
   return (
     <Modal size="md" isOpen onClose={onClose} title={`${t('completeAction.title', language)} · ${customer.name}`}>
       <form onSubmit={submit} className="space-y-4">
+        <p className="font-semibold break-words">{todo.description}</p>
         <label className="flex items-center gap-2 text-sm font-medium">
           <input type="checkbox" checked={logIt} onChange={e => setLogIt(e.target.checked)} className="accent-primary w-4 h-4" />
           {t('completeAction.logAs', language)}
@@ -115,26 +123,36 @@ export const CompleteActionModal: React.FC<{
           <div className="space-y-2">
             <div className="flex gap-2 flex-wrap">
               {Object.values(InteractionType).map(it => (
-                <button type="button" key={it} onClick={() => setType(it)}
+                <button type="button" key={it} aria-pressed={type === it} onClick={() => setType(it)}
                   className={`btn btn-sm ${type === it ? 'btn-primary' : 'btn-secondary'}`}>
                   {t(`interactionTypes.${it}`, language)}
                 </button>
               ))}
             </div>
-            <label className="block text-sm font-medium text-text-secondary">{t('completeAction.result', language)}</label>
-            <textarea autoFocus value={summary} onChange={e => setSummary(e.target.value)} rows={3} className={inputClass} />
+            <label className="block text-sm font-medium text-text-secondary" htmlFor="complete-summary">{t('completeAction.result', language)}</label>
+            <textarea id="complete-summary" required value={summary} onChange={e => setSummary(e.target.value)} rows={3} className={inputClass} />
           </div>
         )}
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-text-secondary">{t('completeAction.next', language)}</label>
-          <div className="flex gap-2">
-            <input value={nextDesc} onChange={e => setNextDesc(e.target.value)} className={inputClass} />
-            <input type="date" value={nextDue} onChange={e => setNextDue(e.target.value)} className={`${inputClass} w-44`} />
-          </div>
+        <div className="space-y-3 border-t border-border pt-3">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)} className="accent-primary w-4 h-4" />
+            {zh ? '接著安排跟進' : 'Schedule a follow-up'}
+          </label>
+          {follow && <>
+            <label className="block text-sm font-medium">{t('nextAction', language)}
+              <input className="input mt-1" value={nextDesc} onChange={e => setNextDesc(e.target.value)} required
+                placeholder={zh ? '例如：確認客戶是否收到報價' : 'Confirm receipt of the quote'} />
+            </label>
+            <label className="block text-sm font-medium">{zh ? '跟進日期' : 'Follow-up date'}
+              <input type="date" value={nextDue} onChange={e => setNextDue(e.target.value)} className="input mt-1" />
+            </label>
+            {!nextDue && <p className="text-xs text-text-secondary">{t('todo.undatedNote', language)}</p>}
+            {match && <p className="text-sm">{zh ? '已有同名待辦，確認後會更新原日期。' : 'This will reschedule the matching task.'}</p>}
+          </>}
         </div>
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={onClose} className={secondaryBtn}>{t('modal.cancel', language)}</button>
-          <button type="submit" className={primaryBtn}>{t('completeAction.save', language)}</button>
+          <button type="submit" className={primaryBtn} disabled={blocked}>{follow ? (zh ? (match ? '完成並更新日期' : '完成並建立待辦') : (match ? 'Complete & reschedule' : 'Complete & add task')) : t('completeAction.save', language)}</button>
         </div>
       </form>
     </Modal>

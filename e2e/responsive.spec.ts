@@ -160,7 +160,8 @@ test.describe('a long log entry on a phone', () => {
     expect((await form.getByText('已有 6 件待辦').boundingBox())!.height).toBeLessThan(24);
     await row.getByRole('button', { name: '看原文' }).tap();
     await expect(row).toContainText(said);
-    await form.locator('.btn-primary', { hasText: '/' }).tap(); // the date that was mentioned
+    await expect(form.getByLabel('跟進日期')).toHaveValue(due);
+    await form.getByRole('button', { name: '建立待辦' }).tap();
     // The box stays for what is not answered yet, and nothing is added unasked.
     expect((await stored(page))[0].customerPainPoints ?? []).toEqual([]);
     await form.getByRole('button', { name: '客戶痛點 二月前要完成導入' }).tap();
