@@ -10,7 +10,6 @@ import { Customer, NextAction, Meeting, Product } from '../types';
 import { t, tf } from '../localization';
 import { ForecastHelp } from './ForecastHelp';
 import { buildWorkList, computeMetrics, TaskKind, WorkItem } from '../lib/insights';
-import { addDays } from '../lib/dates';
 import { getCachedProactiveSummary, getProactiveSummaries } from '../services/geminiService';
 import { StatusBadge } from './ui';
 import { formatDate } from '../lib/format';
@@ -135,7 +134,7 @@ const TodayView: React.FC<TodayViewProps> = ({ onOpenMeeting, onLogMeeting, cust
           ? item.kind === 'undated'
             ? <button onClick={() => onOpenTodo({ customerId: c.id, todo })} className="btn btn-ghost btn-sm">{t('todo.setDate', language)}</button>
             : <button onClick={() => onSnooze(c.id, todoKey(todo), 1)} className="btn btn-ghost btn-sm">{t('todayView.snooze', language)}</button>
-          : <button onClick={() => onAddTodo(c.id, { description: tf('todayView.defaultAction', language, { name: c.name }), dueDate: addDays(today, 1) })} className="btn btn-secondary btn-sm mr-2">{t('todayView.setAction', language)}</button>,
+          : <button onClick={() => onOpenTodo({ customerId: c.id })} className="btn btn-secondary btn-sm mr-2">{t('todo.add', language)}</button>,
       });
     }), kind === 'overdue' ? 'text-rose-700 dark:text-rose-400' : '', group.length > GROUP_LIMIT && (
       <button

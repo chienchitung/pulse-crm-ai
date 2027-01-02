@@ -20,6 +20,7 @@ test('logs an interaction, asks for the next step, and can undo a delete', async
   await page.locator('#interaction-log-input').fill('談了報價');
   await page.getByRole('form', { name: '記錄新的互動' }).getByRole('button', { name: '儲存' }).click();
   await page.getByRole('group', { name: /下一步/ }).getByRole('button', { name: /明天/ }).click();
+  await page.getByRole('group', { name: /下一步/ }).getByRole('button', { name: '建立待辦' }).click();
   let [c] = await stored(page);
   expect(c.interactions[0].summary).toBe('談了報價');
   expect(c.nextAction?.dueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
